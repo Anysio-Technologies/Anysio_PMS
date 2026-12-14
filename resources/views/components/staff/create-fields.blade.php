@@ -27,6 +27,9 @@
     <x-form.input-error :messages="$errors->get('phone')" class="mt-2" />
 </div>
 
+@if (\App\Services\Hub\HubMode::enabled())
+<p class="text-sm text-gray-600">This person gets an email to set their own Anysio password.</p>
+@else
 <!-- Password -->
 <div>
     <x-form.input-label :for="$idPrefix.'password'" value="Password" required />
@@ -40,6 +43,7 @@
     <x-form.password-input :id="$idPrefix.'password_confirmation'" name="password_confirmation" class="mt-1 block w-full" required autocomplete="new-password" />
     <x-form.input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
 </div>
+@endif
 
 <!-- Staff Role Section with Quick-Add Modal -->
 <div x-data="{ 

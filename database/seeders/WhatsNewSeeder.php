@@ -61,6 +61,7 @@ class WhatsNewSeeder extends Seeder
             foreach ($update['changes'] as $order => $change) {
                 $release->changes()->create([
                     'type' => $change['type'],
+                    'category' => $change['category'],
                     'area' => $change['area'],
                     'title' => $change['title'],
                     'description' => $change['description'],

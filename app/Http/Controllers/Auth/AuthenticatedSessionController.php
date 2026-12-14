@@ -56,6 +56,11 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
+        if (\App\Services\Hub\HubMode::enabled()) {
+            // Also end the Anysio account session, so the next person on this device must sign in.
+            return redirect()->away(\App\Services\Hub\HubMode::url('sso/logout').'?'.http_build_query(['return_to' => route('welcome')]));
+        }
+
         return redirect('/login')->with('status', 'You have been logged out.');
     }
 }

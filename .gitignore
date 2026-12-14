@@ -22,3 +22,7 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Local Docker certificates (made with mkcert on each computer)
+/docker/certs/*
+!/docker/certs/.gitkeep

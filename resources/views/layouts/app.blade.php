@@ -59,7 +59,16 @@
         $mustPay = false;
         $earlyPaymentAvailable = false;
         // Viewing another account's settings must not run its subscription lifecycle.
-        if (Gate::denies('super-admin')) {
+        $hubPaymentNeeded = false;
+        if (\App\Services\Hub\HubMode::enabled()) {
+            // The Anysio hub bills subscriptions; PMS only shows where to renew.
+            $effectiveUser = Gate::denies('super-admin') ? get_effective_user() : null;
+            if ($effectiveUser && in_array($effectiveUser->role, ['agentAdmin', 'ownerAdmin'], true)) {
+                $hubMgmt = \App\Models\UserManagement::where('user_id', $effectiveUser->id)->first();
+                $hubPaymentNeeded = $hubMgmt && ($hubMgmt->subscription_status !== 'active'
+                    || ($hubMgmt->end_date && $hubMgmt->end_date->lte(today())));
+            }
+        } elseif (Gate::denies('super-admin')) {
             $effectiveUser = get_effective_user();
             $effectiveUserId = $effectiveUser ? $effectiveUser->id : auth()->id();
 
@@ -114,6 +123,15 @@
             这里只保留一次 make_payment。
             之前你的 app.blade.php 引入了两次，会造成重复 Modal。
         --}}
+        @if($hubPaymentNeeded ?? false)
+            <div class="border-b border-amber-200 bg-amber-50">
+                <div class="max-w-page mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-amber-800 sm:px-6 lg:px-8">
+                    <span>Your Anysio PMS subscription needs renewing. Pay the invoice in your Anysio account to keep using all features.</span>
+                    <a href="{{ \App\Services\Hub\HubMode::url('billing') }}" target="_blank" rel="noopener" class="font-semibold text-amber-900 underline">Go to billing</a>
+                </div>
+            </div>
+        @endif
+
         @if(($mustPay ?? false) || ($earlyPaymentAvailable ?? false))
 
         <main x-data="{ openPayment: true }" @class(['flex min-h-0 flex-1 flex-col' => $fullHeight])>

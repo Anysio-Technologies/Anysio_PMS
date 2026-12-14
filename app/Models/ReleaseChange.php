@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\{ReleaseAudience, ReleaseChangeType};
+use App\Enums\{ReleaseAudience, ReleaseCategory, ReleaseChangeType};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,12 +16,13 @@ class ReleaseChange extends Model
     public const SIDES = ['before', 'after'];
 
     protected $fillable = [
-        'type', 'area', 'title', 'description', 'before_image', 'after_image',
+        'type', 'category', 'area', 'title', 'description', 'before_image', 'after_image',
         'for_admins', 'for_staff', 'for_tenants', 'for_owners', 'sort_order',
     ];
 
     protected $casts = [
         'type' => ReleaseChangeType::class,
+        'category' => ReleaseCategory::class,
         'for_admins' => 'boolean',
         'for_staff' => 'boolean',
         'for_tenants' => 'boolean',

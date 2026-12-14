@@ -23,7 +23,7 @@ caches views. No additional packages or database migrations are required.
 
 ## Installation
 
-For this XAMPP laptop, use **https://anysio.local/login**. See
+On this laptop (Docker or XAMPP), use **https://anysio-pms.local/login**. See
 [stable local phone setup](local-development.md) for discovery and trusted HTTPS.
 
 Open the HTTPS login page or Profile page on the phone.

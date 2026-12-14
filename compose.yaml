@@ -1,0 +1,137 @@
+# Anysio PMS local development on Docker (replaces XAMPP on Windows).
+# Only for your own computer: the cPanel server ignores these files (see .cpanel.yml).
+# Full guide: docs/docker/local-development.md
+#
+#   docker network create anysio-dev     (once per computer, shared with Anysio hub)
+#   docker compose up -d --build
+#   open https://anysio-pms.local
+#
+# Versions match the live server. Change them in .env (PHP_VERSION, PMS_DB_IMAGE), then
+# run `docker compose up -d --build`.
+name: anysio-pms
+
+x-pms-app: &pms-app
+  build:
+    context: .
+    dockerfile: docker/app/Dockerfile
+    args:
+      PHP_VERSION: ${PHP_VERSION:-8.4}
+  image: anysio-pms/app:php${PHP_VERSION:-8.4}
+  volumes:
+    - .:/var/www/html
+    - ./docker/certs:/etc/ssl/anysio:ro
+  environment:
+    # These override .env inside the containers only, so the same .env still works on XAMPP.
+    DB_HOST: mysql
+    DB_PORT: 3306
+    # Every email goes to Mailpit (http://localhost:8025), never to real tenants or owners.
+    MAIL_MAILER: smtp
+    MAIL_SCHEME: "null"
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    MAIL_USERNAME: "null"
+    MAIL_PASSWORD: "null"
+  networks:
+    - default
+    - anysio-dev
+  depends_on:
+    mysql:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  # PHP + Apache, the same web server family as cPanel, so public/.htaccess works unchanged.
+  app:
+    <<: *pms-app
+    networks:
+      default:
+      anysio-dev:
+        aliases: [pms-app]
+
+  # Background jobs (push notifications, bulk saving). Start with: docker compose --profile workers up -d
+  queue:
+    <<: *pms-app
+    command: php artisan queue:work --tries=3 --sleep=3
+    profiles: [workers]
+
+  # Scheduled tasks (cron on the server). Start with: docker compose --profile workers up -d
+  scheduler:
+    <<: *pms-app
+    command: php artisan schedule:work
+    profiles: [workers]
+
+  mysql:
+    image: ${PMS_DB_IMAGE:-mariadb:10.11}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-allowed-packet=256M
+    environment:
+      # Same login as XAMPP (root, no password). The port only listens on this computer.
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: ${DB_DATABASE:-anysio_db}
+      TZ: Asia/Kuala_Lumpur
+    ports:
+      - "127.0.0.1:${PMS_DB_FORWARD_PORT:-3306}:3306"
+    volumes:
+      - pms-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 --silent || mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # Catches all outgoing email. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - default
+      - anysio-dev
+    restart: unless-stopped
+
+  # Replaces XAMPP's phpMyAdmin: http://localhost:8080 (PMS database, and the hub database when it runs).
+  phpmyadmin:
+    image: phpmyadmin:5.2.3
+    environment:
+      PMA_HOSTS: mysql,host.docker.internal
+      PMA_PORTS: 3306,${HUB_DB_FORWARD_PORT:-3307}
+      PMA_VERBOSES: Anysio PMS,Anysio hub
+      PMA_USER: root
+      PMA_PASSWORD: ""
+      UPLOAD_LIMIT: 512M
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "127.0.0.1:${PHPMYADMIN_PORT:-8080}:80"
+    depends_on:
+      - mysql
+    restart: unless-stopped
+
+  # The front door on ports 80/443 for every Anysio site on this computer.
+  # It reads the site name (SNI) and passes the encrypted connection through:
+  # anysio-pms.local -> this app, anysio-hub.local -> the hub app.
+  edge:
+    image: nginx:stable-alpine
+    volumes:
+      - ./docker/edge/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      # Set PMS_BIND_IP=0.0.0.0 in .env to open the site from your phone on the same Wi-Fi.
+      - "${PMS_BIND_IP:-127.0.0.1}:443:443"
+      # Only redirects http:// to https://. If port 80 is busy, set PMS_HTTP_PORT=8081 in .env.
+      - "${PMS_BIND_IP:-127.0.0.1}:${PMS_HTTP_PORT:-80}:80"
+    networks:
+      anysio-dev:
+        # Containers use the same addresses as your browser.
+        aliases: [anysio-pms.local, anysio-hub.local]
+    restart: unless-stopped
+
+networks:
+  anysio-dev:
+    external: true
+
+volumes:
+  pms-mysql:

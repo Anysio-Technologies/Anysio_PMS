@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Enums\{ReleaseAudience, ReleaseChangeType};
+use App\Enums\{ReleaseAudience, ReleaseCategory, ReleaseChangeType};
 use InvalidArgumentException;
 
 /**
@@ -13,6 +13,7 @@ use InvalidArgumentException;
  *   **Summary:** One line
  *   ---
  *   ### 1. Change title
+ *   - **Category:** Lease   (one of App\Enums\ReleaseCategory, e.g. Lease Check Out, Refund, Invoice)
  *   - **Type:** New | Improved | Design change | Fixed
  *   - **Page or module:** Settings → Invoice
  *   - **Show to:** System Admin, Management User, Tenant, Owner
@@ -68,8 +69,13 @@ final class WhatsNewFile
             if (mb_strlen($changeTitle) > 150) $fail("{$where}: the title is longer than 150 characters.");
             if ($area !== null && mb_strlen($area) > 80) $fail("{$where}: **Page or module:** is longer than 80 characters. Keep it short and put the details in **Details:**.");
 
+            $categoryName = self::field($block, 'Category') ?? $fail("{$where} has no **Category:**.");
+            $category = ReleaseCategory::fromName($categoryName)
+                ?? $fail("{$where} has an unknown category \"{$categoryName}\" (use one of: ".implode(', ', ReleaseCategory::options()).').');
+
             $changes[] = [
                 'type' => $type,
+                'category' => $category,
                 'area' => $area,
                 'title' => $changeTitle,
                 'description' => self::field($block, 'Details'),

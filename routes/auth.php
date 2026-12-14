@@ -12,6 +12,13 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
+// Sign-in, registration and passwords move to the Anysio hub when AUTH_DRIVER=hub.
+if (\App\Services\Hub\HubMode::enabled()) {
+    require __DIR__.'/hubAuth.php';
+
+    return;
+}
+
 Route::middleware('guest')->group(function () {
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');

@@ -3,3 +3,5 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/thamstae/test-anysio.thamstaekwondoacademy.com/
     - /bin/cp -rf . $DEPLOYPATH
+    # Docker files are only for local development; keep them off the server.
+    - /bin/rm -rf "${DEPLOYPATH:?}compose.yaml" "${DEPLOYPATH:?}.dockerignore" "${DEPLOYPATH:?}docker"

@@ -10,6 +10,7 @@ Changes made after Update 2. Not on the server yet.
 ---
 
 ### 1. Show the road (Jalan) number after unit numbers
+- **Category:** Property
 - **Type:** New
 - **Page or module:** Settings → System → Property, Unit and Room Names
 - **Show to:** Management User, Tenant, Owner
@@ -17,6 +18,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 2. Search by road number
+- **Category:** General
 - **Type:** New
 - **Page or module:** Search on every page, Leases → Filters
 - **Show to:** Management User
@@ -24,6 +26,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 3. Modify Lease
+- **Category:** Lease
 - **Type:** New
 - **Page or module:** Leases → lease page → beside Back to Lease List
 - **Show to:** Management User
@@ -31,6 +34,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 4. Close reminders for the rest of your login
+- **Category:** General
 - **Type:** Improved
 - **Page or module:** Reminders at the bottom of every page
 - **Show to:** Management User, Tenant, Owner
@@ -38,6 +42,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 5. Faster page loading
+- **Category:** General
 - **Type:** Improved
 - **Page or module:** All pages
 - **Show to:** Management User, Tenant, Owner
@@ -45,6 +50,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 6. View Stamping in a preview window
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases list (Stamping column) and lease page, beside View Agreement
 - **Show to:** Management User
@@ -52,6 +58,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 7. Cancel Lease fixes
+- **Category:** Lease
 - **Type:** Fixed
 - **Page or module:** Lease page, Leases list, tenant page and room page (Cancel Lease)
 - **Show to:** Management User
@@ -59,6 +66,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 8. Preview Refund Template fixed, and clearer error messages
+- **Category:** Lease Check Out
 - **Type:** Fixed
 - **Page or module:** Leases → Check Out Lease, New Lease (template previews)
 - **Show to:** Management User
@@ -66,6 +74,7 @@ Changes made after Update 2. Not on the server yet.
 - **Pictures:** none
 
 ### 9. Shorter dashboard when a list is empty
+- **Category:** Dashboard
 - **Type:** Design change
 - **Page or module:** Dashboard lists
 - **Show to:** Management User
@@ -74,6 +83,7 @@ Changes made after Update 2. Not on the server yet.
 - **After picture:** images/update-3/dashboard-empty-lists-after.png
 
 ### 10. Renew and Check Out buttons side by side
+- **Category:** Dashboard
 - **Type:** Design change
 - **Page or module:** Dashboard (Leases Needing Attention)
 - **Show to:** Management User
@@ -82,6 +92,7 @@ Changes made after Update 2. Not on the server yet.
 - **After picture:** images/update-3/dashboard-renew-checkout-side-by-side-after.png
 
 ### 11. Leases Not Yet Stamped on the dashboard
+- **Category:** Dashboard
 - **Type:** New
 - **Page or module:** Dashboard (Leases Not Yet Stamped)
 - **Show to:** Management User
@@ -90,6 +101,7 @@ Changes made after Update 2. Not on the server yet.
 - **After picture:** images/update-3/dashboard-leases-not-yet-stamped-after.png
 
 ### 12. Sort the dashboard lists
+- **Category:** Dashboard
 - **Type:** New
 - **Page or module:** Dashboard lists
 - **Show to:** Management User
@@ -98,6 +110,7 @@ Changes made after Update 2. Not on the server yet.
 - **After picture:** images/update-3/dashboard-sort-columns-after.png
 
 ### 13. Lease Activity chart
+- **Category:** Dashboard
 - **Type:** New
 - **Page or module:** Dashboard (Lease Activity)
 - **Show to:** Management User

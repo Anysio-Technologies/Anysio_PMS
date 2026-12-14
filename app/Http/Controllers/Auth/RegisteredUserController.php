@@ -18,6 +18,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use \Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Services\Hub\HubAccountSync;
+use App\Services\Hub\HubClient;
+use App\Services\Hub\HubException;
+use App\Services\Hub\HubMode;
 
 class RegisteredUserController extends Controller
 {
@@ -36,6 +40,12 @@ class RegisteredUserController extends Controller
         $referenceCode = $demoRole !== '' && is_string($referenceCode) && strlen($referenceCode) <= 100
             ? trim($referenceCode)
             : '';
+
+        // From the hub's "Get started" link: /register?plan=CODE fills in the package code.
+        $plan = $request->query('plan');
+        if ($referenceCode === '' && is_string($plan) && strlen($plan) <= 100) {
+            $referenceCode = trim($plan);
+        }
 
         return view('auth.register', compact('demoRole', 'referenceCode'));
     }
@@ -78,6 +88,10 @@ class RegisteredUserController extends Controller
 
         $latestTos = DocumentTemplate::where('category', 'tos')->where('status', 'active')->latest()->first();
         $latestPrivacy = DocumentTemplate::where('category', 'privacy')->where('status', 'active')->latest()->first();
+
+        if (HubMode::enabled()) {
+            return $this->storeWithHub($request, $latestTos, $latestPrivacy);
+        }
 
         return DB::transaction(function () use ($request, $latestTos, $latestPrivacy) {
             $user = null;
@@ -173,5 +187,102 @@ class RegisteredUserController extends Controller
 
             return redirect(route('login'));
         });
+    }
+
+    /**
+     * Hub mode (AUTH_DRIVER=hub): the same three sign-up cases as above, but the login is an Anysio
+     * account created on the hub, so the person then signs in to every Anysio product with it.
+     */
+    private function storeWithHub(Request $request, ?DocumentTemplate $latestTos, ?DocumentTemplate $latestPrivacy): RedirectResponse
+    {
+        $hub = app(HubClient::class);
+        $compliance = [
+            'is_agree' => true,
+            'tos_id' => $latestTos?->id,
+            'privacy_id' => $latestPrivacy?->id,
+            'agreed_at' => now(),
+        ];
+        $email = mb_strtolower($request->email);
+        $back = fn (string $field, string $message) => back()
+            ->withInput($request->except('password', 'password_confirmation'))
+            ->withErrors([$field => $message]);
+
+        // Owner with an agent, or tenant: claim the record the agent already created, found by IC.
+        if (($request->role === 'owner' && $request->has_agent === 'yes') || $request->role === 'tenant') {
+            $field = $request->role === 'tenant' ? 'tenant_ic' : 'ic';
+            $record = $request->role === 'tenant'
+                ? Tenants::where('ic_number', $request->tenant_ic)->first()
+                : Owners::where('ic_number', $request->ic)->whereNotNull('agent_id')->first();
+
+            if (! $record) {
+                return $back($field, $request->role === 'tenant'
+                    ? 'Your IC does not match any tenancy records.'
+                    : 'Your IC does not match our records. Please contact your agent.');
+            }
+
+            $user = User::findOrFail($record->user_id);
+            if ($user->hub_user_id) {
+                return $back($field, 'This account already has an Anysio login. Sign in instead.');
+            }
+            if (User::where('email', $email)->whereKeyNot($user->id)->exists()) {
+                return $back('email', 'This email is already used by another account.');
+            }
+
+            try {
+                $result = $hub->register(['name' => $user->name ?: $request->name, 'email' => $email, 'password' => $request->password]);
+            } catch (HubException $e) {
+                return $back('email', $e->getMessage());
+            }
+
+            $user->forceFill(['hub_user_id' => $result['user']['id'], 'email' => $email, 'status' => 'active'] + $compliance)->save();
+
+            return $this->toHubSignIn();
+        }
+
+        // Agent, or owner without an agent: a new management account with a package code.
+        $finalRole = $request->role === 'owner' ? 'ownerAdmin' : 'agentAdmin';
+
+        try {
+            $result = $hub->register([
+                'name' => $request->name,
+                'email' => $email,
+                'password' => $request->password,
+                'plan_code' => $request->ref_code,
+                'account_role' => $finalRole,
+            ]);
+        } catch (HubException $e) {
+            return $back(str_contains(strtolower($e->getMessage()), 'code') ? 'ref_code' : 'email', $e->getMessage());
+        }
+
+        DB::transaction(function () use ($result, $email, $finalRole, $compliance) {
+            // An old PMS user with this email (not yet linked to the hub) becomes this account.
+            $existing = User::where('email', $email)->whereNull('hub_user_id')->first();
+            if ($existing) {
+                $existing->forceFill([
+                    'hub_user_id' => $result['user']['id'],
+                    'name' => $result['user']['name'],
+                    'role' => $finalRole,
+                    'status' => 'active',
+                    'email_verified_at' => null,
+                    'account_permissions' => AccountPermissionService::names(),
+                ])->save();
+                $this->accountDefaultsService->initialize($existing);
+            }
+
+            $user = app(HubAccountSync::class)->resolveSignIn([
+                'user' => $result['user'],
+                'subscription' => $result['subscription'] ?? null,
+                'organisation' => null,
+            ]);
+            $user?->forceFill($compliance)->save();
+        });
+
+        return $this->toHubSignIn();
+    }
+
+    /** The account is ready: sign in once on the hub, which brings them back into PMS. */
+    private function toHubSignIn(): RedirectResponse
+    {
+        return redirect()->route('login');
     }
 }

@@ -135,7 +135,11 @@
                 @endif
                 @if($canManagePasskeys ?? false)
                     @canany(['super-admin', 'settings.manage passkeys'])
-                        @include('adminSide.setting.partials.passkeys')
+                        @if (\App\Services\Hub\HubMode::enabled())
+                            <x-hub.account-card id="passkeys" section="account#passkeys" title="Passkeys">Passkeys now live in your Anysio account. A passkey added there signs you in to every Anysio product.</x-hub.account-card>
+                        @else
+                            @include('adminSide.setting.partials.passkeys')
+                        @endif
                     @endcanany
                 @endif
                 @if(($settingsUser ?? auth()->user())->role === \App\Models\User::ROLE_ADMIN)

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Hub\HubException;
+use App\Services\Hub\HubInvitationService;
+use App\Services\Hub\HubMode;
 use App\Models\{Staff, UserManagement, User, Role};
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -108,14 +111,15 @@ class StaffController extends Controller
             'name'             => 'required|string|max:255',
             'email'            => 'required|string|email|max:255|unique:users,email',
             'phone'            => 'nullable|string|regex:/^[0-9]+$/|max:20',
-            'password'         => 'required|string|min:8|confirmed',
+            // With the Anysio hub, staff choose their own password from the invitation email.
+            'password'         => HubMode::enabled() ? 'nullable' : 'required|string|min:8|confirmed',
             'role'             => ['required', 'string', Rule::in($availableRoles)],
             'verify_email_now' => 'nullable|boolean',
         ]);
 
         DB::beginTransaction();
         try {
-            $plainPassword = $request->password;
+            $plainPassword = HubMode::enabled() ? Str::random(40) : $request->password;
 
             // 3. Create User record (for login) with verification check
             $newUser = User::create([
@@ -164,15 +168,25 @@ class StaffController extends Controller
 
             DB::commit();
 
+            $successMessage = 'Staff created successfully!';
+            if (HubMode::enabled()) {
+                try {
+                    app(HubInvitationService::class)->invite($newUser);
+                    $successMessage = 'Staff created. They will get an email to set their Anysio password.';
+                } catch (HubException $e) {
+                    $successMessage = 'Staff created, but the invitation email could not be sent: '.$e->getMessage();
+                }
+            }
+
             if ($request->expectsJson()) {
-                session()->flash('success', 'Staff created successfully!');
-                return response()->json(['message' => 'Staff created successfully!', 'staff' => [
+                session()->flash('success', $successMessage);
+                return response()->json(['message' => $successMessage, 'staff' => [
                     'id' => $newStaff->id, 'name' => $newUser->name, 'email' => $newUser->email, 'role' => $newStaff->role,
                     'management_user_id' => $ownerUserId,
                 ]], 201);
             }
             // 5. Return and flash success session data
-            return redirect()->route('admin.staff.index')->with('success', 'Staff created successfully!');
+            return redirect()->route('admin.staff.index')->with('success', $successMessage);
 
         } catch (\Exception $e) {
             DB::rollBack();

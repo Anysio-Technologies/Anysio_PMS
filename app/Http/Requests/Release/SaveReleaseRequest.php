@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Release;
 
-use App\Enums\{ReleaseAudience, ReleaseChangeType};
+use App\Enums\{ReleaseAudience, ReleaseCategory, ReleaseChangeType};
 use App\Models\Release;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -36,6 +36,7 @@ class SaveReleaseRequest extends FormRequest
             'changes' => [$publishing ? 'required' : 'nullable', 'array', 'max:50'],
             'changes.*.id' => ['nullable', 'string', Rule::in($release ? $release->changes()->pluck('id')->all() : [])],
             'changes.*.type' => ['required', Rule::enum(ReleaseChangeType::class)],
+            'changes.*.category' => ['required', Rule::enum(ReleaseCategory::class)],
             'changes.*.area' => ['nullable', 'string', 'max:80'],
             'changes.*.title' => ['required', 'string', 'max:150'],
             'changes.*.description' => ['nullable', 'string', 'max:5000'],
@@ -64,6 +65,7 @@ class SaveReleaseRequest extends FormRequest
         return [
             'version' => 'update number',
             'changes.*.type' => 'change type',
+            'changes.*.category' => 'category',
             'changes.*.area' => 'page or module',
             'changes.*.title' => 'change title',
             'changes.*.description' => 'change details',

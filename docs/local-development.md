@@ -1,10 +1,29 @@
 # Stable local phone address
 
-Use **https://anysio.local/login** on both the laptop and phone. Do not use the
+Use **https://anysio-pms.local/login** on both the laptop and phone. Do not use the
 old IP or IP-based sslip.io address. The hostname stays the same when DHCP changes
 the laptop's IP. This is local development; it does not expose Anysio online.
 
-## Initial setup on this XAMPP laptop
+The site now runs on Docker. Set it up first with
+[docs/docker/local-development.md](docker/local-development.md), then follow
+**Phone access on Docker** below. The XAMPP steps further down are kept for switching back.
+
+## Phone access on Docker
+
+1. In `.env`, set `PMS_BIND_IP=0.0.0.0` and run `docker compose up -d` (Windows asks once
+   whether Docker may use the network: allow **Private networks** only).
+2. From an **Administrator PowerShell** window in this project, run:
+
+   ```powershell
+   .\scripts\setup-local-mdns.ps1 -Docker
+   ```
+
+   This adds the laptop hosts entry and the `Anysio local discovery` logon task. It does
+   not touch XAMPP. The Docker certificate comes from the same mkcert CA, so a phone that
+   already trusts that CA needs nothing new.
+3. Continue with steps 5 to 7 of the XAMPP setup below.
+
+## Initial setup on XAMPP (old)
 
 1. Install locked dependencies with `npm ci`. The discovery dependency requires
    Node 22 or newer; also meet the project's existing Vite Node requirement.
@@ -22,9 +41,9 @@ the laptop's IP. This is local development; it does not expose Anysio online.
 3. Set the local `.env`:
 
    ```dotenv
-   APP_URL=https://anysio.local
-   PASSKEY_ORIGIN=https://anysio.local
-   PASSKEY_RP_ID=anysio.local
+   APP_URL=https://anysio-pms.local
+   PASSKEY_ORIGIN=https://anysio-pms.local
+   PASSKEY_RP_ID=anysio-pms.local
    ```
 
 4. Run `php artisan config:clear`. Stop and Start Apache in XAMPP.
@@ -51,7 +70,7 @@ Run `npm run local:mdns:check` to send an actual multicast DNS query. It must re
 the laptop's current Wi-Fi IPv4 address. The laptop hosts entry alone does not
 verify phone discovery. Windows Firewall must permit Node's mDNS UDP traffic on
 port 5353. Avoid disabling the firewall. Check Task Scheduler's last run result
-if discovery stops. The helper exits if another device claims `anysio.local`.
+if discovery stops. The helper exits if another device claims `anysio-pms.local`.
 
 Modern Android and Apple devices support `.local` discovery, but guest Wi-Fi,
 client isolation, VPNs and networks blocking multicast can prevent it. Phone

@@ -10,6 +10,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 ---
 
 ### 1. Invoice tab in Settings
+- **Category:** Invoice
 - **Type:** Improved
 - **Page or module:** Settings → Invoice
 - **Show to:** Management User
@@ -17,6 +18,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 - **Pictures:** before and after of Settings (the Invoice tab is new and the Lease tab is shorter)
 
 ### 2. Owner portal
+- **Category:** Owner Portal
 - **Type:** New
 - **Page or module:** Owner Dashboard, My Properties, My Invoices
 - **Show to:** Owner, Management User
@@ -24,6 +26,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 - **Pictures:** none
 
 ### 3. Service Requests are for tenants
+- **Category:** Service Request
 - **Type:** Improved
 - **Page or module:** Service Requests
 - **Show to:** Owner
@@ -31,6 +34,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 - **Pictures:** none
 
 ### 4. Mark an owner's email as verified
+- **Category:** Owner
 - **Type:** New
 - **Page or module:** Owners → Edit
 - **Show to:** Management User
@@ -38,6 +42,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 - **Pictures:** none
 
 ### 5. A Handbook for tenants and owners
+- **Category:** Handbook
 - **Type:** New
 - **Page or module:** Handbook
 - **Show to:** Tenant, Owner
@@ -45,6 +50,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 - **Pictures:** none
 
 ### 6. Pages use the full screen
+- **Category:** General
 - **Type:** Design change
 - **Page or module:** All pages
 - **Show to:** Management User, Tenant, Owner
@@ -52,6 +58,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 - **Pictures:** before and after of a list page, such as Invoices, on a wide screen
 
 ### 7. Passkey offer only once
+- **Category:** Login & Account
 - **Type:** Improved
 - **Page or module:** Login
 - **Show to:** Management User, Tenant, Owner
@@ -59,6 +66,7 @@ Changes made after 06/12/2026 ("load enter reading page faster"). Not on the ser
 - **Pictures:** none
 
 ### 8. What's New
+- **Category:** What's New
 - **Type:** New
 - **Page or module:** What's New (sparkle icon in the top bar)
 - **Show to:** Management User, Tenant, Owner

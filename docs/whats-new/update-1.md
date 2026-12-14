@@ -10,6 +10,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 ---
 
 ### 1. Sign up and log in
+- **Category:** Login & Account
 - **Type:** New
 - **Page or module:** Login, Register
 - **Show to:** Management User, Tenant, Owner
@@ -17,6 +18,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 2. Tenants, owners, rooms and staff
+- **Category:** Tenant
 - **Type:** New
 - **Page or module:** Tenants, Owners, Rooms, Staff
 - **Show to:** Management User
@@ -24,6 +26,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 3. Dashboards
+- **Category:** Dashboard
 - **Type:** New
 - **Page or module:** Dashboard
 - **Show to:** Management User, Tenant, Owner
@@ -31,6 +34,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 4. Leases and payments
+- **Category:** Lease
 - **Type:** New
 - **Page or module:** Leases, Payments
 - **Show to:** Management User
@@ -38,6 +42,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 5. Tenancy agreements
+- **Category:** Lease
 - **Type:** New
 - **Page or module:** Leases, Agreement Templates
 - **Show to:** Management User
@@ -45,6 +50,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 6. Subscription packages
+- **Category:** Subscription
 - **Type:** New
 - **Page or module:** Packages, Register
 - **Show to:** System Admin
@@ -52,6 +58,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 7. Properties, units and rooms
+- **Category:** Property
 - **Type:** Improved
 - **Page or module:** Properties, Units, Rooms
 - **Show to:** Management User
@@ -59,6 +66,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 8. New dashboard and landing page
+- **Category:** Dashboard
 - **Type:** Design change
 - **Page or module:** Dashboard, Home page
 - **Show to:** Management User
@@ -66,6 +74,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none (no "before" screenshot is available any more)
 
 ### 9. Notifications
+- **Category:** General
 - **Type:** New
 - **Page or module:** Notifications
 - **Show to:** Management User, Tenant, Owner
@@ -73,6 +82,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 10. Audit log
+- **Category:** Audit Log
 - **Type:** New
 - **Page or module:** Audit Log
 - **Show to:** System Admin
@@ -80,6 +90,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 11. Invoices and receipts with your own templates
+- **Category:** Invoice
 - **Type:** New
 - **Page or module:** Invoices, Document Templates
 - **Show to:** Management User, Tenant
@@ -87,6 +98,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 12. Fee types
+- **Category:** Invoice
 - **Type:** New
 - **Page or module:** Fee Types
 - **Show to:** Management User
@@ -94,6 +106,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 13. Import from Excel
+- **Category:** General
 - **Type:** New
 - **Page or module:** Tenants, Owners, Properties
 - **Show to:** Management User
@@ -101,6 +114,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 14. Subscription renewal invoices
+- **Category:** Subscription
 - **Type:** New
 - **Page or module:** Packages
 - **Show to:** Management User
@@ -108,6 +122,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 15. Wallet
+- **Category:** Payment & Wallet
 - **Type:** New
 - **Page or module:** Tenants, Invoices
 - **Show to:** Management User, Tenant
@@ -115,6 +130,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 16. Cancel a lease
+- **Category:** Lease
 - **Type:** New
 - **Page or module:** Leases
 - **Show to:** Management User
@@ -122,6 +138,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 17. Automatic invoices and reminders
+- **Category:** Invoice
 - **Type:** New
 - **Page or module:** Invoices, Settings
 - **Show to:** Management User
@@ -129,6 +146,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 18. Tenant portal
+- **Category:** Tenant Portal
 - **Type:** New
 - **Page or module:** Tenant portal
 - **Show to:** Tenant
@@ -136,6 +154,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 19. Roles and permissions
+- **Category:** Staff & Roles
 - **Type:** New
 - **Page or module:** Roles, Staff
 - **Show to:** Management User
@@ -143,6 +162,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 20. Renew and check out
+- **Category:** Lease
 - **Type:** New
 - **Page or module:** Leases, Dashboard
 - **Show to:** Management User
@@ -150,6 +170,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 21. Service Request chat
+- **Category:** Service Request
 - **Type:** Design change
 - **Page or module:** Service Requests
 - **Show to:** Management User, Tenant
@@ -157,6 +178,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none (no "before" screenshot is available any more)
 
 ### 22. Corporate tenants
+- **Category:** Tenant
 - **Type:** New
 - **Page or module:** Tenants
 - **Show to:** Management User
@@ -164,6 +186,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 23. Invoice statement
+- **Category:** Invoice
 - **Type:** New
 - **Page or module:** Invoices
 - **Show to:** Management User, Tenant
@@ -171,6 +194,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 24. Refunds and wallet
+- **Category:** Refund
 - **Type:** Improved
 - **Page or module:** Leases → Check Out, Dashboard
 - **Show to:** Management User, Tenant
@@ -178,6 +202,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 25. Maintenance work orders
+- **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance
 - **Show to:** Management User
@@ -185,6 +210,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 26. Bulk edit
+- **Category:** General
 - **Type:** New
 - **Page or module:** Tenants, Owners, Properties
 - **Show to:** Management User
@@ -192,6 +218,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 27. Water billing
+- **Category:** Water & Utilities
 - **Type:** New
 - **Page or module:** Utilities
 - **Show to:** Management User
@@ -199,6 +226,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 28. Settings for each account
+- **Category:** Settings
 - **Type:** New
 - **Page or module:** Settings
 - **Show to:** Management User
@@ -206,6 +234,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 29. Install Anysio as an app, with passkeys
+- **Category:** Login & Account
 - **Type:** New
 - **Page or module:** Login
 - **Show to:** Management User, Tenant, Owner
@@ -213,6 +242,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 30. Co-owners, unit addresses and flat houses
+- **Category:** Property
 - **Type:** New
 - **Page or module:** Properties, Units, Owners
 - **Show to:** Management User
@@ -220,6 +250,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 31. Faster bulk edit
+- **Category:** General
 - **Type:** Improved
 - **Page or module:** Bulk edit (Tenants, Owners, Properties)
 - **Show to:** Management User
@@ -227,6 +258,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 32. Handbook: help for every page
+- **Category:** Handbook
 - **Type:** New
 - **Page or module:** Handbook
 - **Show to:** Management User
@@ -234,6 +266,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 33. Owner billing and owner wallet
+- **Category:** Invoice
 - **Type:** New
 - **Page or module:** Invoices, Settings
 - **Show to:** Management User
@@ -241,6 +274,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 34. Water billing by place
+- **Category:** Water & Utilities
 - **Type:** New
 - **Page or module:** Utilities
 - **Show to:** Management User
@@ -248,6 +282,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 35. Import old water readings
+- **Category:** Water & Utilities
 - **Type:** New
 - **Page or module:** Utilities
 - **Show to:** Management User
@@ -255,6 +290,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 36. Wallet history
+- **Category:** Payment & Wallet
 - **Type:** New
 - **Page or module:** Tenants, Owners
 - **Show to:** Management User
@@ -262,6 +298,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 37. Inactive staff are signed out
+- **Category:** Staff & Roles
 - **Type:** Improved
 - **Page or module:** Staff
 - **Show to:** Management User
@@ -269,6 +306,7 @@ Everything from the first commit (03/01/2026) up to "load enter reading page fas
 - **Pictures:** none
 
 ### 38. Enter Readings is faster
+- **Category:** Water & Utilities
 - **Type:** Improved
 - **Page or module:** Utilities → Enter Readings
 - **Show to:** Management User

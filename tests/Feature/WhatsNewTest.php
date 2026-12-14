@@ -34,6 +34,7 @@ class WhatsNewTest extends TestCase
         (require database_path('migrations/2026_12_07_000001_create_releases_tables.php'))->up();
         (require database_path('migrations/2026_12_07_000002_make_release_version_optional.php'))->up();
         (require database_path('migrations/2026_12_07_000003_add_for_admins_to_release_changes.php'))->up();
+        (require database_path('migrations/2026_12_11_000001_add_category_to_release_changes.php'))->up();
 
         $joined = now()->subYear();
         foreach (['admin' => 'admin', 'manager' => 'ownerAdmin', 'tenant' => 'tenant', 'owner' => 'owner'] as $id => $role) {
@@ -72,8 +73,8 @@ class WhatsNewTest extends TestCase
         return $values + [
             'action' => 'publish', 'version' => '10', 'title' => 'Invoice list update', 'summary' => 'Small things.',
             'changes' => [
-                '5' => ['type' => 'ui', 'area' => 'Invoices', 'title' => 'New invoice list', 'description' => 'Cleaner **layout**.', 'audiences' => ['staff']],
-                '9' => ['type' => 'fixed', 'title' => 'Rent shows the right month', 'audiences' => ['tenant', 'owner']],
+                '5' => ['type' => 'ui', 'category' => 'invoice', 'area' => 'Invoices', 'title' => 'New invoice list', 'description' => 'Cleaner **layout**.', 'audiences' => ['staff']],
+                '9' => ['type' => 'fixed', 'category' => 'lease', 'title' => 'Rent shows the right month', 'audiences' => ['tenant', 'owner']],
             ],
         ];
     }
@@ -197,8 +198,8 @@ class WhatsNewTest extends TestCase
         $this->as('admin')->put("/admin/releases/{$release->id}", [
             'action' => 'publish', 'version' => '10', 'title' => 'Invoice list update',
             'changes' => [
-                '0' => ['type' => 'new', 'title' => 'Brand new thing', 'audiences' => ['owner']],
-                '1' => ['id' => $ui->id, 'type' => 'ui', 'title' => 'New invoice list', 'audiences' => ['staff'],
+                '0' => ['type' => 'new', 'category' => 'lease', 'title' => 'Brand new thing', 'audiences' => ['owner']],
+                '1' => ['id' => $ui->id, 'type' => 'ui', 'category' => 'invoice', 'title' => 'New invoice list', 'audiences' => ['staff'],
                     'after_image' => UploadedFile::fake()->image('newer.png'), 'remove_before_image' => '1'],
             ],
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -215,7 +216,7 @@ class WhatsNewTest extends TestCase
 
         // Unpublish hides it; delete removes the release, its changes and pictures.
         $this->as('admin')->put("/admin/releases/{$release->id}", ['action' => 'draft', 'version' => '10', 'title' => 'Invoice list update', 'changes' => [
-            '1' => ['id' => $ui->id, 'type' => 'ui', 'title' => 'New invoice list', 'audiences' => ['staff']],
+            '1' => ['id' => $ui->id, 'type' => 'ui', 'category' => 'invoice', 'title' => 'New invoice list', 'audiences' => ['staff']],
         ]])->assertSessionHasNoErrors();
         $this->assertNull($release->refresh()->published_at);
         $this->as('manager')->get('/whats-new')->assertDontSee('New invoice list');
@@ -236,12 +237,12 @@ class WhatsNewTest extends TestCase
         $this->as('admin')->post('/admin/releases', $this->payload(['version' => '2.0']))->assertSessionHasErrors('version');
         $this->as('admin')->post('/admin/releases', $this->payload(['version' => '1']))->assertSessionHasErrors('version');
         $this->as('admin')->post('/admin/releases', $this->payload(['changes' => []]))->assertSessionHasErrors('changes');
-        $this->as('admin')->post('/admin/releases', $this->payload(['changes' => [['type' => 'new', 'title' => 'No one', 'audiences' => []]]]))
+        $this->as('admin')->post('/admin/releases', $this->payload(['changes' => [['type' => 'new', 'category' => 'lease', 'title' => 'No one', 'audiences' => []]]]))
             ->assertSessionHasErrors('changes.0.audiences');
-        $this->as('admin')->post('/admin/releases', $this->payload(['changes' => [['type' => 'new', 'title' => 'Bad file', 'audiences' => ['staff'],
+        $this->as('admin')->post('/admin/releases', $this->payload(['changes' => [['type' => 'new', 'category' => 'lease', 'title' => 'Bad file', 'audiences' => ['staff'],
             'after_image' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')]]]))->assertSessionHasErrors('changes.0.after_image');
         // A change from another release cannot be pulled in.
-        $this->as('admin')->post('/admin/releases', $this->payload(['changes' => [['id' => $other->changes()->value('id'), 'type' => 'new', 'title' => 'Steal', 'audiences' => ['staff']]]]))
+        $this->as('admin')->post('/admin/releases', $this->payload(['changes' => [['id' => $other->changes()->value('id'), 'type' => 'new', 'category' => 'lease', 'title' => 'Steal', 'audiences' => ['staff']]]]))
             ->assertSessionHasErrors('changes.0.id');
         $this->assertSame(2, Release::count());
 
@@ -256,9 +257,9 @@ class WhatsNewTest extends TestCase
         @mkdir($dir.'/images/update-2', 0777, true);
         file_put_contents($dir.'/images/update-2/tab-after.png', 'png-bytes');
         $note = fn (int $n, string $title, string $extra = '') => "# Update {$n}: {$title}\n\n**Title:** {$title}\n**Summary:** About {$title}\n\n---\n\n"
-            ."### 1. First change\n- **Type:** New\n- **Page or module:** Handbook\n- **Show to:** Management User, Owner\n- **Details:** Open **Handbook**.\n- **Pictures:** none\n\n"
-            ."### 2. Second change\n- **Type:** Design change\n- **Page or module:** Settings\n- **Show to:** Tenant\n- **Details:** Wider pages.{$extra}\n\n"
-            ."### 3. Admin change\n- **Type:** New\n- **Page or module:** Packages\n- **Show to:** System Admin\n- **Details:** Only for the system admin.\n";
+            ."### 1. First change\n- **Category:** Handbook\n- **Type:** New\n- **Page or module:** Handbook\n- **Show to:** Management User, Owner\n- **Details:** Open **Handbook**.\n- **Pictures:** none\n\n"
+            ."### 2. Second change\n- **Category:** settings\n- **Type:** Design change\n- **Page or module:** Settings\n- **Show to:** Tenant\n- **Details:** Wider pages.{$extra}\n\n"
+            ."### 3. Admin change\n- **Category:** Subscription\n- **Type:** New\n- **Page or module:** Packages\n- **Show to:** System Admin\n- **Details:** Only for the system admin.\n";
         file_put_contents($dir.'/update-1.md', $note(1, 'Start'));
         file_put_contents($dir.'/update-2.md', $note(2, 'Owners', "\n- **After picture:** images/update-2/tab-after.png"));
         file_put_contents($dir.'/update-3.md', $note(3, 'Later'));
@@ -277,6 +278,7 @@ class WhatsNewTest extends TestCase
         $this->assertSame([true, false, false, false], [$first[2]->for_admins, $first[2]->for_staff, $first[2]->for_tenants, $first[2]->for_owners]);
         $this->assertSame([true, false, true], [$first[0]->for_staff, $first[0]->for_tenants, $first[0]->for_owners]);
         $this->assertSame('ui', $first[1]->type->value);
+        $this->assertSame(['handbook', 'settings', 'subscription'], $first->map(fn ($c) => $c->category->value)->all());
         $picture = Release::where('version', '2')->sole()->changes[1]->after_image;
         Storage::disk(WhatsNewService::DISK)->assertExists($picture);
 
@@ -327,6 +329,26 @@ class WhatsNewTest extends TestCase
         $this->as('manager')->get('/whats-new')->assertOk()->assertDontSee('Admin only');
         $this->as('admin')->get('/whats-new')->assertOk()->assertSee('Admin only');
         $this->assertSame(0, app(WhatsNewService::class)->unreadCount(User::find('manager')));
+    }
+
+    public function test_changes_are_grouped_by_category_in_category_order(): void
+    {
+        $this->release(['version' => '1', 'title' => 'Mixed'], [
+            ['title' => 'Refund rounding', 'category' => 'refund'],
+            ['title' => 'Faster leases', 'category' => 'lease'],
+            ['title' => 'Old change without a category'],
+            ['title' => 'Check-out preview', 'category' => 'check_out'],
+        ]);
+
+        $html = (string) $this->as('manager')->get('/whats-new')->assertOk()->getContent();
+        $order = array_map(fn ($text) => strpos($html, $text), ['Lease Check Out', 'Check-out preview', 'Refund rounding', 'General', 'Old change without a category']);
+        $this->assertSame($order, array_values(array_filter($order)));
+        $this->assertTrue(strpos($html, '>Lease') < strpos($html, 'Faster leases') && strpos($html, 'Faster leases') < strpos($html, 'Lease Check Out'));
+        $sorted = $order; sort($sorted);
+        $this->assertSame($sorted, $order);
+
+        $this->as('admin')->post('/admin/releases', $this->payload(['changes' => [['type' => 'new', 'category' => 'nope', 'title' => 'X', 'audiences' => ['staff']]]]))
+            ->assertSessionHasErrors('changes.0.category');
     }
 
     public function test_release_note_files_in_docs_are_valid(): void

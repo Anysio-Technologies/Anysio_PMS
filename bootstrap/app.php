@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // The hub signs its webhooks instead (see HubWebhookController).
+        $middleware->validateCsrfTokens(except: ['hub/webhook']);
         $middleware->web(append: [
             EnsureAccountIsActive::class,
             SetPermissionTeamContext::class,

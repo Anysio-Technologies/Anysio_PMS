@@ -10,6 +10,7 @@
                 'key' => (string) $key,
                 'id' => $change?->id,
                 'type' => $row['type'] ?? 'improved',
+                'category' => $row['category'] ?? 'general',
                 'area' => $row['area'] ?? '',
                 'title' => $row['title'] ?? '',
                 'description' => $row['description'] ?? '',
@@ -24,6 +25,7 @@
             'key' => (string) $index,
             'id' => $change->id,
             'type' => $change->type->value,
+            'category' => $change->category?->value ?? 'general',
             'area' => $change->area ?? '',
             'title' => $change->title,
             'description' => $change->description ?? '',
@@ -49,7 +51,7 @@
                 nextKey: {{ $rows->count() + 1000 }},
                 saveAction: 'draft',
                 addRow() {
-                    this.rows.push({ key: String(this.nextKey++), id: null, type: 'improved', area: '', title: '', description: '', audiences: ['staff'],
+                    this.rows.push({ key: String(this.nextKey++), id: null, type: 'improved', category: 'general', area: '', title: '', description: '', audiences: ['staff'],
                         before_url: null, after_url: null, remove_before_image: false, remove_after_image: false });
                     this.$nextTick(() => document.getElementById('change-title-' + this.rows[this.rows.length - 1].key)?.focus());
                 },
@@ -166,10 +168,18 @@
                                     </select>
                                 </div>
                                 <div>
+                                    <label :for="`change-category-${row.key}`" class="block text-sm font-medium uppercase text-gray-700">Category <span class="text-red-500">*</span></label>
+                                    <select :id="`change-category-${row.key}`" :name="`changes[${row.key}][category]`" x-model="row.category" class="{{ $selectClass }} mt-1" required>
+                                        @foreach($categories as $value => $label)
+                                            <option value="{{ $value }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="md:col-span-2">
                                     <label :for="`change-area-${row.key}`" class="block text-sm font-medium uppercase text-gray-700">Page or module</label>
                                     <x-form.text-input x-bind:id="`change-area-${row.key}`" x-bind:name="`changes[${row.key}][area]`" x-model="row.area" maxlength="80" class="mt-1" placeholder="e.g. Invoices" />
                                 </div>
-                                <div class="md:col-span-2">
+                                <div class="md:col-span-4">
                                     <label :for="`change-title-${row.key}`" class="block text-sm font-medium uppercase text-gray-700">Title <span class="text-red-500">*</span></label>
                                     <x-form.text-input x-bind:id="`change-title-${row.key}`" x-bind:name="`changes[${row.key}][title]`" x-model="row.title" maxlength="150" required class="mt-1" placeholder="e.g. New look for the invoice list" />
                                 </div>

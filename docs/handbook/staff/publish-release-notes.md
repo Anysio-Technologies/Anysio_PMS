@@ -26,6 +26,7 @@ Only the super admin writes release notes. Readers see them in [What's New](hand
 1. Click **New Update**, or **Edit** on a draft. **Update No.** can stay empty: the next number, such as **3**, is given when you publish. You can type a number yourself. Use whole numbers (1, 2, 3…); each number can be used once. This is the update number users see, not the system version.
 2. Enter a **Title** and, if you like, a short **Summary**.
 3. Click **+ Add Change** for each change, and fill in:
+   - **Category**, such as **Lease**, **Lease Check Out**, **Refund**, **Invoice** or **Maintenance**. What's New groups the changes of an update by category.
    - **Type**: **New**, **Improved**, **Design change** or **Fixed**.
    - **Page or module**, such as **Invoices**.
    - **Title** and **Details**. Details can use **bold** and lists.

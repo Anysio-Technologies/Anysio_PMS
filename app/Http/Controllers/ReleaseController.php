@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\{ReleaseAudience, ReleaseChangeType};
+use App\Enums\{ReleaseAudience, ReleaseCategory, ReleaseChangeType};
 use App\Http\Requests\Release\SaveReleaseRequest;
 use App\Models\{Release, ReleaseChange};
 use App\Services\WhatsNewService;
@@ -86,6 +86,7 @@ class ReleaseController extends Controller
         return view('adminSide.releases.form', [
             'release' => $release,
             'types' => ReleaseChangeType::options(),
+            'categories' => ReleaseCategory::options(),
             'audiences' => ReleaseAudience::options(),
         ]);
     }
@@ -124,6 +125,7 @@ class ReleaseController extends Controller
                     $change = $existing->get($row['id'] ?? '') ?? new ReleaseChange();
                     $change->fill([
                         'type' => $row['type'],
+                        'category' => $row['category'],
                         'area' => $row['area'] ?? null,
                         'title' => $row['title'],
                         'description' => $row['description'] ?? null,

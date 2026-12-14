@@ -13,6 +13,7 @@ What's New is the list of changes made to Anysio. It opens from the **sparkle ic
 ## Updates and changes
 
 - Each update has a number (Update 1, Update 2…), a title, a date and a list of changes. The number counts updates; it is not the system version.
+- Changes are grouped by **category**, such as Lease, Lease Check Out, Refund, Invoice or Maintenance, so users can find the part of Anysio they use.
 - Each change is marked **New**, **Improved**, **Design change** or **Fixed**, and can name the page or module it affects.
 - A design change can carry a **Before** and an **After** picture, so users can see what moved.
 

@@ -9,6 +9,10 @@ class SubscriptionService
     /** Resolve renewals on page access as well as login, serialized per account. */
     public function ensureRenewalInvoice(User $user): ?Invoice
     {
+        // The Anysio hub issues renewal invoices when it manages billing.
+        if (\App\Services\Hub\HubMode::enabled()) {
+            return null;
+        }
         if (!in_array($user->role, [User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN], true)) {
             return null;
         }

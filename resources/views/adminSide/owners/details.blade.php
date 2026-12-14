@@ -17,6 +17,9 @@
 
                 @canany(['super-admin', 'owner.edit', 'owner.delete'])
                 <div class="flex items-center gap-3">
+                    @canany(['super-admin', 'owner.edit'])
+                    <x-hub.invite-button :user="$owner->user" :action="\App\Services\Hub\HubMode::enabled() ? route('hub.invite.owner', $owner) : ''" />
+                    @endcanany
                     @can('owner.edit')
                     <a href="{{ route('admin.owners.edit', $owner->id) }}"
                         class="inline-flex items-center px-4 py-2.5 border border-gray-300 shadow-sm text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 transition-all">

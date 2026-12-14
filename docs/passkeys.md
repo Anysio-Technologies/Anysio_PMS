@@ -93,4 +93,4 @@ set `OPENSSL_CONF` to your OpenSSL configuration before starting PHP if required
 
 ## Current local phone setup
 
-Use https://anysio.local/login on both laptop and phone. See [stable local development setup](local-development.md) for certificates, discovery startup and phone verification. IP-based sslip.io setup is no longer needed.
+Use https://anysio-pms.local/login on both laptop and phone. See [stable local development setup](local-development.md) for certificates, discovery startup and phone verification. IP-based sslip.io setup is no longer needed.
