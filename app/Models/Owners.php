@@ -46,6 +46,16 @@ class Owners extends Model
         return Attribute::make(set: fn ($value) => blank($value) ? null : $value);
     }
 
+    /** Owner's own address on one line, for agreements (owner_address). */
+    public function getFullAddressAttribute(): string
+    {
+        return implode(', ', array_filter([
+            trim((string) $this->address),
+            trim($this->postcode.' '.$this->city),
+            trim((string) $this->state),
+        ], fn ($part) => $part !== ''));
+    }
+
     public function scopeForManagement(\Illuminate\Database\Eloquent\Builder $query, User $manager): \Illuminate\Database\Eloquent\Builder
     {
         return \Illuminate\Support\Facades\Gate::allows('super-admin')

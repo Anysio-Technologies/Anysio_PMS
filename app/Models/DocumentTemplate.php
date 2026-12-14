@@ -13,6 +13,13 @@ class DocumentTemplate extends Model
 
     protected $table = 'document_templates';
 
+    /**
+     * Categories where an account may keep many different templates active at
+     * once (staff pick one per lease). Every other category is used
+     * automatically, so it keeps a single active template per account.
+     */
+    public const MULTI_ACTIVE_CATEGORIES = ['agreement'];
+
     protected $fillable = [
         'parent_id',
         'user_id',
@@ -76,6 +83,19 @@ class DocumentTemplate extends Model
     }
 
     // --- 业务辅助方法 ---
+
+    public static function allowsManyActive(?string $category): bool
+    {
+        return in_array($category, self::MULTI_ACTIVE_CATEGORIES, true);
+    }
+
+    /** All versions of this template: the first version and every later one. */
+    public function scopeFamilyOf($query, DocumentTemplate $template)
+    {
+        $rootId = $template->parent_id ?: $template->id;
+
+        return $query->where(fn ($q) => $q->whereKey($rootId)->orWhere('parent_id', $rootId));
+    }
 
     /**
      * 检查是否为当前最新版本

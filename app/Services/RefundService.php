@@ -73,6 +73,23 @@ class RefundService {
         return Refund::whereIn('lease_id', $this->leaseAndRenewalIds((string) $lease->id))->where('status', RefundStatus::PAID)->exists();
     }
 
+    /**
+     * Charges are added from the Check Out window only while the refund can still take new invoices:
+     * no refund yet, or a Draft one. $what names the charge in the error, e.g. "maintenance";
+     * $afterCheckout says where to add it once the tenant has checked out.
+     */
+    public function assertCheckoutOpen(Lease $lease, string $what, string $afterCheckout): void
+    {
+        if ($this->hasCompletedRefund($lease)) {
+            throw ValidationException::withMessages(['lease' => 'This tenant has already checked out. '.$afterCheckout]);
+        }
+        $status = $lease->refunds()->latest('created_at')->value('status');
+        $status = $status instanceof \BackedEnum ? $status->value : $status;
+        if ($status && $status !== RefundStatus::DRAFT->value) {
+            throw ValidationException::withMessages(['lease' => "Return the refund to Draft before adding or removing {$what}."]);
+        }
+    }
+
     /** A renewed lease can hold deposits collected on an earlier lease, so refund checks cover the whole renewal chain after it. */
     private function leaseAndRenewalIds(string $leaseId): array
     {
@@ -540,7 +557,6 @@ class RefundService {
                         'paid_by' => $user->id,
                         'paid_at' => now(),
                     ]);
-                    app(MaintenanceService::class)->createFromRefund($lockedRefund);
 
                     $lease->update([
                         'status' => 'Check Out',

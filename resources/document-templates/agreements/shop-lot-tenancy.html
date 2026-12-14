@@ -1,0 +1,188 @@
+<style>
+.sla-doc{font-family:Cambria,"Times New Roman",serif;font-size:11.5pt;line-height:1.55;color:#000;}
+.sla-cover{font-family:"Times New Roman",serif;text-align:center;font-weight:bold;font-size:20pt;line-height:1.35;padding-top:10mm;}
+.sla-cover p{margin:0;}
+.sla-cover .sla-gap{height:16mm;}
+.sla-cover .sla-gap-sm{height:8mm;}
+.sla-cover-rule{border:0;border-top:1.5px solid #000;margin:14mm 0 4mm 0;}
+.sla-upper{text-transform:uppercase;}
+.sla-title{text-align:center;font-weight:bold;font-size:14pt;margin:0 0 6mm 0;}
+.sla-center{text-align:center;margin:0 0 3mm 0;}
+.sla-party{text-align:center;margin:0 0 3mm 0;}
+.sla-h{font-weight:bold;margin:7mm 0 3mm 0;}
+.sla-p{text-align:justify;margin:0 0 3mm 0;}
+.sla-alpha{margin:0 0 3mm 0;padding-left:10mm;list-style-type:lower-alpha;text-align:justify;}
+.sla-alpha-paren{margin:0 0 3mm 0;padding-left:10mm;list-style:none;text-align:justify;}
+.sla-alpha li,.sla-alpha-paren li{margin-bottom:2mm;}
+.sla-clause{display:table;width:100%;margin:0 0 3.5mm 0;text-align:justify;}
+.sla-clause-no{display:table-cell;width:11mm;vertical-align:top;}
+.sla-clause-text{display:table-cell;vertical-align:top;}
+.sla-sched{font-family:"Times New Roman",serif;font-size:11pt;}
+.sla-sched-title{text-align:center;font-weight:bold;text-decoration:underline;margin:0;}
+.sla-sched-sub{text-align:center;margin:0 0 6mm 0;}
+.sla-table{width:100%;border-collapse:collapse;border:1.5px solid #000;}
+.sla-table th,.sla-table td{border:1.5px solid #000;padding:2mm 1.5mm;vertical-align:middle;}
+.sla-table th{font-weight:bold;text-align:center;}
+.sla-col-no{width:9%;text-align:center;}
+.sla-col-desc{width:31%;}
+.sla-part{font-weight:bold;text-transform:uppercase;}
+.sla-sign{font-family:"Times New Roman",serif;font-size:11pt;}
+.sla-sign-row{display:table;width:100%;margin-top:28mm;}
+.sla-sign-label{display:table-cell;width:40%;vertical-align:top;}
+.sla-sign-box{display:table-cell;vertical-align:top;}
+.sla-sign-line{border-top:1px dotted #000;width:75mm;height:2mm;}
+.sla-sign-name{font-weight:bold;font-size:12pt;line-height:1.35;text-transform:uppercase;}
+</style>
+<body>
+<div class="sla-doc">
+
+<!-- ===== COVER PAGE ===== -->
+<div class="sla-cover">
+<p>Dated this on</p>
+<p class="sla-upper"><span contenteditable="false" data-variable="start_date_formatted" class="gjs-variable-tag">{{ start_date_formatted }}</span></p>
+<div class="sla-gap-sm"></div>
+<p>BETWEEN</p>
+<div class="sla-gap-sm"></div>
+<p class="sla-upper"><span contenteditable="false" data-variable="owner_name" class="gjs-variable-tag">{{ owner_name }}</span></p>
+<p><span contenteditable="false" data-variable="owner_ic" class="gjs-variable-tag">{{ owner_ic }}</span></p>
+<p>(The Landlord)</p>
+<div class="sla-gap"></div>
+<p>AND</p>
+<div class="sla-gap"></div>
+<p class="sla-upper"><span contenteditable="false" data-variable="tenant_name" class="gjs-variable-tag">{{ tenant_name }}</span></p>
+<p><span contenteditable="false" data-variable="tenant_ic" class="gjs-variable-tag">{{ tenant_ic }}</span></p>
+<p>(The Tenant)</p>
+<hr class="sla-cover-rule"/>
+<p class="sla-upper"><span contenteditable="false" data-variable="premises_address" class="gjs-variable-tag">{{ premises_address }}</span></p>
+</div>
+
+<div class="pdf-page-break"><span>--- Page Break (PDF) ---</span></div>
+
+<!-- ===== AGREEMENT ===== -->
+<p class="sla-title">TENANCY AGREEMENT</p>
+<p class="sla-center"><b>AN AGREEMENT</b> made on the <b class="sla-upper"><span contenteditable="false" data-variable="start_date_formatted" class="gjs-variable-tag">{{ start_date_formatted }}</span></b></p>
+<p class="sla-center">Between</p>
+<p class="sla-party"><b class="sla-upper"><span contenteditable="false" data-variable="owner_name" class="gjs-variable-tag">{{ owner_name }}</span> (<span contenteditable="false" data-variable="owner_ic" class="gjs-variable-tag">{{ owner_ic }}</span>)</b> of <b class="sla-upper"><span contenteditable="false" data-variable="owner_address" class="gjs-variable-tag">{{ owner_address }}</span></b> (hereinafter called "the Landlord") of the one part.</p>
+<p class="sla-center">And</p>
+<p class="sla-party"><b class="sla-upper"><span contenteditable="false" data-variable="tenant_name" class="gjs-variable-tag">{{ tenant_name }}</span> (<span contenteditable="false" data-variable="tenant_ic" class="gjs-variable-tag">{{ tenant_ic }}</span>)</b> of <b class="sla-upper"><span contenteditable="false" data-variable="tenant_address" class="gjs-variable-tag">{{ tenant_address }}</span></b> (hereinafter called "the Tenant") of the other part.</p>
+
+<p class="sla-h">WHEREAS:</p>
+<ol class="sla-alpha">
+<li>The Landlord is the owner of <b><span contenteditable="false" data-variable="premises_address" class="gjs-variable-tag">{{ premises_address }}</span></b>.</li>
+<li>The Landlord has agreed to grant to the Tenant the Demised Premises and the Tenant has agreed to accept a tenancy of the Demised Premises at a term and for the consideration and upon the provisions hereinafter contained.</li>
+</ol>
+
+<p class="sla-h">NOW IT IS HEREBY AGREED AS FOLLOWS:-</p>
+
+<p class="sla-h">1. AGREEMENT TO LET</p>
+<p class="sla-p">The Landlord hereby lets and the Tenant hereby takes the tenancy of the Demised Premises for a term of <b class="sla-upper"><span contenteditable="false" data-variable="lease_term_words" class="gjs-variable-tag">{{ lease_term_words }}</span></b> commencing from the <b class="sla-upper"><span contenteditable="false" data-variable="start_date_formatted" class="gjs-variable-tag">{{ start_date_formatted }}</span></b> and expiring on the <b class="sla-upper"><span contenteditable="false" data-variable="end_date_formatted" class="gjs-variable-tag">{{ end_date_formatted }}</span></b> at the <b>monthly rental of RM<span contenteditable="false" data-variable="rent_price" class="gjs-variable-tag">{{ rent_price }}</span> (<span contenteditable="false" data-variable="rent_price_words" class="gjs-variable-tag">{{ rent_price_words }}</span>)</b> payable in advance on or before the 10th day of each and every month without demand.</p>
+
+<p class="sla-h">2. SECURITY &amp; UTILITY DEPOSIT</p>
+<p class="sla-p">The Landlord acknowledges currently holding the sum of RM <span contenteditable="false" data-variable="total_deposit" class="gjs-variable-tag">{{ total_deposit }}</span> (hereinafter called "the said deposits") from the original Lease Agreement.</p>
+<p class="sla-p">The said deposits shall be held by the Landlord throughout the term of this tenancy as security for the due performance and observance by the Tenant of all the covenants and conditions herein contained. The said deposits shall not be used to set off any rental due except with the Landlord's written consent. Upon expiration or sooner determination of this tenancy, the said deposits shall be refundable free of interest to the Tenant subject to any lawful deductions for arrears of rent, utilities, damages, cleaning, repairs, or any breach of this agreement.</p>
+
+<p class="sla-h">3. COVENANTS OF THE TENANT</p>
+<p class="sla-p">The Tenant covenants with the Landlord as follows:</p>
+<div class="sla-clause"><span class="sla-clause-no">3.1</span><span class="sla-clause-text">To pay the Reserved Rent punctually together with any tax or levy imposed by the authorities as and when the same shall fall due.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.2</span><span class="sla-clause-text">To pay all charges for electricity, water (including sewerage charges payable to Indah Water Konsortium Berhad or any other body), telephone and other utilities consumed or used on the Demised Premises during the tenancy.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.3</span><span class="sla-clause-text">To apply for and maintain the electricity supply account (Tenaga Nasional Berhad – TNB) under the Tenant's own name at the Tenant's own cost, including the payment of all deposits, application fees and monthly charges, and to ensure that no arrears shall subsist at the expiration or earlier termination of the tenancy.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.4</span><span class="sla-clause-text">Not to make any structural alterations or additions to the Demised Premises without the prior written consent of the Landlord and to keep the Demised Premises in good and tenantable repair and condition (fair wear and tear excepted).</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.5</span><span class="sla-clause-text">To permit the Landlord, its servants or agents with or without workmen at all reasonable times to enter upon the Demised Premises to inspect the condition thereof and, if necessary, to issue written notice requiring the Tenant to carry out repairs within fourteen (14) days, failing which the Landlord may carry out such repairs at the Tenant's cost.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.6</span><span class="sla-clause-text">Not to use or permit the Demised Premises to be used for any unlawful or immoral purpose, or for any purpose which may become a nuisance, annoyance or inconvenience to the Landlord or the occupiers of neighboring premises.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.7</span><span class="sla-clause-text">To use the Demised Premises solely for <b class="sla-upper"><span contenteditable="false" data-variable="premises_use" class="gjs-variable-tag">{{ premises_use }}</span></b> purposes and for no other purpose without the prior written consent of the Landlord.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.8</span><span class="sla-clause-text">Not to assign, sub-let, license or part with possession of the Demised Premises or any part thereof without the Landlord's prior written consent.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.9</span><span class="sla-clause-text">Upon receipt of any notice, order or directive from any competent authority affecting the Demised Premises, to comply therewith at the Tenant's own cost and forthwith to deliver a copy to the Landlord.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.10</span><span class="sla-clause-text">To ensure the Tenant's stock, furniture and assets against loss or damage by fire and such other risks as the Tenant deems necessary with a reputable insurance company.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.11</span><span class="sla-clause-text">Not to do or permit anything that may render void or voidable the insurance of the building or increase the premium payable, and to indemnify the Landlord in respect thereof.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.12</span><span class="sla-clause-text">To obtain and maintain at the Tenant's own expense all governmental licenses, permits, registrations and consents necessary for the conduct of the Tenant's business on the Demised Premises.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.13</span><span class="sla-clause-text">At the expiration or sooner determination of this tenancy, to yield up the Demised Premises together with the fixtures and fittings in good repair and condition (fair wear and tear excepted) and to remove all personal belongings at the Tenant's cost, failing which the Landlord may remove and dispose of the same without liability.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.14</span><span class="sla-clause-text"><b>Taxes and Government Charges</b><br/>The Tenant shall be responsible to pay and bear all present and future taxes, rates, assessments, duties, levies or charges of whatsoever nature imposed by the Government or any statutory authority in respect of the rental, the use and occupation of the Demised Premises, or this Agreement (other than those expressly stated herein to be borne by the Landlord).</span></div>
+<div class="sla-clause"><span class="sla-clause-no">3.15</span><span class="sla-clause-text"><b>Late Payment of Rent</b><br/>If the Tenant fails to pay the monthly rent by the due date, the Tenant shall be liable to pay a late payment penalty of RM12 per day until the outstanding amount is fully settled.</span></div>
+
+<p class="sla-h">4. COVENANTS OF THE LANDLORD</p>
+<p class="sla-p">The Landlord covenants with the Tenant as follows:</p>
+<div class="sla-clause"><span class="sla-clause-no">4.1</span><span class="sla-clause-text">To pay all quit rent, assessment rates, and other outgoings imposed on the Demised Premises save for those agreed to be paid by the Tenant;</span></div>
+<div class="sla-clause"><span class="sla-clause-no">4.2</span><span class="sla-clause-text">To keep the main structure, roofing and external walls of the Demised Premises in good repair, provided always that the Landlord shall not be liable for any damage caused by the Tenant's negligence or default;</span></div>
+<div class="sla-clause"><span class="sla-clause-no">4.3</span><span class="sla-clause-text">To permit the Tenant to quietly hold and enjoy the Demised Premises during the term of this tenancy without any unlawful interruption by the Landlord or persons lawfully claiming under the Landlord.</span></div>
+
+<p class="sla-h">5. EVENTS OF DEFAULT</p>
+<p class="sla-p">If the Tenant shall:</p>
+<ol class="sla-alpha-paren">
+<li>(a) Fail to pay the rent or any part thereof within fourteen (14) days of the due date, whether formally demanded or not; or</li>
+<li>(b) Commit a breach of any covenant or condition herein contained; or</li>
+<li>(c) Become bankrupt or enter into any composition or arrangement with creditors;</li>
+</ol>
+<p class="sla-p">then the Landlord shall be entitled forthwith to terminate this Agreement, to re-enter and take possession of the Demised Premises without the necessity of obtaining a Court Order, and to forfeit the deposits without prejudice to the Landlord's right to claim further damages.</p>
+
+<p class="sla-h">6. OPTION TO RENEW</p>
+<p class="sla-p">If the Tenant shall be desirous of continuing the tenancy for the further term at the expiration of the said <span contenteditable="false" data-variable="lease_term_words" class="gjs-variable-tag">{{ lease_term_words }}</span> period and One (1) month before the date of such expiration give to the Landlord a notice in writing of such desire and shall perform the several stipulations and covenants on his part to be observed up to the termination of the tenancy granted to him, the Landlord may let the Demised Premises to the Tenant for a further term of One (1) year subject to a new base on the current market but not more than 10% of the current rental and should be agreed by both parties and otherwise containing the same terms as herein provided save for the present clause for renewal.</p>
+
+<p class="sla-h">7. SURRENDER OF TENANCY</p>
+<p class="sla-p">If the Tenant shall surrender or terminate the tenancy before the expiry of the term, the Security Deposit and Utility Deposit shall be absolutely forfeited to the Landlord as agreed liquidated damages without prejudice to the Landlord's right to claim for additional damages or remedies for any antecedent breach.</p>
+
+<p class="sla-h">8. NOTICES</p>
+<p class="sla-p">Any notice required to be served under this Agreement shall be in writing and shall be deemed sufficiently served on the Tenant if addressed to the Tenant and delivered by hand or sent by registered post to the Demised Premises, and on the Landlord if addressed to the Landlord at the address hereinbefore mentioned. Any notice sent by registered post shall be deemed served at the time it would ordinarily be delivered in the course of post.</p>
+
+<p class="sla-h">9. DAMAGE BY FIRE</p>
+<p class="sla-p">If the Demised Premises shall be destroyed or rendered unfit for occupation by fire (not caused by the Tenant's negligence), the rent or a fair proportion thereof shall be suspended until the Demised Premises is reinstated. If the Demised Premises is not reinstated within three (3) months, either party may terminate this tenancy by giving one (1) month's written notice, whereupon the Landlord shall refund the deposits free of interest within fourteen (14) days, subject to deductions for antecedent breach by the Tenant.</p>
+
+<p class="sla-h">10. MISCELLANEOUS</p>
+<div class="sla-clause"><span class="sla-clause-no">10.1</span><span class="sla-clause-text">Sale of Premises - In the event the Landlord sells the Demised Premises during the tenancy, the Landlord shall procure the purchaser to be bound by this Agreement.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">10.2</span><span class="sla-clause-text">No Waiver - Any failure or delay by the Landlord in exercising rights under this Agreement shall not be deemed a waiver.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">10.3</span><span class="sla-clause-text">Time - Time shall be of the essence of this Agreement.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">10.4</span><span class="sla-clause-text">Costs - All costs of and incidental to the preparation and stamping of this Agreement shall be borne by the Tenant.</span></div>
+<div class="sla-clause"><span class="sla-clause-no">10.5</span><span class="sla-clause-text">Successors Bound - This Agreement shall bind the heirs, personal representatives, successors and permitted assigns of the parties.</span></div>
+
+<div class="pdf-page-break"><span>--- Page Break (PDF) ---</span></div>
+
+<!-- ===== FIRST SCHEDULE ===== -->
+<div class="sla-sched">
+<p class="sla-sched-title">FIRST SCHEDULE</p>
+<p class="sla-sched-sub">(which is to be taken, read and construed as an essential and integral part of this Agreement)</p>
+<table class="sla-table">
+<thead><tr><th class="sla-col-no">Section</th><th class="sla-col-desc">Description</th><th>Particulars</th></tr></thead>
+<tbody>
+<tr><td class="sla-col-no">1.</td><td>The Date of this Agreement</td><td class="sla-part" style="text-align:center;"><span contenteditable="false" data-variable="start_date_formatted" class="gjs-variable-tag">{{ start_date_formatted }}</span></td></tr>
+<tr><td class="sla-col-no">2.</td><td>The Name, Address and Description of the Landlord</td><td class="sla-part">NAME:<br/><span contenteditable="false" data-variable="owner_name" class="gjs-variable-tag">{{ owner_name }}</span><br/><span contenteditable="false" data-variable="owner_ic" class="gjs-variable-tag">{{ owner_ic }}</span><br/><br/>ADDRESS:<br/><span contenteditable="false" data-variable="owner_address" class="gjs-variable-tag">{{ owner_address }}</span></td></tr>
+<tr><td class="sla-col-no">3.</td><td>The Name, Address and Description of the Tenant (sublessor)</td><td class="sla-part">NAME:<br/><span contenteditable="false" data-variable="tenant_name" class="gjs-variable-tag">{{ tenant_name }}</span><br/><span contenteditable="false" data-variable="tenant_ic" class="gjs-variable-tag">{{ tenant_ic }}</span><br/><br/>ADDRESS:<br/><span contenteditable="false" data-variable="tenant_address" class="gjs-variable-tag">{{ tenant_address }}</span></td></tr>
+<tr><td class="sla-col-no">4.</td><td>Description of the Demised Premises</td><td class="sla-part">ADDRESS:<br/><span contenteditable="false" data-variable="premises_address" class="gjs-variable-tag">{{ premises_address }}</span></td></tr>
+<tr><td class="sla-col-no">5.</td><td>Use of the Demised Premises</td><td class="sla-part"><span contenteditable="false" data-variable="premises_use" class="gjs-variable-tag">{{ premises_use }}</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="pdf-page-break"><span>--- Page Break (PDF) ---</span></div>
+
+<!-- ===== SECOND SCHEDULE ===== -->
+<div class="sla-sched">
+<p class="sla-sched-title">SECOND SCHEDULE</p>
+<p class="sla-sched-sub">(which is to be taken, read and construed as an essential and integral part of this Agreement)</p>
+<table class="sla-table">
+<thead><tr><th class="sla-col-no">Section</th><th class="sla-col-desc">Description</th><th>Particulars</th></tr></thead>
+<tbody>
+<tr><td class="sla-col-no">1.</td><td>Term of the Tenancy</td><td class="sla-part"><span contenteditable="false" data-variable="lease_term_words" class="gjs-variable-tag">{{ lease_term_words }}</span></td></tr>
+<tr><td class="sla-col-no">2.</td><td>The Date of Commencement of the Tenancy<br/><br/>The Date of Expiry of the Tenancy</td><td class="sla-part"><span contenteditable="false" data-variable="start_date_formatted" class="gjs-variable-tag">{{ start_date_formatted }}</span><br/><br/><span contenteditable="false" data-variable="end_date_formatted" class="gjs-variable-tag">{{ end_date_formatted }}</span></td></tr>
+<tr><td class="sla-col-no">3.</td><td>The Monthly Rent Payable</td><td class="sla-part"><span contenteditable="false" data-variable="start_date_formatted" class="gjs-variable-tag">{{ start_date_formatted }}</span> - <span contenteditable="false" data-variable="end_date_formatted" class="gjs-variable-tag">{{ end_date_formatted }}</span><br/>(RM <span contenteditable="false" data-variable="rent_price" class="gjs-variable-tag">{{ rent_price }}</span>) ONLY</td></tr>
+<tr><td class="sla-col-no">4.</td><td>Security Deposit</td><td class="sla-part"><span contenteditable="false" data-variable="security_deposit_words" class="gjs-variable-tag">{{ security_deposit_words }}</span><br/>( RM <span contenteditable="false" data-variable="security_deposit" class="gjs-variable-tag">{{ security_deposit }}</span> ) Only</td></tr>
+<tr><td class="sla-col-no">5.</td><td>Utility Deposit</td><td class="sla-part"><span contenteditable="false" data-variable="utilities_deposit_words" class="gjs-variable-tag">{{ utilities_deposit_words }}</span><br/>( RM <span contenteditable="false" data-variable="utilities_deposit" class="gjs-variable-tag">{{ utilities_deposit }}</span> ) Only</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="pdf-page-break"><span>--- Page Break (PDF) ---</span></div>
+
+<!-- ===== SIGNATURES ===== -->
+<div class="sla-sign">
+<p>IN WITNESS WHEREOF the parties hereto have hereunto set their hands the day and year stated in <b>Section 1 of the First Schedule</b> hereto.</p>
+<div class="sla-sign-row">
+<div class="sla-sign-label">SIGNED by the Landlord in the presence of: -</div>
+<div class="sla-sign-box"><div class="sla-sign-line"></div><div class="sla-sign-name">NAME:<br/><span contenteditable="false" data-variable="owner_name" class="gjs-variable-tag">{{ owner_name }}</span><br/><span contenteditable="false" data-variable="owner_ic" class="gjs-variable-tag">{{ owner_ic }}</span></div></div>
+</div>
+<div class="sla-sign-row">
+<div class="sla-sign-label">SIGNED by the Tenant in the presence of: -</div>
+<div class="sla-sign-box"><div class="sla-sign-line"></div><div class="sla-sign-name">NAME:<br/><span contenteditable="false" data-variable="tenant_name" class="gjs-variable-tag">{{ tenant_name }}</span><br/><span contenteditable="false" data-variable="tenant_ic" class="gjs-variable-tag">{{ tenant_ic }}</span></div></div>
+</div>
+</div>
+
+</div>
+</body>

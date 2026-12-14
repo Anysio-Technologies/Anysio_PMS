@@ -82,6 +82,10 @@ class LeaseController extends Controller
             ->whereIn('status', ['New', 'Renew', 'End'])
             ->count();
 
+        // Cancelled leases are never the current term, so they have their own view (?cancelled=1).
+        $showCancelled = $request->boolean('cancelled');
+        $cancelledCount = (clone $query)->where('leases.status', 'cancelled')->count();
+
         // 3. 全局搜索逻辑
         $query->search($request->input('search'));
 
@@ -115,8 +119,12 @@ class LeaseController extends Controller
 
         $user = Auth::user();
 
-        // Always enforce is_current = true on the main table query
-        $query->where('is_current', true);
+        // The normal list shows only the current term; the cancelled view shows every cancelled lease.
+        if ($showCancelled) {
+            $query->where('leases.status', 'cancelled');
+        } else {
+            $query->where('is_current', true);
+        }
 
         $leases = $query->orderByRaw("CASE WHEN leases.status IN ('Check Out', 'cancelled') THEN 1 ELSE 0 END ASC")
             ->orderBy('leases.created_at', 'desc')
@@ -155,6 +163,8 @@ class LeaseController extends Controller
                 'statusOptions' => $statusOptions,
                 'packageLimitInfo' => $packageLimitInfo,
                 'leases' => $leases,
+                'showCancelled' => $showCancelled,
+                'cancelledCount' => $cancelledCount,
             ]
         ));
     }
@@ -204,6 +214,35 @@ class LeaseController extends Controller
         }
 
         return redirect()->route('admin.leases.index')->with('success', 'Lease processed successfully.');
+    }
+
+    /**
+     * An unsaved copy of the lease carrying the renewal form's dates, so the
+     * agreement preview shows the new term (the lease itself is not changed).
+     */
+    private function renewalPreviewLease(Lease $lease, Request $request): Lease
+    {
+        $draft = clone $lease;
+        $draft->checked_out_at = null;
+        $draft->agreement_ended_at = null;
+
+        foreach (['start_date', 'end_date'] as $key) {
+            $value = trim((string) $request->input($key, ''));
+            if ($value === '') {
+                continue;
+            }
+            try {
+                $draft->{$key} = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $value);
+            } catch (\Throwable) {
+                // Ignore a malformed date; the preview keeps the current value.
+            }
+        }
+
+        if ($request->filled('premises_use')) {
+            $draft->premises_use = (string) $request->input('premises_use');
+        }
+
+        return $draft;
     }
 
     public function previewTemplate(
@@ -272,6 +311,7 @@ class LeaseController extends Controller
             );
             $variables['tenant_name'] = $tenant->user->name ?? 'N/A';
             $variables['tenant_ic'] = $documentTemplateService->identificationValue($tenant, $tenant->user);
+            $variables['tenant_address'] = LeaseService::tenantAddress($tenant) ?? 'Not recorded';
         }
 
         $owner = $needsOwnerVariables && $ownerId ? User::find($ownerId) : null;
@@ -283,14 +323,20 @@ class LeaseController extends Controller
             );
             $variables['owner_name'] = $owner->name ?? 'N/A';
             $variables['owner_ic'] = $documentTemplateService->identificationValue($owner->owner, $owner);
+            $variables['owner_address'] = filled($owner->owner?->full_address) ? $owner->owner->full_address : 'Not recorded';
         }
 
         $refundContext = [];
 
         if ($lease) {
+            // Renew previews the new term: use the dates typed in the form, not the current term's.
+            $agreementLease = $category === 'agreement' && $request->input('status') === 'Renew'
+                ? $this->renewalPreviewLease($lease, $request)
+                : $lease;
+
             $variables = array_merge(
                 $variables,
-                $leaseService->getAgreementVariables($lease)
+                $leaseService->getAgreementVariables($agreementLease)
             );
         }
 
@@ -319,6 +365,7 @@ class LeaseController extends Controller
                 ?? $selectedAsset->unit?->property?->full_address
                 ?? 'N/A';
             $variables['property_type'] = class_basename($selectedAsset);
+            $variables['premises_address'] = LeaseService::premisesAddress($selectedAsset) ?: 'Not recorded';
             $variables['leasable_type'] = $servicePackage;
             $variables['leasalable_type'] = $servicePackage;
             $variables['service_package'] = $servicePackage;
@@ -336,6 +383,7 @@ class LeaseController extends Controller
             'combined_deposit',
             'total_deposit',
             'management_fee',
+            'premises_use',
         ] : ['check_out_date'] as $key) {
             // Refund preview describes the pending checkout, not only the date
             // already persisted on the selected lease.
@@ -669,7 +717,10 @@ class LeaseController extends Controller
             })
             ->pluck('lease_charge_id')->flip();
 
-        $historyJson = $leaseHistory->keyBy('id')->map(function ($item) use ($latePenaltyConfig, $invoicedChargeIds) {
+        $canOpenTenant = Gate::any(['super-admin', 'tenant.show']);
+        $canOpenOwner = Gate::any(['super-admin', 'owner.show']);
+        $historyJson = $leaseHistory->keyBy('id')->map(function ($item) use ($latePenaltyConfig, $invoicedChargeIds, $canOpenTenant, $canOpenOwner) {
+            $ownerProfile = ($item->leasable instanceof Room) ? $item->leasable->unit?->owner?->owner : $item->leasable?->owner?->owner;
             $chargesSum = $item->charges->sum('amount');
             $totalRentPrice = $item->rent_price + $chargesSum;
 
@@ -683,6 +734,7 @@ class LeaseController extends Controller
                 'start_date' => $item->start_date_formatted ?? null,
                 'end_date' => $item->end_date_formatted ?? null,
                 'term_type' => strtoupper($item->term_type) ?? 'N/A',
+                'premises_use' => $item->premises_use,
                 'total_rent_price' => number_format($totalRentPrice / 100, 2),
                 'charges' => $item->charges->map(function ($charge) use ($invoicedChargeIds) {
                     return [
@@ -711,6 +763,7 @@ class LeaseController extends Controller
                 'agreement_id' => $item->agreement_id,
                 'tenant_name' => $item->tenant?->user?->name ?? 'N/A',
                 'tenant_ic' => $item->tenant?->ic_number ?? 'N/A',
+                'tenant_url' => $canOpenTenant && $item->tenant ? route('admin.tenants.show', $item->tenant->id) : null,
 
                 'owner_name' => ($item->leasable instanceof Room)
                     ? ($item->leasable->unit?->owner?->name ?? 'N/A')
@@ -719,6 +772,7 @@ class LeaseController extends Controller
                 'owner_ic' => ($item->leasable instanceof Room)
                     ? ($item->leasable->unit?->owner?->owner?->ic_number ?? 'N/A')
                     : ($item->leasable->owner?->owner?->ic_number ?? 'N/A'),
+                'owner_url' => $canOpenOwner && $ownerProfile ? route('admin.owners.show', $ownerProfile->id) : null,
 
                 'property_address' => $item->leasable?->full_address ?? 'N/A',
                 'property_type' => strtolower(class_basename($item->leasable_type)),
@@ -746,7 +800,7 @@ class LeaseController extends Controller
 
         $leaseModalData = $leaseService->getLeaseFormPayload($userId, $request);
         $currentTerm = $leaseHistory->firstWhere('is_current', true);
-        $chargeEditor = $currentTerm && Gate::any(['super-admin', 'leases.modify lease'])
+        $chargeEditor = $currentTerm && !$currentTerm->isComplete() && Gate::any(['super-admin', 'leases.modify lease'])
             ? app(\App\Services\LeaseChargeService::class)->editorData($currentTerm) : null;
 
         return view('adminSide.leases.show', array_merge([
@@ -851,16 +905,67 @@ class LeaseController extends Controller
             ->whereKey($lease->id)->exists(), 403);
     }
 
+    /** Can the signed-in user void every listed invoice? (needed to cancel a lease that has unpaid invoices) */
+    private function canVoidInvoices($invoices): bool
+    {
+        if (Gate::allows('super-admin')) {
+            return true;
+        }
+
+        return Gate::allows('invoice.void')
+            && ($invoices->whereNotNull('settlement_refund_id')->isEmpty() || Gate::allows('leases.create refund adjustment'));
+    }
+
+    /** Cancel Lease window: the unpaid invoices that would be voided, as JSON. */
+    public function cancelPreview(Lease $lease, LeaseService $leaseService)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('leases.cancel lease')) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->authorizeLeaseAccess($lease);
+
+        $invoices = $leaseService->cancelBlockingInvoices($lease);
+        $money = fn ($cents) => number_format(((int) $cents) / 100, 2);
+
+        return response()->json([
+            'invoices' => $invoices->map(fn ($invoice) => [
+                'invoice_no' => $invoice->invoice_no,
+                'due_date' => $invoice->due_date?->format('d/m/Y'),
+                'status' => ucfirst((string) $invoice->status),
+                'items' => $invoice->items->map(fn ($item) => [
+                    'description' => $item->description ?: 'Item',
+                    'amount' => $money($item->amount),
+                ])->values(),
+                'total' => $money($invoice->total_amount),
+                'paid' => $money($invoice->amount_paid),
+                'balance' => $money($invoice->amount_balance),
+                'paid_cents' => (int) $invoice->amount_paid,
+            ])->values(),
+            'total_balance' => $money($invoices->sum('amount_balance')),
+            'total_paid' => $money($invoices->sum('amount_paid')),
+            'can_void' => $this->canVoidInvoices($invoices),
+        ]);
+    }
+
     public function cancel(Request $request, Lease $lease, LeaseService $leaseService)
     {
         Gate::authorize('leases.cancel lease');
+        $this->authorizeLeaseAccess($lease);
 
         $request->validate([
             'cancellation_reason' => ['required', 'string', 'max:1000'],
+            'void_unpaid_invoices' => ['nullable', 'boolean'],
         ]);
 
+        $voidUnpaid = $request->boolean('void_unpaid_invoices');
+        if ($voidUnpaid && !$this->canVoidInvoices($leaseService->cancelBlockingInvoices($lease))) {
+            return redirect()->back()->with('error', 'You have no permission to void invoices.');
+        }
+
         try {
-            $leaseService->cancelLease($lease, $request->cancellation_reason);
+            $leaseService->cancelLease($lease, $request->cancellation_reason, $voidUnpaid);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->back()->with('error', implode(' ', \Illuminate\Support\Arr::flatten($e->errors())));
         } catch (\Exception $e) {
             return redirect()->back()->withErrors(['cancellation_reason' => $e->getMessage()]);
         }

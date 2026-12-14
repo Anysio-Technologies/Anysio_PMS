@@ -348,6 +348,14 @@
 
                         </div>
                     </div>
+                    @canany(['super-admin', 'invoice.tab'])
+                        <section class="mt-8 space-y-4">
+                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-widest border-l-4 border-indigo-500 pl-3">Invoices</h3>
+                            <div class="rounded-xl border border-gray-200 overflow-hidden">
+                                <x-table.invoice-table :endpoint="route('admin.invoices.owner-rows', $owner)" :show-tenant="true" :sortable="false" />
+                            </div>
+                        </section>
+                    @endcanany
                     <div class="mt-16 pt-8 border-t border-gray-100">
                         <div class="bg-gray-50 rounded-xl p-6 border border-gray-200/60">
                             <div class="flex items-center mb-3">

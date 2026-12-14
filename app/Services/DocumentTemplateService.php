@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DocumentTemplate;
 use App\Models\User;
+use App\Support\AgreementWords;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB; 
 use Illuminate\Support\Facades\Log;
@@ -36,6 +37,7 @@ class DocumentTemplateService
 
             'tenant_name',
             'tenant_ic',
+            'tenant_address',
             'tenant_email',
             'tenant_phone',
             'tenant_company_logo',
@@ -52,6 +54,7 @@ class DocumentTemplateService
 
             'owner_name',
             'owner_ic',
+            'owner_address',
             'owner_email',
             'owner_phone',
             'owner_company_logo',
@@ -76,11 +79,17 @@ class DocumentTemplateService
             'start_date',
             'start_date_formatted',
             'end_date',
+            'end_date_formatted',
+            'lease_term_words',
+            'premises_address',
+            'premises_use',
+            'unit_number',
             'lease_period',
             'check_out_date',
             'check_out_status',
             'rent_price',
-            
+            'rent_price_words',
+
             'total_deposit',
             'deposit_receipt_no',
             'total_deductions',
@@ -92,7 +101,10 @@ class DocumentTemplateService
             'unpaid_invoices_breakdown',
             'custom_items_breakdown',
             'security_deposit',
+            'security_deposit_words',
             'utilities_deposit',
+            'utilities_deposit_words',
+            'total_deposit_words',
             'management_fee',
         ];
     }
@@ -437,6 +449,20 @@ class DocumentTemplateService
             }
         }
 
+        // Derived wording, so the saved-lease and new-lease previews match.
+        if (!array_key_exists('end_date_formatted', $data)) {
+            $data['end_date_formatted'] = AgreementWords::longDate($data['end_date'] ?? null) ?? 'N/A';
+        }
+        if (!array_key_exists('lease_term_words', $data)) {
+            $data['lease_term_words'] = AgreementWords::term($data['start_date'] ?? null, $data['end_date'] ?? null) ?? 'N/A';
+        }
+        foreach (['rent_price', 'security_deposit', 'utilities_deposit', 'total_deposit'] as $amountVariable) {
+            if (!array_key_exists($amountVariable.'_words', $data)) {
+                $cents = AgreementWords::centsFromAmount($data[$amountVariable] ?? null);
+                $data[$amountVariable.'_words'] = $cents === null ? 'N/A' : AgreementWords::ringgit($cents);
+            }
+        }
+
         $aliases = [
             'company_phone' => 'company_phone_number',
             'checkout_date' => 'check_out_date',
@@ -518,11 +544,11 @@ class DocumentTemplateService
         return DB::transaction(function () use ($data) {$userId = empty($data['user_id']) ? null : $data['user_id'];
             $category =$data['category'];
 
-            // 🌟 核心防呆：在建立新的 Active 範本前，先把同一個人的同分類舊範本強制退休 (Inactive)
-            DocumentTemplate::where('user_id', $userId)
-                ->where('category', $category)
-                ->where('status', 'active')
-                ->update(['status' => 'inactive']);
+            // Single-template categories (invoice, receipt...) keep one active
+            // template per account; agreements may have many active at once.
+            if (!DocumentTemplate::allowsManyActive($category)) {
+                $this->deactivateOthersInCategory($userId, $category);
+            }
 
             return DocumentTemplate::create([
                 'parent_id' => null, // Create 永远是始祖
@@ -547,10 +573,7 @@ class DocumentTemplateService
             $rootParentId = $oldTemplate->parent_id ?: $oldTemplate->id;
 
             // 2. 将这棵树上的所有旧版本设为 inactive
-            DocumentTemplate::where(function ($q) use ($rootParentId) {
-                $q->where('id',$rootParentId)
-                  ->orWhere('parent_id', $rootParentId);
-            })->update(['status' => 'inactive']);
+            DocumentTemplate::familyOf($oldTemplate)->update(['status' => 'inactive']);
 
             // 3. 创建新的版本，并绑定 parent_id 认祖归宗
             return DocumentTemplate::create([
@@ -566,5 +589,45 @@ class DocumentTemplateService
                 'is_system_default' => empty($data['user_id']),
             ]);
         });
+    }
+
+    /**
+     * Make this version the active one. Other versions of the same template
+     * always become inactive; other templates of the category only do when
+     * the category allows a single active template.
+     */
+    public function activate(DocumentTemplate $template): void
+    {
+        DB::transaction(function () use ($template) {
+            DocumentTemplate::familyOf($template)
+                ->whereKeyNot($template->id)
+                ->where('status', 'active')
+                ->update(['status' => 'inactive']);
+
+            if (!DocumentTemplate::allowsManyActive($template->category)) {
+                $this->deactivateOthersInCategory($template->user_id, $template->category);
+            }
+
+            $template->update(['status' => 'active']);
+        });
+    }
+
+    /** Stop offering a template; only for categories that allow many active. */
+    public function deactivate(DocumentTemplate $template): void
+    {
+        if (!DocumentTemplate::allowsManyActive($template->category)) {
+            throw new \InvalidArgumentException('This template is used automatically, so one version must stay active. Set another template as active instead.');
+        }
+
+        $template->update(['status' => 'inactive']);
+    }
+
+    private function deactivateOthersInCategory(?string $userId, string $category): void
+    {
+        DocumentTemplate::query()
+            ->when($userId, fn ($q) => $q->where('user_id', $userId), fn ($q) => $q->whereNull('user_id'))
+            ->where('category', $category)
+            ->where('status', 'active')
+            ->update(['status' => 'inactive']);
     }
 }

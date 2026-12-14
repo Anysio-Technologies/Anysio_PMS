@@ -21,11 +21,83 @@ export function applyDocumentImageFallbacks(doc) {
     }
 }
 
-export function documentHtml(content) {
+// Screen previews show each part between page breaks as its own A4 sheet.
+const pagedPreviewCss = `
+    @media screen {
+        html, body { background: transparent !important; }
+        body { padding: 0 !important; min-height: 0 !important; }
+        .doc-sheet {
+            box-sizing: border-box; width: 210mm; min-height: 297mm; padding: 20mm;
+            display: flow-root; background: #fff; border: 1px solid #d1d5db; margin: 0 0 24px 0;
+        }
+        .doc-sheet:last-child { margin-bottom: 0; }
+    }
+    @media print {
+        .doc-sheet { break-after: page; page-break-after: always; }
+        .doc-sheet:last-child { break-after: auto; page-break-after: auto; }
+    }
+`;
+
+function hasVisibleContent(node) {
+    return (node.textContent || '').trim() !== ''
+        || !!node.querySelector?.('img, table, hr, svg, iframe, input');
+}
+
+/**
+ * Split the body at every .pdf-page-break (also inside lists or tables) into
+ * .doc-sheet pages. A list cut in two keeps its numbering on the next sheet.
+ */
+export function splitIntoSheets(body) {
+    const doc = body.ownerDocument;
+    const sheets = [];
+    let pageBreak;
+    while ((pageBreak = body.querySelector('.pdf-page-break'))) {
+        // Work out where each list cut by this break carries on before cutting.
+        const listStarts = [];
+        for (let node = pageBreak.parentElement; node && node !== body; node = node.parentElement) {
+            if (node.tagName === 'OL') {
+                const before = Array.from(node.children).filter(child => child.tagName === 'LI'
+                    && (child.compareDocumentPosition(pageBreak) & Node.DOCUMENT_POSITION_FOLLOWING)
+                    && !child.contains(pageBreak)).length;
+                listStarts.push([node, (parseInt(node.getAttribute('start') || '1', 10) || 1) + before]);
+            }
+        }
+        const range = doc.createRange();
+        range.setStart(body, 0);
+        range.setEndBefore(pageBreak);
+        const part = range.extractContents();
+        pageBreak.remove();
+        listStarts.forEach(([list, start]) => {
+            // An item cut by the break leaves an empty copy behind; drop it.
+            const first = list.firstElementChild;
+            if (first?.tagName === 'LI' && !hasVisibleContent(first)) {
+                first.remove();
+                start += 1;
+            }
+            list.setAttribute('start', String(start));
+        });
+        sheets.push(part);
+    }
+    const rest = doc.createDocumentFragment();
+    while (body.firstChild) rest.appendChild(body.firstChild);
+    sheets.push(rest);
+
+    const pages = sheets.filter(hasVisibleContent);
+    (pages.length ? pages : [rest]).forEach(part => {
+        const sheet = doc.createElement('div');
+        sheet.className = 'doc-sheet';
+        sheet.appendChild(part);
+        body.appendChild(sheet);
+    });
+    return body.children.length;
+}
+
+export function documentHtml(content, { paged = false } = {}) {
     const parsed = new DOMParser().parseFromString(content || '', 'text/html');
     const styles = Array.from(parsed.querySelectorAll('style'));
     const css = styles.map(style => style.textContent || '').join('\n');
     styles.forEach(style => style.remove());
+    if (paged) splitIntoSheets(parsed.body);
     return `<!DOCTYPE html><html><head><title>Document Preview</title>
         <style>${documentBaseCss}</style><style>${css}</style>
         <style>
@@ -46,7 +118,7 @@ export function documentHtml(content) {
                 }
                 .pdf-page-break > *, .pdf-page-break::before, .pdf-page-break::after { display: none !important; }
             }
-        </style></head><body>${parsed.body.innerHTML}</body></html>`;
+        </style>${paged ? `<style>${pagedPreviewCss}</style>` : ''}</head><body>${parsed.body.innerHTML}</body></html>`;
 }
 
 export async function printDocument(content, title = 'Document Preview') {

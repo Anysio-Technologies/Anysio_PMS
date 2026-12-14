@@ -1,13 +1,12 @@
 <?php
 namespace App\Services;
 
-use App\Models\{FeeType, Lease, Maintenance, MaintenanceAttachment, MaintenanceEvent, Refund, Staff, Ticket, TicketMsg, User};
+use App\Models\{FeeType, Lease, Maintenance, MaintenanceAttachment, MaintenanceEvent, Staff, Ticket, TicketMsg, User};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, DB, Gate, Schema, Storage};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
-use App\Enums\RefundStatus;
 
 class MaintenanceService
 {
@@ -80,47 +79,6 @@ class MaintenanceService
         return Maintenance::where(fn ($query) => $query
             ->where(fn ($query) => $query->where('source_type', 'customer_service')->whereIn('ticket_id', $tickets))
             ->orWhere(fn ($query) => $query->whereIn('source_type', ['manual', 'refund'])->where('management_user_id', $manager->id)));
-    }
-
-    public function createFromRefund(Refund $refund): void
-    {
-        abort_unless($refund->status === RefundStatus::PAID, 409, 'Process the refund before generating maintenance.');
-        $items = $refund->items()->where('origin', 'manual')->whereIn('type', ['damage', 'cleaning', 'utility', 'adjustment'])
-            ->where(fn ($query) => $query->where('type', '!=', 'utility')->orWhere('description', 'not like', 'Unpaid Invoice Auto-Deduction:%'))
-            ->with('feeType')->get();
-        if ($items->isEmpty()) return;
-        // Payout owns the transaction, so a failed work order also rolls back settlement.
-        abort_unless($this->ready() && Schema::hasColumn('maintenance', 'refund_item_id'), 503, 'Maintenance database upgrade is required.');
-        $lease = $refund->lease;
-        $manager = $lease ? app(LeaseManagementResolver::class)->resolve($lease) : null;
-        abort_unless($manager && (Auth::user()?->role === User::ROLE_ADMIN || get_effective_user()?->id === $manager->id), 403);
-        $orders = Maintenance::where('source_type', 'refund')->where('refund_id', $refund->id)
-            ->where('management_user_id', $manager->id)->lockForUpdate()->get();
-        $catalogOwners = collect([$manager->id]);
-        if ($manager->role === User::ROLE_AGENT_ADMIN) {
-            $catalogOwners = $catalogOwners->merge(\App\Models\Owners::where('agent_id', $manager->id)->pluck('user_id'));
-        }
-        foreach ($items as $item) {
-            $order = $orders->firstWhere('refund_item_id', $item->id);
-            if ($order) continue;
-            do {
-                $number = app(DocumentSequenceService::class)->generateMaintenanceNumber($manager);
-            } while (Maintenance::withTrashed()->where('management_user_id', $manager->id)->where('maintenance_number', $number)->exists());
-            if ($item->feeType && !$item->feeType->is_system && !$catalogOwners->contains($item->feeType->user_id)) {
-                throw ValidationException::withMessages(['items' => 'Select deduction items under your management account.']);
-            }
-            $title = trim($item->description ?: ($item->feeType?->name ?? ''));
-            if ($title === '') throw ValidationException::withMessages(['items' => 'Select an item or enter a description for each deduction.']);
-            $order = Maintenance::create(['maintenance_number' => $number, 'source_type' => 'refund', 'refund_id' => $refund->id,
-                'refund_item_id' => $item->id, 'lease_id' => $lease->id, 'management_user_id' => $manager->id,
-                'leasable_type' => $lease->leasable_type, 'leasable_id' => $lease->leasable_id,
-                'fee_type_id' => $item->fee_type_id, 'qty' => $item->qty, 'title' => $title,
-                'desc' => $item->description, 'location_snapshot' => $this->leaseLocation($lease), 'location_detail' => null,
-                'status' => 'pending', 'created_by' => Auth::id(), 'version' => 1, 'cost' => (int) $item->amount_cents, 'paid_by' => 'N/A']);
-            $changes = ['status' => ['from' => null, 'to' => 'pending']];
-            $order->events()->create(['ticket_id' => null, 'request_key' => (string) Str::uuid(), 'payload_hash' => hash('sha256', $item->id),
-                'action' => 'create', 'actor_id' => Auth::id(), 'changes' => $changes]);
-        }
     }
 
     private function managementAccount(): User
@@ -244,6 +202,47 @@ class MaintenanceService
         return ['invoice' => ['from' => null, 'to' => $invoice->invoice_no]];
     }
 
+    /** Invoices a check-out job's cost to the tenant straight away, so the refund deducts it from the deposit. */
+    private function chargeCheckoutJob(Maintenance $order, Lease $lease, ?FeeType $feeType): array
+    {
+        $cents = (int) $order->cost;
+        $order->forceFill(['paid_by' => 'tenant', 'charge_cents' => $cents, 'charged_lease_id' => $lease->id])->save();
+        if ($cents <= 0) return ['charge' => ['from' => null, 'to' => 'RM 0.00']];
+        if (!Gate::allows('super-admin') && !Gate::allows('leases.add manual invoice')) {
+            throw ValidationException::withMessages(['unit_price' => 'You have no permission to create invoices. Enter a price of 0, or ask a manager to add this job.']);
+        }
+        $manager = $this->managementAccount();
+        if (!$feeType || (!$feeType->is_system && (string) $feeType->user_id !== (string) $manager->id)) {
+            throw ValidationException::withMessages(['fee_type_id' => 'Only items from your own Fee Types can be charged to the tenant. Choose another item.']);
+        }
+
+        return ['charge' => ['from' => null, 'to' => 'RM '.number_format($cents / 100, 2)]] + $this->raiseTenantInvoice($order, $lease);
+    }
+
+    /** Jobs charged to this lease from the Check Out window, for the refund settlement. */
+    public function checkoutJobs(Lease $lease): array
+    {
+        if (!$this->ready()) return [];
+
+        return Maintenance::with('invoice')->where('source_type', 'refund')
+            ->where(fn ($query) => $query->where('charged_lease_id', $lease->id)->orWhere('lease_id', $lease->id))
+            ->latest('created_at')->get()
+            ->map(fn (Maintenance $order) => [
+                'id' => $order->id,
+                'number' => $order->maintenance_number,
+                'title' => $order->title,
+                'qty' => (int) ($order->qty ?? 1),
+                'charge' => $this->money((int) ($order->charge_cents ?? $order->cost)),
+                'status' => ucfirst((string) $order->status),
+                'invoice_no' => $order->invoice?->invoice_no,
+                'invoice_status' => $order->invoice ? ucfirst((string) $order->invoice->status) : null,
+                // What the refund still takes from the deposit for this job (its unpaid invoice balance).
+                'deduction' => $this->money($order->invoice && !in_array(strtolower((string) $order->invoice->status), ['paid', 'void'], true)
+                    ? (int) ($order->invoice->amount_balance ?? $order->invoice->total_amount ?? 0) : 0),
+                'url' => route('admin.maintenance.work-orders.show', $order),
+            ])->all();
+    }
+
     private function outsiderRules(): array
     {
         return ['customer_name' => ['required', 'string', 'max:255'], 'customer_phone' => ['required', 'string', 'regex:/^[0-9]+$/', 'max:20'],
@@ -309,7 +308,11 @@ class MaintenanceService
         return app(MaintenanceLeasableService::class)->options($this->managementAccount());
     }
 
-    public function execute(Request $request, ?Ticket $ticket, string $action, ?Maintenance $order = null): Maintenance
+    /**
+     * $checkoutLease: a job raised from the Check Out window. It is for the lease's place, and its
+     * cost is invoiced to the tenant at once, so the refund deducts it from the deposit.
+     */
+    public function execute(Request $request, ?Ticket $ticket, string $action, ?Maintenance $order = null, ?Lease $checkoutLease = null): Maintenance
     {
         abort_unless($this->ready(), 503, 'Maintenance database upgrade is required.');
         // Charging again after a void is part of completing the job, so it needs the same permission.
@@ -318,6 +321,11 @@ class MaintenanceService
         elseif ($order) $this->authorize($order, $ability);
         else Gate::authorize('maintenance.'.$ability);
         $manager = $this->managementAccount();
+        if ($checkoutLease) {
+            abort_unless($action === 'create' && !$ticket, 404);
+            abort_unless(app(LeaseManagementResolver::class)->resolve($checkoutLease)?->id === $manager->id, 403);
+            app(RefundService::class)->assertCheckoutOpen($checkoutLease, 'maintenance', 'Add the job from Maintenance instead.');
+        }
         $lockManagerId = $order?->management_user_id
             ?? ($ticket?->lease ? app(LeaseManagementResolver::class)->resolve($ticket->lease)?->id : null)
             ?? $manager->id;
@@ -329,11 +337,18 @@ class MaintenanceService
                 'qty' => ['sometimes', 'integer', 'min:1', 'max:4294967295'],
                 'unit_price' => ['sometimes', 'nullable', 'string', 'regex:/^\d{1,8}(\.\d{1,2})?$/']];
         }
-        $outsider = $action === 'create' ? !$ticket && $request->input('customer_type') === Maintenance::CUSTOMER_OUTSIDER : (bool) $order?->isOutsider();
+        $outsider = $action === 'create' ? !$ticket && !$checkoutLease && $request->input('customer_type') === Maintenance::CUSTOMER_OUTSIDER : (bool) $order?->isOutsider();
         if ($action === 'create') {
             $rules += ['source_message_ids' => [$ticket ? 'nullable' : 'prohibited', 'array', 'max:10'], 'source_message_ids.*' => ['string', 'size:26', 'distinct']];
             if ($ticket) $rules += ['customer_type' => ['prohibited']];
-            else {
+            elseif ($checkoutLease) {
+                // The place comes from the lease; staff pick the item, quantity and price.
+                $rules += ['customer_type' => ['prohibited'], 'lease_id' => ['prohibited'], 'ticket_id' => ['prohibited'],
+                    'leasable_type' => ['prohibited'], 'leasable_id' => ['prohibited'],
+                    'customer_name' => ['prohibited'], 'customer_phone' => ['prohibited'], 'customer_address' => ['prohibited']];
+                $rules['fee_type_id'][0] = 'required'; $rules['qty'][0] = 'required';
+                $rules['location_detail'] = ['nullable', 'string', 'max:255'];
+            } else {
                 $rules += ['customer_type' => ['nullable', Rule::in(array_keys(Maintenance::CUSTOMER_TYPES))],
                     'lease_id' => ['prohibited'], 'ticket_id' => ['prohibited']];
                 // Outsider jobs are for places the account does not manage, so they carry the customer's contact and address instead.
@@ -359,6 +374,7 @@ class MaintenanceService
         if ($settlesPayer) $rules += ['paid_by' => ['required', Rule::in(array_keys($order->payerOptions()))]];
         if ($chargesTenant) $rules += ['charge_amount' => ['required', 'string', 'regex:/^\d{1,8}(\.\d{1,2})?$/'], 'charged_lease_id' => ['nullable', 'string', 'size:26']];
         $data = $request->validate($rules);
+        if ($checkoutLease && trim((string) ($data['location_detail'] ?? '')) === '') unset($data['location_detail']);
         foreach (['title', 'desc', 'location_detail', 'contractor_name', 'customer_name', 'customer_phone', 'customer_address'] as $field) {
             if (isset($data[$field]) && trim($data[$field]) === '') throw ValidationException::withMessages([$field => 'Enter a non-empty value.']);
         }
@@ -372,7 +388,7 @@ class MaintenanceService
         $uploaded = [];
         try {
             // Serialize availability updates for the owning account, including platform-admin actions.
-            return DB::transaction(function () use ($ticket, $order, $action, $ability, $settlesPayer, $data, $hash, $items, $manager, $lockManagerId, $outsider, $charge, &$uploaded) {
+            return DB::transaction(function () use ($ticket, $order, $action, $ability, $settlesPayer, $data, $hash, $items, $manager, $lockManagerId, $outsider, $charge, $checkoutLease, &$uploaded) {
                 User::whereKey($lockManagerId)->lockForUpdate()->firstOrFail();
                 if ($ticket) {
                     $ticket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
@@ -408,6 +424,12 @@ class MaintenanceService
                         $lease = $ticket->lease;
                         $orderManager = app(LeaseManagementResolver::class)->resolve($lease);
                         $leasable = $lease->leasable;
+                    } elseif ($checkoutLease) {
+                        $lease = Lease::whereKey($checkoutLease->id)->lockForUpdate()->firstOrFail();
+                        app(RefundService::class)->assertCheckoutOpen($lease, 'maintenance', 'Add the job from Maintenance instead.');
+                        $leasable = $lease->leasable;
+                        abort_unless($leasable, 409, 'This lease has no property, unit or room.');
+                        $orderManager = $manager;
                     } else {
                         $lease = null;
                         $leasable = $outsider ? null : app(MaintenanceLeasableService::class)->selected($data['leasable_type'], $data['leasable_id'], $manager);
@@ -418,7 +440,8 @@ class MaintenanceService
                         $number = app(DocumentSequenceService::class)->generateMaintenanceNumber($orderManager);
                     } while (Maintenance::withTrashed()->where('management_user_id', $orderManager->id)->where('maintenance_number', $number)->exists());
                     $order = Maintenance::create([
-                        'id' => $id, 'maintenance_number' => $number, 'source_type' => $ticket ? 'customer_service' : 'manual',
+                        'id' => $id, 'maintenance_number' => $number, 'source_type' => $ticket ? 'customer_service' : ($checkoutLease ? 'refund' : 'manual'),
+                        'refund_id' => $checkoutLease ? $lease->refunds()->latest('created_at')->value('id') : null,
                         'ticket_id' => $ticket?->id, 'lease_id' => $lease?->id, 'management_user_id' => $orderManager->id,
                         'leasable_type' => $leasable?->getMorphClass(), 'leasable_id' => $leasable?->id,
                         'customer_type' => $outsider ? Maintenance::CUSTOMER_OUTSIDER : Maintenance::CUSTOMER_MANAGED,
@@ -427,7 +450,7 @@ class MaintenanceService
                         'fee_type_id' => $feeType?->id, 'qty' => $data['qty'] ?? 1,
                         'manual_request_key' => $ticket ? null : $data['request_key'], 'manual_payload_hash' => $ticket ? null : $hash,
                         'location_snapshot' => $outsider ? trim($data['customer_address']) : app(MaintenanceLeasableService::class)->location($leasable),
-                        'location_detail' => trim($data['location_detail']),
+                        'location_detail' => isset($data['location_detail']) ? trim($data['location_detail']) : null,
                         'title' => trim($data['title']), 'desc' => trim($data['desc']), 'status' => 'pending',
                         'created_by' => Auth::id(), 'version' => 1,
                         // cost = price x quantity; the price starts at the item's sale price when left empty.
@@ -436,6 +459,7 @@ class MaintenanceService
                     ]);
                     if ($ticket) $ticket->update(['category' => 'maintenance']);
                     $changes = ['status' => ['from' => null, 'to' => 'pending']];
+                    if ($checkoutLease) $changes += $this->chargeCheckoutJob($order, $lease, $feeType);
                     $this->saveEvidence($order, $ticket, 'before', $items, $data['source_message_ids'] ?? [], $uploaded);
                 } else {
                     $order = Maintenance::whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -484,8 +508,9 @@ class MaintenanceService
                         $this->saveEvidence($order, $ticket, 'completion', $items, [], $uploaded);
                         $changes = ['paid_by' => ['from' => null, 'to' => Maintenance::PAYERS[$data['paid_by']]]];
                         $order->fill(['status' => 'completed', 'paid_by' => $data['paid_by'], 'completed_by' => Auth::id(), 'completed_at' => now(),
-                            'charge_cents' => $charge['cents'] ?? null,
-                            'charged_lease_id' => $charge['lease']->id ?? ($data['paid_by'] === 'tenant' ? $order->lease_id : null)]);
+                            // A check-out job was already charged when it was created.
+                            'charge_cents' => $charge['cents'] ?? ($order->source_type === 'refund' ? $order->charge_cents : null),
+                            'charged_lease_id' => $charge['lease']->id ?? ($data['paid_by'] === 'tenant' ? ($order->charged_lease_id ?? $order->lease_id) : null)]);
                         if ($charge) $changes['charge'] = ['from' => null, 'to' => 'RM '.number_format($charge['cents'] / 100, 2)];
                     }
                     if (!in_array($action, ['edit', 'recharge'], true)) $changes['status'] = ['from' => $from, 'to' => $order->status];
@@ -629,7 +654,7 @@ class MaintenanceService
         foreach ($items as $item) {
             $path = in_array($item['extension'], ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)
                 ? app(TicketImageProcessor::class)->upload($item['file'], $order->management_user_id, 'maintenance')
-                : app(FileService::class)->upload($item['file'], $order->management_user_id, 'maintenance');
+                : app(FileService::class)->upload($item['file'], $order->management_user_id, 'maintenance', 'Add the job from Maintenance instead.');
             if (!$path) throw new \RuntimeException('Unable to save evidence. No completion was recorded.');
             $uploaded[] = $path;
             $this->recordAttachment($order, $purpose, $path, $item['file']->getClientOriginalName());

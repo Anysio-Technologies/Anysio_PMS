@@ -8,3 +8,5 @@ Route::post('document-templates/{document-templates}/activate', [DocumentTemplat
       ->name('document-templates.activate');
 Route::post('/document-templates/{documentTemplate}/activate', [\App\Http\Controllers\DocumentTemplateController::class, 'activate'])
       ->name('document-templates.activate');
+Route::post('/document-templates/{documentTemplate}/deactivate', [DocumentTemplateController::class, 'deactivate'])
+      ->name('document-templates.deactivate');

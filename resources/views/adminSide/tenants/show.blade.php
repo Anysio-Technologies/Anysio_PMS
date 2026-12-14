@@ -89,7 +89,7 @@
                         <section>
                             <h3 class="mb-4 text-xs font-semibold text-gray-400 uppercase tracking-widest border-l-4 border-indigo-500 pl-3">Tenant Details</h3>
                             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                @foreach(['tenant_type' => 'Tenant Type', 'phone' => 'Tenant Phone', 'occupation' => 'Occupation', 'gender' => 'Gender', 'nationality' => 'Nationality', 'ic_number' => 'IC Number', 'passport' => 'Passport'] as $field => $label)
+                                @foreach(['tenant_type' => 'Tenant Type', 'phone' => 'Tenant Phone', 'occupation' => 'Occupation', 'gender' => 'Gender', 'nationality' => 'Nationality', 'ic_number' => 'IC Number', 'passport' => 'Passport', 'address' => 'Address'] as $field => $label)
                                     @if(filled($tenant->{$field}))
                                         <div class="pl-4">
                                             <p class="text-xs font-medium text-gray-400">{{ $label }}</p>
@@ -231,6 +231,15 @@
 
                         </div>
                     </div>
+
+                    @canany(['super-admin', 'invoice.tab'])
+                        <section class="mt-12 pt-8 border-t border-gray-100 space-y-4">
+                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-widest border-l-4 border-indigo-500 pl-3">Invoices</h3>
+                            <div class="rounded-xl border border-gray-200 overflow-hidden">
+                                <x-table.invoice-table :endpoint="route('admin.invoices.tenant-rows', $tenant)" :show-tenant="true" :sortable="false" />
+                            </div>
+                        </section>
+                    @endcanany
                 </div>
             </div>
         </div>

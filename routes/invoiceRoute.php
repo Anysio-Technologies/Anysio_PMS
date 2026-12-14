@@ -10,6 +10,8 @@ Route::resource('invoices', InvoiceController::class);
 Route::get('/leases/{lease}/invoice-rows', [InvoiceController::class, 'leaseRows'])->name('invoices.lease-rows');
 Route::get('/places/{type}/{id}/invoice-rows', [InvoiceController::class, 'placeRows'])
     ->whereIn('type', ['property', 'unit', 'room'])->name('invoices.place-rows');
+Route::get('/owners/{owner}/invoice-rows', [InvoiceController::class, 'ownerRows'])->name('invoices.owner-rows');
+Route::get('/tenants/{tenant}/invoice-rows', [InvoiceController::class, 'tenantRows'])->name('invoices.tenant-rows');
 Route::get('/invoices/{invoice}/document-data', [InvoiceController::class, 'documentData'])->name('invoices.document-data');
 Route::get('/invoices/{invoice}/receipts/{transaction}/document-data', [InvoiceController::class, 'receiptData'])->name('invoices.receipt-data');
 Route::post('/invoices/{invoice}/payment', [InvoiceController::class, 'recordPayment'])->name('invoices.payment');

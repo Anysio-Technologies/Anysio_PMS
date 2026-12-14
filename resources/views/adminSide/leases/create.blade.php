@@ -12,7 +12,7 @@
                             Back to Leases List
                         </a>
                     </nav>
-                    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Lease Controller</h1>
+                    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Create Lease</h1>
                 </div>
             </div>
 
@@ -160,17 +160,21 @@
                                 </button>
                             </div>
                             
-                            <select id="document_id" name="document_id"
-                                class="block w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm">
-                                <option value="">-- Select Template --</option>
-                                @foreach($templates as $template)
-                                    <option value="{{ $template->id }}" data-agreement-user-id="{{$template->user->id}}" {{ old('document_id') == $template->id ? 'selected' : '' }}>
-                                        {{ $template->title }} (v{{ $template->version }}) - {{ $template->user->name }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            {{-- Options are narrowed to the chosen place's owner (and your own) by filterTemplates() below. --}}
+                            <x-form.input-select
+                                name="document_id"
+                                id="document_id"
+                                placeholder="-- Select Template --"
+                                :options="$templates->map(fn ($template) => [
+                                    'value' => (string) $template->id,
+                                    'label' => $template->title . ' (v' . $template->version . ') - ' . ($template->user?->name ?? 'N/A'),
+                                ])->values()->all()"
+                                :value="old('document_id')"
+                            />
                             
                             <x-form.input-error :messages="$errors->get('document_id')" class="mt-1" />
+
+                            <x-leases.premises-use-field :templates="$templates" />
                         </div>
 
 
@@ -222,15 +226,7 @@
                             <x-form.input-error :messages="$errors->get('charges')" class="mt-1" />
                         </div>
 
-                        <div id="bring_forward_notice" class="hidden col-span-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                            <p class="text-sm text-blue-800">
-                                <span class="font-semibold">Previous Deposits & Charges:</span>
-                                <span id="bring-forward-items-container" class="inline">
-                                    <!-- Dynamically injected items will appear here -->
-                                </span>
-                                <span class="block mt-1 text-xs text-blue-600 italic">These amounts are brought forward from your previous lease.</span>
-                            </p>
-                        </div>
+                        <x-leases.bring-forward-notice />
 
                     </div>
 
@@ -249,10 +245,17 @@
         $jsRentFees = $rentFeeTypes->map(fn($f) => ['id' => $f->id, 'name' => $f->name])->values();
         $jsDepositFees = $depositFeeTypes->map(fn($f) => ['id' => $f->id, 'name' => $f->name])->values();
         
+        $premisesUse = app(\App\Services\PremisesUseService::class);
+        
+        $premisesRule = $premisesUse->rule(get_effective_user());
+        $premisesDefaultTemplateId = \App\Services\PremisesUseService::defaultTemplateId($premisesRule, $templates);
+        
         $jsTemplates = $templates->map(fn($t) => [
             'id' => (string) $t->id, 
             'title' => $t->title, 
-            'content' => $t->html_template
+            'content' => $t->html_template,
+            'user_id' => (string) ($t->user_id ?? ''),
+            'uses_premises' => $premisesUse->templateUsesIt($t),
         ])->keyBy('id');
 
         $jsTenants = $tenants->map(fn($t) => [
@@ -277,6 +280,7 @@
             'owner_name' => $u->owner?->name ?? 'N/A',
             'owner_ic' => $u->owner?->owner?->ic_number ?? ($u->owner?->ic_number ?? 'N/A'),
             'owner_id' => (string) ($u->owner?->id ?? 'N/A'),
+            'premises_use' => \App\Services\PremisesUseService::placeMatches($u, $premisesRule),
         ])->keyBy('id');
 
         $jsRooms = $rooms->map(fn($r) => [
@@ -286,6 +290,7 @@
             'owner_name' => $r->unit?->owner?->name ?? 'N/A',
             'owner_ic' => $r->unit?->owner?->owner?->ic_number ?? ($r->unit?->owner?->ic_number ?? 'N/A'),
             'owner_id' => (string) ($r->unit?->owner?->id ?? 'N/A'),
+            'premises_use' => \App\Services\PremisesUseService::placeMatches($r, $premisesRule),
         ])->keyBy('id');
     @endphp
 
@@ -314,7 +319,7 @@
         const rentFeeTypes = JSON.parse(serverDataEl.getAttribute('data-rent-fees') || '[]');
         const depositFeeTypes = JSON.parse(serverDataEl.getAttribute('data-deposit-fees') || '[]');
         const allLeases = JSON.parse(serverDataEl.getAttribute('data-all-leases') || '{}');
-        const leasePreviewData = JSON.parse(serverDataEl.getAttribute('data-preview-data') || '{}');
+        const leasePreviewData = window.leasePreviewData = JSON.parse(serverDataEl.getAttribute('data-preview-data') || '{}');
         
         const allTenants = JSON.parse(serverDataEl.getAttribute('data-tenants') || '{}');
         const allProperties = JSON.parse(serverDataEl.getAttribute('data-properties') || '{}');
@@ -505,7 +510,7 @@
 
             function generateLegacyPreviewContent() {
                 if (!agreementSelect || !agreementSelect.value) {
-                    window.showErrorModal("Please select a template first.");
+                    window.showErrorModal("You have not selected an agreement template yet. Choose one, then click Preview Template again.", "No template selected");
                     return null;
                 }
 
@@ -681,7 +686,7 @@
 
             async function generatePreviewContent() {
                 if (!agreementSelect || !agreementSelect.value) {
-                    window.showErrorModal("Please select a template first.");
+                    window.showErrorModal("You have not selected an agreement template yet. Choose one, then click Preview Template again.", "No template selected");
                     return null;
                 }
 
@@ -778,18 +783,29 @@
 
         const currentUserId = @js(function_exists('get_effective_user') ? get_effective_user()->id : null);
         console.log("Current User ID for template filtering:", currentUserId);
+        // Use of Premises (Settings > Lease > Agreement Fields): does the chosen place use it?
+        // Templates that print it are offered, and its field shown, only for such places.
+        // Agreement Template chosen in that setting: picked for matching places when nothing is chosen yet.
+        const premisesDefaultTemplateId = @js($premisesDefaultTemplateId);
+        window.leasePlaceUsesPremises = function () {
+            const leaseId = document.getElementById('lease_id')?.value || '';
+            if (leaseId) return !!window.leasePreviewData?.[leaseId]?.premises_use;
+            const type = document.getElementById('lease_selection')?.value || '';
+            const placeId = type ? (document.getElementById(type + '_select_input')?.value || '') : '';
+            if (type === 'unit') return !!allUnits[placeId]?.premises_use;
+            if (type === 'room') return !!allRooms[placeId]?.premises_use;
+            return false;
+        };
+
         function filterTemplates(overrideOwnerId = null) {
             console.log("filterTemplates function executed.");
             let ownerId = overrideOwnerId; // Use passed-in ownerId if available
 
             // 1. If no override ownerId was passed, check if an existing lease is selected
             if (!ownerId) {
-                const leaseSelect = document.getElementById('lease_id');
-                if (leaseSelect && leaseSelect.value !== "") {
-                    const selectedLease = leaseSelect.options[leaseSelect.selectedIndex];
-                    if (selectedLease) {
-                        ownerId = selectedLease.getAttribute('data-owner-id');
-                    }
+                const leaseId = document.getElementById('lease_id')?.value;
+                if (leaseId && allLeases[leaseId]) {
+                    ownerId = allLeases[leaseId].owner_id || null;
                 }
             }
 
@@ -815,45 +831,48 @@
                 }
             }
 
-            const agreementSelect = document.getElementById('document_id');
-            if (!agreementSelect) return;
+            const agreement = agreementSelectData();
+            if (!agreement || !agreementOptionsReady) return;
 
-            const debugTableData = [];
-
-            // Filter template dropdown options based on the ownerId
-            Array.from(agreementSelect.options).forEach(option => {
-                if (option.value === "") return;
-                const templateUserId = option.getAttribute('data-agreement-user-id');
-                const documentId = option.value;
-                const documentName = option.text.trim();
-                
-                const matchesOwner = ownerId && String(templateUserId) === String(ownerId);
-                const matchesAuthUser = currentUserId && String(templateUserId) === String(currentUserId);
-
-                let displayStatus = 'hidden';
-                if (matchesOwner || matchesAuthUser) {
-                    option.style.display = 'block';
-                    displayStatus = 'visible';
-                } else {
-                    option.style.display = 'none';
-                }
-
-                debugTableData.push({
-                    "Owner ID (Context)": ownerId || 'None',
-                    "Document ID": documentId,
-                    "Document Name": documentName,
-                    "Template User ID": templateUserId,
-                    "Status": displayStatus
-                });
+            // Rebuild from the full list each time, so changing the place brings back that owner's templates.
+            const placeUsesPremises = window.leasePlaceUsesPremises();
+            agreement.options = agreementOptions.filter(option => {
+                const templateUserId = allTemplates[option.value]?.user_id;
+                if (allTemplates[option.value]?.uses_premises && !placeUsesPremises) return false;
+                return (ownerId && String(templateUserId) === String(ownerId))
+                    || (currentUserId && String(templateUserId) === String(currentUserId));
             });
 
-            console.log("Template filtering completed. Owner ID:", ownerId, "Current User ID:", currentUserId);
-            console.table(debugTableData);
-
-            if (agreementSelect.selectedIndex > 0 && agreementSelect.options[agreementSelect.selectedIndex].style.display === 'none') {
-                agreementSelect.value = "";
+            let selected = String(agreement.selectedValues[0] || '');
+            if (selected && !agreement.options.some(option => option.value === selected)) {
+                agreement.selectedValues = [];
+                selected = '';
+            }
+            if (!selected && placeUsesPremises && premisesDefaultTemplateId
+                && agreement.options.some(option => option.value === String(premisesDefaultTemplateId))) {
+                agreement.selectedValues = [String(premisesDefaultTemplateId)];
             }
         }
+
+        /** Alpine state of the Agreements Template shared select (document_id). */
+        function agreementSelectData() {
+            const root = document.getElementById('document_id')?.closest('[x-data]');
+            return root && window.Alpine ? window.Alpine.$data(root) : null;
+        }
+
+        // Every template the page loaded, in the server's order. filterTemplates() picks from this list.
+        let agreementOptions = [];
+        let agreementOptionsReady = false;
+        function initAgreementOptions() {
+            if (agreementOptionsReady) return;
+            const agreement = agreementSelectData();
+            if (!agreement) return;
+            agreementOptions = [...agreement.options];
+            agreementOptionsReady = true;
+            filterTemplates();
+        }
+        document.addEventListener('alpine:initialized', initAgreementOptions);
+        document.addEventListener('DOMContentLoaded', () => setTimeout(initAgreementOptions));
 
         function handleLeaseChange(eventOrId) {
             let leaseId = null;
@@ -910,96 +929,17 @@
                 }
             }
 
-            // 5. Auto-select the document/template BEFORE filtering so it doesn't get wiped or hidden
+            // 5. The selected lease's template is applied after filterTemplates() below (step 6).
             const docId = selectedLease.document_id || selectedLease.agreement_id || selectedLease.template_id;
-            if (docId) {
-                const documentSelect = document.getElementById('document_id');
-                if (documentSelect) {
-                    documentSelect.value = docId;
 
-                    // Use the allTemplates JSON object directly to get the clean title
-                    let selectedDocumentName = 'N/A';
-                    if (allTemplates && allTemplates[String(docId)]) {
-                        selectedDocumentName = allTemplates[String(docId)].title;
-                    } else {
-                        // Fallback to searching the option text if needed
-                        const targetOption = Array.from(documentSelect.options).find(opt => String(opt.value) === String(docId));
-                        if (targetOption) {
-                            selectedDocumentName = targetOption.text.trim();
-                        }
-                    }
-                    
-                    console.log("Autofilled Document ID:", docId);
-                    console.log("Autofilled Document Name:", selectedDocumentName);
-                }
-            }
+            // 7. Fill "Previous Deposits & Charges" for the selected lease.
+            window.dispatchEvent(new CustomEvent('lease-bring-forward', { detail: { leaseId: String(leaseId) } }));
 
-            // 🌟 7. Load and callback the selected lease's charges / preview data
-            const noticeBox = document.getElementById('bring_forward_notice');
-            const itemsContainer = document.getElementById('bring-forward-items-container'); 
-
-            const leaseData = leasePreviewData[leaseId];
-
-            if (leaseData && itemsContainer && noticeBox) {
-                itemsContainer.innerHTML = ''; // Clear out old list
-
-                // 1. Get ONLY the CURRENT lease's charges (from leaseData directly)
-                const currentCharges = leaseData.charges || [];
-
-                const currentChargeElements = currentCharges.length > 0 
-                    ? currentCharges.map(charge => {
-                        const name = charge.feeType?.name || charge.fee_type?.name || charge.name || 'Charge';
-                        const amount = parseFloat(charge.amount / 100 || 0);
-                        return `<div>• RM ${amount.toFixed(2)} (${name})</div>`;
-                    }).join('')
-                    : '<div class="text-gray-500 italic">No charges found in this lease.</div>';
-
-                // 2. Recursively gather ALL charges across the entire lineage (for total deposit sum)
-                function collectFullHistory(lease, accumulator = []) {
-                    if (!lease) return accumulator;
-                    if (lease.charges) {
-                        accumulator.push(...lease.charges);
-                    }
-                    const parentLease = lease.parent_lease || lease.parentLease;
-                    return collectFullHistory(parentLease, accumulator);
-                }
-
-                const allHistoryCharges = collectFullHistory(leaseData);
-
-                // 3. Filter strictly for deposit categories across ALL history
-                const depositCharges = allHistoryCharges.filter(charge => {
-                    const category = charge.feeType?.category || charge.fee_type?.category;
-                    return category === 'deposit';
-                });
-
-                let totalDeposit = 0;
-                depositCharges.forEach(charge => {
-                    totalDeposit += parseFloat(charge.amount / 100 || 0);
-                });
-
-                // Show the notice box if either current charges or deposits exist
-                if (currentCharges.length > 0 || depositCharges.length > 0) {
-                    noticeBox.classList.remove('hidden'); 
-
-                    // 4. Render structured HTML
-                    itemsContainer.innerHTML = `
-                        <div class="mb-3">
-                            <span class="font-semibold block text-blue-900 mb-1">Lease Charges:</span>
-                            <div class="text-gray-700 space-y-1">${currentChargeElements}</div>
-                        </div>
-                        <div class="border-t border-blue-200 pt-2">
-                            <span class="font-semibold text-blue-900">Total Deposit Collected:</span> 
-                            <span class="font-bold text-gray-900">RM ${totalDeposit.toFixed(2)}</span>
-                        </div>
-                    `;
-                } else {
-                    noticeBox.classList.add('hidden'); 
-                }
-            }
-
-            // 6. Run filterTemplates
-            if (typeof filterTemplates === 'function') {
-                filterTemplates(ownerId);
+            // 6. Narrow the templates to this owner, then select the lease's own template when it is in the list
+            filterTemplates(ownerId);
+            const agreement = agreementSelectData();
+            if (docId && agreement && agreement.options.some(option => option.value === String(docId))) {
+                agreement.selectedValues = [String(docId)];
             }
         }
     </script>

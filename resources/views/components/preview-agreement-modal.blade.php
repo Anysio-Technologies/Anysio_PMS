@@ -1,7 +1,7 @@
 {{-- Preview Agreement Modal Component --}}
 <script>
     function renderAgreementPaper(frame) {
-        frame.srcdoc = window.documentLayout.documentHtml(document.getElementById('modal-content').innerHTML);
+        frame.srcdoc = window.documentLayout.documentHtml(document.getElementById('modal-content').innerHTML, { paged: true });
     }
     function printAgreementPaper() {
         return window.documentLayout.printDocument(
@@ -119,7 +119,7 @@
                         <iframe x-ref="agreementPaper" x-show="!previewLoading && !previewError" title="A4 document preview"
                             sandbox="allow-same-origin"
                             @load="resizeAgreementPaper($el); if (previewRendering && openPreview) { previewLoading = false; previewRendering = false; }"
-                            style="display: block; width: 210mm; min-width: 210mm; height: 297mm; min-height: 297mm; margin: 0 auto; border: 0; background: white; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);"></iframe>
+                            style="display: block; width: 210mm; min-width: 210mm; height: 297mm; min-height: 297mm; margin: 0 auto; border: 0; background: transparent;"></iframe>
                     </div>
                     <div id="modal-content" hidden>
                         <!-- JS 注入的内容会出现在这里 -->

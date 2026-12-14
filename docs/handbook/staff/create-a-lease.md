@@ -21,7 +21,7 @@ A lease links a tenant to a property, unit or room for a period, with its rent, 
 ## Open the lease form
 
 1. In the top menu, open **Leases**.
-2. Click **Create Lease**. The **Lease Controller** page opens.
+2. Click **Create Lease**. The **Create Lease** page opens.
 
 ![The Leases list with the Create Lease button](leases-list.png)
 
@@ -31,7 +31,8 @@ A lease links a tenant to a property, unit or room for a period, with its rent, 
 2. **Select Properties Type**: whether the lease is for a whole property, a unit or a room.
 3. **Select Property**, then **Select Unit** and **Select Room** if they apply.
 4. Enter the **Start Date** and **End Date**.
-5. Choose the **Agreements Template**. Click **Preview Template** to see the agreement filled in with this lease before you save.
+5. Choose the **Agreements Template**. You can type to search. The list shows your own templates and those of the place's owner, so choose the place first. Click **Preview Template** to see the agreement filled in with this lease before you save. It shows each page of the agreement as a separate A4 page.
+6. If **Use of Premises** shows under the template, enter what the place is used for, such as Retail shop or Restaurant. It shows only for the floors and unit types chosen in **Settings → Lease → Agreement Fields** (for example floor G shop lots), and only when the chosen template prints it. Templates that print it are not offered for other places. If an **Agreement Template** is set there, it is picked for you when you choose such a unit or room; you can still change it. The agreement prints it from here, and it shows under **Financials & Term** on the lease page.
 
 ![The lease form with tenant, place, dates, template and charges](lease-form.png)
 

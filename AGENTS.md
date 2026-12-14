@@ -126,6 +126,7 @@ Never claim tests passed unless executed.
 
 Design clean, simple, consistent, accessible, responsive SaaS interfaces.
 
+- Follow the Anysio design theme in `docs/design/anysio-theme.md` (colours, type, spacing, buttons, links, badges, tables, modals). Indigo is the only brand colour; buttons, labels, table headers and badges are uppercase; status colours follow its section 2.3. Every Anysio system uses this same theme.
 - Inspect existing pages, layouts, and shared UI components before designing.
 - Reuse established spacing, typography, colors, forms, buttons, tables, modals, and navigation.
 - Every modal must shake when the user clicks the empty space around it, and must not close. Only its **X** and **Cancel** buttons close it, so typed or selected data is never lost by a stray click. Use the shared components: `<x-modal ... :shake-on-backdrop="true">` for form and content modals, and `<x-modals.receipt-preview-modal :shake-on-backdrop="true" />` for file and image previews.

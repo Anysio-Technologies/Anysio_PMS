@@ -8,6 +8,7 @@ Route::prefix('maintenance')->name('maintenance.')->middleware(\App\Http\Middlew
     Route::get('/history/{type}/{id}', [\App\Http\Controllers\MaintenanceController::class, 'history'])->whereIn('type', ['property', 'unit', 'room'])->name('history');
     Route::get('/work-orders', [\App\Http\Controllers\MaintenanceController::class, 'index'])->name('work-orders.index');
     Route::post('/work-orders', [\App\Http\Controllers\MaintenanceController::class, 'storeFromList'])->name('work-orders.store-from-list');
+    Route::post('/work-orders/checkout/{lease}', [\App\Http\Controllers\MaintenanceController::class, 'storeFromCheckout'])->name('work-orders.store-from-checkout');
     Route::get('/work-orders/{maintenance}/edit', [\App\Http\Controllers\MaintenanceController::class, 'edit'])->name('work-orders.edit');
     Route::get('/work-orders/{maintenance}/assign', [\App\Http\Controllers\MaintenanceController::class, 'assignment'])->name('work-orders.assignment');
     Route::get('/work-orders/{maintenance}/complete', [\App\Http\Controllers\MaintenanceController::class, 'completion'])->name('work-orders.completion');

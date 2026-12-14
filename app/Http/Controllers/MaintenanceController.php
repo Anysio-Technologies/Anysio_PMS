@@ -66,6 +66,19 @@ class MaintenanceController extends Controller
         return response()->json(['message' => 'Maintenance created successfully.', 'id' => $order->id]);
     }
 
+    /** Adds a job from the Check Out window; its cost is invoiced to the tenant and deducted from the deposit. */
+    public function storeFromCheckout(Request $request, \App\Models\Lease $lease, MaintenanceService $service)
+    {
+        Gate::authorize('maintenance.create');
+        $order = $service->execute($request, null, 'create', null, $lease);
+
+        return response()->json([
+            'message' => 'Maintenance '.$order->maintenance_number.' added and charged to the tenant.',
+            'id' => $order->id,
+            'jobs' => $service->checkoutJobs($lease),
+        ]);
+    }
+
     public function show(Maintenance $maintenance, MaintenanceService $service)
     {
         $service->authorize($maintenance);

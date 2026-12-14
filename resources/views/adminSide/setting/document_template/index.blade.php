@@ -16,8 +16,8 @@
         min-height: 297mm;
         margin: 0 auto;
         border: 0;
-        background: white;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+        /* Each page is drawn as its own white A4 sheet inside the frame. */
+        background: transparent;
     }
     /* 重点：限制连续换行产生的空白高度 */
     .tos-content {
@@ -204,6 +204,9 @@
                                 <form x-ref="activateForm" method="POST" :action="'{{ route('admin.document-templates.activate', 'PLACEHOLDER') }}'.replace('PLACEHOLDER', currentId)" class="hidden">
                                     @csrf
                                 </form>
+                                <form x-ref="deactivateForm" method="POST" :action="'{{ route('admin.document-templates.deactivate', 'PLACEHOLDER') }}'.replace('PLACEHOLDER', currentId)" class="hidden">
+                                    @csrf
+                                </form>
 
                                 {{-- 🌟 情況 A：已經是 Active 版本 -> 顯示綠色徽章，隱藏 Checkbox --}}
                                 <template x-if="currentStatus === 'active'">
@@ -214,6 +217,24 @@
                                         CURRENTLY ACTIVE
                                     </div>
                                 </template>
+
+                                {{-- Agreements can have many active templates, so an active one can be switched off. --}}
+                                @if(\App\Models\DocumentTemplate::allowsManyActive($agreement->category))
+                                @canany(['super-admin', 'document template.set active document'])
+                                <template x-if="currentStatus === 'active'">
+                                    <label class="inline-flex items-center cursor-pointer group hover:bg-gray-50 px-2 py-1 rounded transition-colors">
+                                        <input type="checkbox"
+                                            class="form-checkbox h-3.5 w-3.5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 transition duration-150 ease-in-out cursor-pointer disabled:opacity-50"
+                                            :disabled="statusUpdating"
+                                            @change="statusUpdating = true; $refs.deactivateForm.submit();">
+
+                                        <span class="ml-1.5 text-[11px] font-medium text-gray-500 group-hover:text-red-600 transition-colors"
+                                            x-text="statusUpdating ? 'Updating...' : 'Set as Inactive'">
+                                        </span>
+                                    </label>
+                                </template>
+                                @endcanany
+                                @endif
 
                                 {{-- 🌟 情況 B：不是 Active 版本 -> 顯示 Checkbox 讓用戶打勾啟用 --}}
                                 @canany(['super-admin', 'document template.set active document'])
@@ -267,7 +288,7 @@
 
     <script>
         function documentTemplatePreviewHtml(content) {
-            return window.documentLayout.documentHtml(content);
+            return window.documentLayout.documentHtml(content, { paged: true });
         }
         function resizeDocumentTemplatePreview(frame) {
             window.documentLayout.resizeDocumentPaper(frame);

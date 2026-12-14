@@ -33,11 +33,12 @@ To add many tenants at once, use [Bulk edit tenants](handbook:staff/bulk-edit-te
 1. Under **Identity Document**, choose **IC (Malaysian)** or **Passport (Non-Malaysian)**.
 2. Enter the **IC Number** (12 digits) or the **Passport Number** and **Nationality**.
 3. Optionally choose the **Gender** and enter the **Occupation**.
-4. Upload the **IC Photo**: an image or PDF, up to 2 MB.
+4. Enter the tenant's home **Address**. Agreements that show the tenant's address print it from here.
+5. Upload the **IC Photo**: an image or PDF, up to 2 MB.
 
 ## Corporate tenant
 
-Under **Company Details**, enter the **Company Name**, **SSM Old Number**, **SSM New Number**, **Company Address**, **Company Phone** and **Company Email**. Upload the **Company Logo** and **SSM Certificate** if you have them (up to 2 MB each).
+Under **Company Details**, enter the **Company Name**, **SSM Old Number**, **SSM New Number**, **Company Address**, **Company Phone** and **Company Email**. Upload the **Company Logo** and **SSM Certificate** if you have them (up to 2 MB each). Agreements use the **Company Address** as the tenant's address.
 
 ## Bank account
 

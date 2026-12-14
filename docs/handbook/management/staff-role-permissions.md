@@ -94,8 +94,8 @@ The **Invoices** card on property, unit and room pages also needs Invoice **tab*
 | upload stamping | Upload the LHDN stamping certificate, and **VIEW STAMPING** shows on the Leases list and lease page | Upload is hidden and blocked, and the column is hidden |
 | view agreement | **View Agreement** and **View Refund Statement** show | The buttons are hidden |
 | check out lease | **Check Out** shows on the Dashboard, the Leases list and the lease page, and opens the refund settlement | Check Out is hidden |
-| ↳ add fee type | A **+** button to add a new fee type from the checkout window | No + button |
-| ↳ add deduction item | Add or remove custom deductions | Custom deductions can't be added, and any sent anyway are not saved |
+| ↳ add fee type | **Add Item** (Maintenance) and **Add Fee Type** (Deduction) buttons in the checkout **Add Charge** window | No add buttons there |
+| ↳ add deduction item | Add or remove deductions in the Check Out window (with **Add Manual Invoice**, since each deduction is an invoice) | Deductions can't be added or removed |
 | ↳ save draft | **Save as Draft** | Hidden and refused |
 | ↳ set as pending | **Confirm & Set as Pending** | Hidden and refused |
 | ↳ reject refund | **Return to Draft** on a pending refund | Hidden and refused |
@@ -159,7 +159,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | preview | Click a template to preview it | Preview is blocked |
 | print | The **Print** buttons, also in agreement and invoice previews | Print buttons are hidden |
 | edit | Save a new version of a template | Hidden and refused |
-| set active document | Choose which version is active | The switch is hidden and refused |
+| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement template | Both switches are hidden and refused |
 
 ## Service request
 
@@ -201,6 +201,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | lease tab | The **Lease** tab | The tab is hidden |
 | recurring invoice setting / edit recurring invoice | The **Invoice** tab: see / change **Recurring Invoice Settings** and **Due Date** | Tab hidden / view only |
 | pending renewal setting / edit pending renewal | See / change **Pending Renewal Settings** | Hidden / view only |
+| agreement fields setting / edit agreement fields | See / change **Agreement Fields** on the Lease tab (which unit floors and unit types use **Use of Premises**) | Hidden / view only |
 | place names setting / edit place names | See / change **Property, Unit and Room Names** on the System tab (road number after names) | Hidden / view only |
 | utility tab | The **Utility** tab with water tariffs and **Who Pays the Water Bill** | The tab is hidden |
 | edit utility meter prices | Change water tariffs | Tariffs are view only (unless Utilities **edit tariffs** is ON) |

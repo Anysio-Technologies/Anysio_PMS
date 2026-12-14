@@ -752,6 +752,7 @@ export function createAgreementEditor(containerId) {
         <optgroup label="Tenant Info">
           <option value="tenant_name">Tenant Name</option>
           <option value="tenant_ic">Tenant IC / Passport / SSM New Number</option>
+          <option value="tenant_address">Tenant Address</option>
           <option value="tenant_email">Tenant Email</option>
           <option value="tenant_phone">Tenant Phone</option>
           <option value="tenant_company_logo">Tenant Company Logo</option>
@@ -770,6 +771,7 @@ export function createAgreementEditor(containerId) {
         <optgroup label="Owner Info">
           <option value="owner_name">Owner Name</option>
           <option value="owner_ic">Owner IC / Passport / SSM New Number</option>
+          <option value="owner_address">Owner Address</option>
           <option value="owner_email">Owner Email</option>
           <option value="owner_phone">Owner Phone</option>
           <option value="owner_company_logo">Owner Company Logo</option>
@@ -790,13 +792,19 @@ export function createAgreementEditor(containerId) {
           <option value="property_name">Property Name</option>
           <option value="property_type">Property Type</option>
           <option value="property_address">Full Address</option>
+          <option value="unit_number">Unit Number</option>
+          <option value="premises_address">Premises Address (Unit/Room + Address)</option>
+          ${(window.anysioEditorHiddenVariables || []).includes('premises_use') ? '' : '<option value="premises_use">Use of Premises</option>'}
           <option value="start_date">Start Date</option>
           <option value="start_date_formatted">Start Date Formatted</option>
           <option value="end_date">End Date</option>
+          <option value="end_date_formatted">End Date Formatted</option>
+          <option value="lease_term_words">Tenancy Term in Words</option>
           <option value="lease_period">Period</option>
           <option value="check_out_status">Check Out Status</option>
           <option value="check_out_date">Check Out Date</option>
           <option value="rent_price">Monthly Rent Price</option>
+          <option value="rent_price_words">Rent in Words</option>
         </optgroup>
 
 
@@ -804,8 +812,11 @@ export function createAgreementEditor(containerId) {
           <option value="total_deposit">Total Deposit</option>
           <option value="deposit_receipt_no">Deposit Receipt Number</option>
           <option value="total_deductions">Total Deductions</option>
+          <option value="total_deposit_words">Total Deposit in Words</option>
           <option value="security_deposit">Security Deposit</option>
+          <option value="security_deposit_words">Security Deposit in Words</option>
           <option value="utilities_deposit">Utilities Deposit</option>
+          <option value="utilities_deposit_words">Utilities Deposit in Words</option>
           <option value="management_fee">Management Fee</option>
         </optgroup>
       </select>

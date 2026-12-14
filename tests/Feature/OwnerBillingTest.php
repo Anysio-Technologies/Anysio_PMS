@@ -242,6 +242,60 @@ class OwnerBillingTest extends TestCase
         $this->assertSame(0, app(InvoiceTableService::class)->placePage(Unit::findOrFail('u1'), 'other-agent', 'other-agent', false)['pagination']['total']);
     }
 
+    public function test_owner_invoice_list_shows_only_that_owners_invoices_to_the_managing_account(): void
+    {
+        $this->rules([['targets' => ['unit', 'room'], 'fee_type_id' => 'mgmt', 'amount' => 10000, 'billing_day' => 1]]);
+        $this->generate();
+        $page = fn ($owner, $manager) => app(InvoiceTableService::class)->ownerPage($owner, $manager, $manager, false);
+        // The owner pays for unit A-1 and its room R1 (no room owner); R2 has its own owner.
+        $this->assertSame(['Owner charge: Room R1 (A-1)', 'Owner charge: Unit A-1'], collect($page('owner', 'agent')['invoices'])->pluck('tenant.context')->sort()->values()->all());
+        $this->assertSame(1, $page('room-owner', 'agent')['pagination']['total']);
+        $this->assertSame(0, $page('co-owner', 'agent')['pagination']['total']);
+        $this->assertSame(0, $page('owner', 'other-agent')['pagination']['total']);
+        $this->assertSame(0, app(InvoiceTableService::class)->ownerPage(null, 'agent', 'agent', false)['pagination']['total']);
+
+        // The endpoint follows the owner show page: an agent cannot read another agent's owner.
+        \Illuminate\Support\Facades\Gate::swap(new \Illuminate\Auth\Access\Gate($this->app, fn () => auth()->user()));
+        foreach (['invoice.tab', 'owner.show'] as $ability) \Illuminate\Support\Facades\Gate::define($ability, fn () => true);
+        \Illuminate\Support\Facades\Gate::define('super-admin', fn () => false);
+        $this->withoutMiddleware(\Illuminate\Auth\Middleware\EnsureEmailIsVerified::class); // Fixture users have no verification column.
+        $ownerId = (string) \Illuminate\Support\Str::ulid(); // Route binding expects a ULID.
+        DB::table('owners')->where('id', 'o1')->update(['id' => $ownerId]);
+        $this->actingAs(User::findOrFail('other-agent'))->getJson(route('admin.invoices.owner-rows', $ownerId))->assertForbidden();
+        $this->actingAs(User::findOrFail('agent'))->getJson(route('admin.invoices.owner-rows', $ownerId))->assertOk()->assertJsonPath('pagination.total', 2);
+    }
+
+    public function test_tenant_invoice_list_shows_only_that_tenants_lease_invoices_to_the_managing_account(): void
+    {
+        DB::table('leases')->insert([
+            ['id' => 'l1', 'tenant_id' => 't1', 'leasable_type' => Room::class, 'leasable_id' => 'r2'],
+            ['id' => 'l2', 'tenant_id' => 't2', 'leasable_type' => Room::class, 'leasable_id' => 'r2'],
+        ]);
+        foreach (['l1' => 'INV-T1', 'l2' => 'INV-T2'] as $lease => $no) {
+            DB::table('invoices')->insert(['id' => $no, 'lease_id' => $lease, 'context' => 'tenant', 'type' => 'rent',
+                'invoice_no' => $no, 'status' => 'unpaid', 'total_amount' => 500, 'amount_balance' => 500, 'created_at' => now()]);
+        }
+        $page = fn ($tenant, $manager) => app(InvoiceTableService::class)->tenantPage($tenant, $manager, $manager, false);
+
+        $mine = $page('t1', 'agent');
+        $this->assertSame(['INV-T1'], collect($mine['invoices'])->pluck('invoice_no')->all());
+        $this->assertSame(route('admin.rooms.show', 'r2'), $mine['invoices'][0]['tenant']['context_url']);
+        $this->assertSame(0, $page('t1', 'other-agent')['pagination']['total']);
+        $this->assertSame(0, $page(null, 'agent')['pagination']['total']);
+
+        // The endpoint follows the tenant show page: an agent cannot read another agent's tenant.
+        \Illuminate\Support\Facades\Gate::swap(new \Illuminate\Auth\Access\Gate($this->app, fn () => auth()->user()));
+        foreach (['invoice.tab', 'tenant.show'] as $ability) \Illuminate\Support\Facades\Gate::define($ability, fn () => true);
+        \Illuminate\Support\Facades\Gate::define('super-admin', fn () => false);
+        $this->withoutMiddleware(\Illuminate\Auth\Middleware\EnsureEmailIsVerified::class); // Fixture users have no verification column.
+        $tenantId = (string) \Illuminate\Support\Str::ulid(); // Route binding expects a ULID.
+        DB::table('tenants')->insert(['id' => $tenantId, 'user_id' => 'tenant-user', 'created_by' => 'agent']);
+        DB::table('leases')->where('id', 'l1')->update(['tenant_id' => $tenantId]);
+        $this->actingAs(User::findOrFail('other-agent'))->getJson(route('admin.invoices.tenant-rows', $tenantId))->assertForbidden();
+        $this->actingAs(User::findOrFail('agent'))->getJson(route('admin.invoices.tenant-rows', $tenantId))
+            ->assertOk()->assertJsonPath('pagination.total', 1)->assertJsonPath('invoices.0.invoice_no', 'INV-T1');
+    }
+
     public function test_settings_rules_are_validated_and_stored_in_cents(): void
     {
         $rules = OwnerBillingService::validationRules('agent') + ['is_active.owner_billing_config' => ['required', 'boolean']];

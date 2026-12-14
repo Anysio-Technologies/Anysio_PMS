@@ -36,6 +36,8 @@ class Invoice extends Model
     const TYPE_SUBSCRIPTION  = 'subscription';
     const TYPE_RENEWAL       = 'renewal';
     const TYPE_OWNER_CHARGE  = 'owner_charge';
+    /** Charge added from the Check Out window (TNB, water, lost key...), deducted from the deposit. */
+    const TYPE_CHECKOUT      = 'checkout';
 
     /**
      * Groups for the "pay oldest first" payment setting. Invoices in a ticked group must be

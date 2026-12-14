@@ -386,6 +386,7 @@ class TenantsController extends Controller
                 $data['nationality'] = null;
                 $data['gender'] = null;
                 $data['occupation'] = null;
+                $data['address'] = null;
 
                 // 公司 SSM 证书上传处理
                 if ($request->filled('company_name')) $companyService->saveForTenant($user, $request->only(['company_name', 'ssm_old_number', 'ssm_new_number', 'company_address', 'company_phone', 'company_email']), $request->file('ssm_cert_path'), $request->file('company_logo'));
@@ -394,6 +395,7 @@ class TenantsController extends Controller
                 $data['nationality'] = $request->nationality;
                 $data['gender'] = $request->gender;
                 $data['occupation'] = $request->occupation;
+                $data['address'] = $request->address;
 
                 // 身份类型清理
                 if ($request->identity_type === 'ic') {
@@ -473,6 +475,7 @@ class TenantsController extends Controller
         $request->mergeIfMissing([
             'email' => $tenant->user->email, 'phone' => $tenant->phone,
             'nationality' => $tenant->nationality, 'gender' => $tenant->gender, 'occupation' => $tenant->occupation,
+            'address' => $tenant->address,
             'ic_number' => $tenant->ic_number, 'passport' => $tenant->passport,
             'identity_type' => $tenant->passport ? 'passport' : 'ic',
         ]);
@@ -506,6 +509,7 @@ class TenantsController extends Controller
                 $data['nationality'] = null;
                 $data['gender'] = null;
                 $data['occupation'] = null;
+                $data['address'] = null;
 
                 // 公司 SSM 证书更新处理
                 if ($request->filled('company_name')) $companyService->saveForTenant($tenant->user, $request->only(['company_name', 'ssm_old_number', 'ssm_new_number', 'company_address', 'company_phone', 'company_email']), $request->file('ssm_cert_path'), $request->file('company_logo'));
@@ -514,6 +518,7 @@ class TenantsController extends Controller
                 $data['nationality'] = $request->nationality;
                 $data['gender'] = $request->gender;
                 $data['occupation'] = $request->occupation;
+                $data['address'] = $request->address;
 
                 // 身份类型与号码清理
                 $data['ic_number'] = $request->identity_type === 'ic' ? $request->ic_number : null;
@@ -805,6 +810,7 @@ class TenantsController extends Controller
             $rules['nationality'] = 'nullable|string|max:100';
             $rules['gender'] = 'nullable|string|in:Male,Female,MALE,FEMALE';
             $rules['occupation'] = 'nullable|string|max:100';
+            $rules['address'] = 'nullable|string|max:500';
             $rules['ic_photo_path'] = self::IC_DOCUMENT_RULES;
         }
 

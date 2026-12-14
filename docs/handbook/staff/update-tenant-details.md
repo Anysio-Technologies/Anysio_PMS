@@ -5,7 +5,7 @@ title: Find and update a tenant
 area: Tenants
 sort_order: 502
 status: published
-summary: Find a tenant, see their leases and documents, change their details or deactivate them.
+summary: Find a tenant, see their leases, invoices and documents, change their details or deactivate them.
 sections:
   - find-a-tenant: admin.tenants.index
   - open-a-tenant: admin.tenants.show
@@ -25,11 +25,12 @@ The list shows each tenant's contact details, IC, passport or SSM number, emerge
 
 Click the tenant's row. **Tenant Details** shows:
 
-- their details and **Joined Date**
+- their details, **Address** and **Joined Date**
 - **Emergency Contacts**
 - **Company Details**, for a company
 - **Bank Details**, showing only the last 4 digits of the account number
 - **Lease Agreements**: every lease of this tenant. Click one to open it.
+- **Invoices**: every invoice from all of this tenant's leases, newest first, 5 per page. Each row shows the lease's property, unit or room, the amounts, the status and the documents. You can record a payment or void an invoice here, the same as on the lease page. This part only shows if your role may open invoices.
 
 ![The Tenant Details page](tenant-details.png)
 

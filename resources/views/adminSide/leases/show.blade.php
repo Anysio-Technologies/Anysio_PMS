@@ -62,10 +62,11 @@
 
                             {{-- 2. Check Out Lease Button --}}
                             @canany(['super-admin', 'leases.check out lease'])
+                                        {{-- Hidden once the refund is paid: VIEW REFUND STATEMENT in Lease Profile shows it. --}}
                                         <button type="button"
-                                            x-show="activeId && (activeLease.status || '').toLowerCase() !== 'cancelled'"
+                                            x-show="activeId && (activeLease.status || '').toLowerCase() !== 'cancelled' && activeLease.refund_status !== 'paid'"
                                             x-cloak
-                                            x-text="activeLease.refund_status === 'paid' ? 'VIEW REFUND' : (activeLease.refund_id ? 'CONTINUE REFUND' : 'CHECK OUT')"
+                                            x-text="activeLease.refund_id ? 'CONTINUE REFUND' : 'CHECK OUT'"
                                             @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Check Out', leaseId: activeId } }))"
                                             class="px-3 py-1.5 bg-amber-50 text-amber-600 text-xs font-black rounded-lg border border-amber-100 hover:bg-amber-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
                                         </button>
@@ -227,6 +228,10 @@
                             <span class="text-gray-500">Duration</span>
                             <span class="font-medium text-gray-900"><span x-text="activeLease.start_date"></span> → <span x-text="activeLease.end_date"></span></span>
                         </div>
+                        <div class="flex justify-between items-center gap-3" x-show="activeLease.premises_use">
+                            <span class="text-gray-500 shrink-0">Use of Premises</span>
+                            <span class="font-medium text-gray-900 text-right" x-text="activeLease.premises_use"></span>
+                        </div>
                     </div>
 
                     <!-- Block 2: Tenant Information -->
@@ -234,7 +239,12 @@
                         <h4 class="font-bold tracking-wider text-gray-400 uppercase text-xs">Tenant Details</h4>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">Name</span>
-                            <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.tenant_name" x-text="activeLease.tenant_name"></span>
+                            <template x-if="activeLease.tenant_url">
+                                <a :href="activeLease.tenant_url" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline truncate max-w-[160px]" :title="activeLease.tenant_name" x-text="activeLease.tenant_name"></a>
+                            </template>
+                            <template x-if="!activeLease.tenant_url">
+                                <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.tenant_name" x-text="activeLease.tenant_name"></span>
+                            </template>
                         </div>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">IC / ID</span>
@@ -251,7 +261,12 @@
                         <h4 class="font-bold tracking-wider text-gray-400 uppercase text-xs">Owner & Compliance</h4>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">Owner</span>
-                            <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.owner_name" x-text="activeLease.owner_name"></span>
+                            <template x-if="activeLease.owner_url">
+                                <a :href="activeLease.owner_url" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline truncate max-w-[160px]" :title="activeLease.owner_name" x-text="activeLease.owner_name"></a>
+                            </template>
+                            <template x-if="!activeLease.owner_url">
+                                <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.owner_name" x-text="activeLease.owner_name"></span>
+                            </template>
                         </div>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">Owner ID</span>
@@ -419,7 +434,8 @@
     @if($chargeEditor)
         <x-modals.lease-charges-modal :editor="$chargeEditor"
             :depositFeeTypes="$depositFeeTypes" :rentFeeTypes="$rentFeeTypes"
-            :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes" />
+            :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes"
+            :open="request()->boolean('modify')" />
     @endif
 
     <x-modals.lease-create-modal 

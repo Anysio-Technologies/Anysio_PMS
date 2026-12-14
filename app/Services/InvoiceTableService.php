@@ -29,6 +29,21 @@ class InvoiceTableService
         return $this->paginate(Invoice::query()->visibleTo($actualId, $effectiveId, $superAdmin)->forPlace($place), $page, 10);
     }
 
+    public function ownerPage(?string $ownerUserId, ?string $actualId, ?string $effectiveId, bool $superAdmin, int $page = 1): array
+    {
+        $query = Invoice::query()->visibleTo($actualId, $effectiveId, $superAdmin)
+            ->where('context', Invoice::CONTEXT_OWNER)->where('user_id', $ownerUserId ?? '');
+        return $this->paginate($query, $page, 5);
+    }
+
+    /** Invoices of every lease of one tenant, limited to what the viewer may see. */
+    public function tenantPage(?string $tenantId, ?string $actualId, ?string $effectiveId, bool $superAdmin, int $page = 1): array
+    {
+        $query = Invoice::query()->visibleTo($actualId, $effectiveId, $superAdmin)
+            ->whereIn('lease_id', Lease::query()->where('tenant_id', $tenantId ?? '')->select('id'));
+        return $this->paginate($query, $page, 5);
+    }
+
     private function paginate($query, int $page, int $perPage, ?Lease $lease = null, bool $asPaginator = false, ?string $search = null)
     {
         $relatedQuery = clone $query;
@@ -88,7 +103,7 @@ class InvoiceTableService
                 ])->values()->all() : [],
 
                 'charge_label' => match ($invoice->type) {
-                    'penalty' => 'Late penalty', 'processing_fee' => 'Processing fee', 'maintenance' => 'Maintenance', default => null,
+                    'penalty' => 'Late penalty', 'processing_fee' => 'Processing fee', 'maintenance' => 'Maintenance', 'checkout' => 'Check-out deduction', default => null,
                 },
                 'original_invoice' => $original ? [
                     'id' => $original->id, 'invoice_no' => $original->invoice_no,

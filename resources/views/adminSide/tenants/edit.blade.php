@@ -185,6 +185,13 @@
                                 <x-form.text-input name="occupation" id="occupation" value="{{ old('occupation', $tenant->occupation) }}" class="w-full" />
                                 <x-form.input-error :messages="$errors->get('occupation')" class="mt-1" />
                             </div>
+
+                            <!-- Address (used in agreements as tenant_address) -->
+                            <div class="mb-4">
+                                <x-form.input-label for="address" value="Address" class="mb-1" />
+                                <x-form.textarea name="address" id="address" rows="2" maxlength="500">{{ old('address', $tenant->address) }}</x-form.textarea>
+                                <x-form.input-error :messages="$errors->get('address')" class="mt-1" />
+                            </div>
                         </div>
                     </div>
 

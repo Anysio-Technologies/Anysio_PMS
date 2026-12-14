@@ -17,6 +17,6 @@ return [
         'service request'   => ['tab', 'reply'],
         'maintenance'       => ['tab', 'view', 'create', 'edit', 'assign', 'complete'],
         'staff'             => ['tab', 'create', 'edit', 'delete', 'show'],
-        'settings'          => ['payment tab', 'late payment setting', 'edit late payment', 'payment collection setting', 'edit payment collection', 'lease tab', 'recurring invoice setting', 'edit recurring invoice', 'pending renewal setting', 'edit pending renewal', 'utility tab', 'edit utility meter prices', 'system tab', 'place names setting', 'edit place names', 'manage passkeys', 'user role tab', 'create new role', 'edit user role', 'delete user role']
+        'settings'          => ['payment tab', 'late payment setting', 'edit late payment', 'payment collection setting', 'edit payment collection', 'lease tab', 'recurring invoice setting', 'edit recurring invoice', 'pending renewal setting', 'edit pending renewal', 'agreement fields setting', 'edit agreement fields', 'utility tab', 'edit utility meter prices', 'system tab', 'place names setting', 'edit place names', 'manage passkeys', 'user role tab', 'create new role', 'edit user role', 'delete user role']
     ],
 ];

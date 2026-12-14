@@ -35,6 +35,7 @@ class Tenants extends Model
         'nationality',
         'gender',
         'occupation',
+        'address',
         'ic_photo_path',
         'status',
     ];

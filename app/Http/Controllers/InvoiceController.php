@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Invoice\{StoreInvoiceRequest, RecordPaymentRequest, VoidInvoiceRequest};
-use App\Models\{Invoice, Lease, Payment, Owners, Transaction, Room, Unit, Property};
+use App\Models\{Invoice, Lease, Payment, Owners, Tenants, Transaction, Room, Unit, Property};
 use App\Services\{InvoiceService, WalletService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -132,6 +132,34 @@ class InvoiceController extends Controller
 
         return response()->json(app(\App\Services\InvoiceTableService::class)->placePage(
             $place, Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
+    }
+
+    /** Invoices billed to an owner (owner charges and owner-paid water), for the owner show page. */
+    public function ownerRows(Request $request, Owners $owner)
+    {
+        // Same access as the owner show page, plus the invoice list.
+        abort_unless(Gate::allows('super-admin') || (Gate::allows('invoice.tab') && Gate::allows('owner.show')
+            && $owner->agent_id !== null && $owner->agent_id === get_effective_user()?->id), 403);
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+
+        return response()->json(app(\App\Services\InvoiceTableService::class)->ownerPage(
+            $owner->user_id, Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
+    }
+
+    /** Invoices of all leases of a tenant, for the tenant show page. */
+    public function tenantRows(Request $request, Tenants $tenant)
+    {
+        // Same access as the tenant show page, plus the invoice list.
+        $manager = get_effective_user();
+        $allowed = Gate::allows('super-admin') || (Gate::allows('invoice.tab') && Gate::allows('tenant.show')
+            && $manager !== null && Tenants::forManagement($manager)->whereKey($tenant->getKey())->exists());
+        if (!$allowed) {
+            return response()->json(['message' => 'You have no permission to view this tenant\'s invoices.'], 403);
+        }
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+
+        return response()->json(app(\App\Services\InvoiceTableService::class)->tenantPage(
+            $tenant->getKey(), Auth::id(), $manager?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
     }
 
     public function documentData(Invoice $invoice)

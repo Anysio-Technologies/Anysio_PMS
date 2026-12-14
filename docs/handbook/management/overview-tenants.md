@@ -26,7 +26,7 @@ Both can have a bank account and emergency contacts.
 ## How tenants link to the rest
 
 - **Leases**: a tenant must exist before a lease can be created for them. See [Leases overview](handbook:management/overview-leases).
-- **Invoices and wallet**: invoices are billed to the tenant of the lease. Overpayments go to the tenant's wallet.
+- **Invoices and wallet**: invoices are billed to the tenant of the lease. **Tenant Details** lists every invoice from all of the tenant's leases. Overpayments go to the tenant's wallet.
 - **Refunds**: the tenant's bank account is used when a deposit is paid back.
 - **Service requests**: tenants report problems from their portal. See [Service requests overview](handbook:management/overview-service-requests).
 

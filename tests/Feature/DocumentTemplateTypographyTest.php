@@ -90,4 +90,20 @@ class DocumentTemplateTypographyTest extends TestCase
             );
         }
     }
+
+    public function test_agreement_words_and_end_date_are_derived_for_every_preview(): void
+    {
+        config(['logging.channels.testing' => ['driver' => 'null']]);
+        $service = app(DocumentTemplateService::class);
+        $html = '{{ end_date_formatted }}|{{ lease_term_words }}|{{ rent_price_words }}|{{ security_deposit_words }}|{{ utilities_deposit_words }}';
+
+        $this->assertSame(
+            '31st October 2027|One (1) Year|Ringgit Malaysia Eight Hundred Only|Ringgit Malaysia Two Thousand Only|Ringgit Malaysia Two Thousand Eight Hundred Only',
+            $service->replaceData($html, [
+                'start_date' => '2026-11-01', 'end_date' => '2027-10-31',
+                'rent_price' => '800.00', 'security_deposit' => '2,000.00', 'utilities_deposit' => '2,800.00',
+            ])
+        );
+        $this->assertSame('N/A|N/A|N/A|N/A|N/A', $service->replaceData($html, ['rent_price' => 'Not recorded']));
+    }
 }

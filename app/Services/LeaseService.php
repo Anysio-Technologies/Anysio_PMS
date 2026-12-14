@@ -60,6 +60,7 @@ class LeaseService
 
                 // Resolve property / unit / room and tenant
                 $context = $this->resolveLeaseContext($data, $oldLease);
+                $data = $this->applyPremisesUseRule($user, $data, $context['leasable'], $status);
 
                 // For Renew / Check Out / End Agreement,
                 // the previous lease is no longer current
@@ -284,6 +285,10 @@ class LeaseService
             'term_type' => in_array($status, ['New', 'Renew'])
                 ? $termType
                 : $oldLease?->term_type,
+            // A renewal keeps the previous use unless staff enter a new one.
+            'premises_use' => in_array($status, ['New', 'Renew'])
+                ? (filled($data['premises_use'] ?? null) ? trim($data['premises_use']) : ($status === 'Renew' ? $oldLease?->premises_use : null))
+                : $oldLease?->premises_use,
             'status' => $status,
         ]);
     }
@@ -448,17 +453,19 @@ class LeaseService
         };
         $rent = $charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::RENT);
         $deposit = $charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::DEPOSIT);
-        $namedDeposit = fn ($name) => $deposit->filter(fn ($c) => strcasecmp(
-            trim($c->feeType?->name ?: $c->description), $name
-        ) === 0);
         $rentValue = $money($rent, 'rent_price');
         // Do not invent a monthly equivalent for daily/weekly/yearly agreements.
         if ($rent->isNotEmpty() && $rent->contains(fn ($c) => $c->frequency !== 'monthly')) {
             $rentValue = $rent->map(fn ($c) => number_format($c->amount / 100, 2).' ('.$c->frequency.')')->implode('; ');
         }
-        // This template token represents all deposits recorded on the lease,
-        // identified by fee category rather than the charge's display name.
-        $security = $money($deposit, 'security_deposit');
+        // Same rule as the new-lease preview: a deposit counts as security or
+        // utilities by its name ("Security & Utilities Deposit" counts in both).
+        // deposit_amount keeps meaning every deposit on the lease.
+        $depositNamed = fn (string $word) => $deposit->filter(fn ($c) => str_contains(
+            strtolower((string) ($c->feeType?->name ?: $c->description)), $word
+        ));
+        $allDeposits = $money($deposit, 'security_deposit');
+        $security = $money($depositNamed('security'), 'security_deposit');
         $address = trim($property?->full_address ?? '');
         $firstLease = $lease;
         $visitedLeaseIds = [(string) $lease->getKey() => true];
@@ -490,6 +497,10 @@ class LeaseService
             'owner_name' => $owner?->name ?? 'N/A',
             'owner_ic' => app(DocumentTemplateService::class)->identificationValue($owner?->owner, $owner),
             'property_address' => $address ?: 'Not recorded',
+            'premises_address' => $leasable ? (self::premisesAddress($leasable) ?: 'Not recorded') : 'Not recorded',
+            'premises_use' => filled($lease->premises_use) ? $lease->premises_use : 'Not recorded',
+            'owner_address' => filled($owner?->owner?->full_address) ? $owner->owner->full_address : 'Not recorded',
+            'tenant_address' => self::tenantAddress($lease->tenant) ?? 'Not recorded',
             'unit_number' => $unit?->display_name ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
             'unit_no' => $unit?->display_name ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
             'property_type' => $leasableType ?: 'N/A',
@@ -504,12 +515,14 @@ class LeaseService
             'rent_price' => $rentValue,
             'deposit_mode' => $lease->deposit_mode ?? 'N/A',
             'security_deposit' => $security,
-            'deposit_amount' => $security,
-            'utilities_deposit' => $money($namedDeposit('Utilities Deposit'), 'utilities_deposit'),
+            'deposit_amount' => $allDeposits,
+            'utilities_deposit' => $money($depositNamed('utilit'), 'utilities_deposit'),
             'total_deposit' => $deposit->isNotEmpty() ? number_format($deposit->sum('amount') / 100, 2) : 'Not recorded',
             'start_date' => $lease->start_date?->format('d/m/Y') ?? 'N/A',
             'start_date_formatted' => $lease->start_date?->format('dS F Y') ?? 'N/A',
             'end_date' => $lease->end_date?->format('d/m/Y') ?? 'N/A',
+            'end_date_formatted' => $lease->end_date?->format('dS F Y') ?? 'N/A',
+            'lease_term_words' => \App\Support\AgreementWords::term($lease->start_date, $lease->end_date) ?? 'N/A',
             'lease_period' => $leasePeriod,
             'check_out_date' => $lease->checked_out_at?->format('d/m/Y') ?? 'N/A',
             'check_out_status' => app(DocumentTemplateService::class)->checkOutStatus($lease->checked_out_at, $lease->end_date),
@@ -517,21 +530,75 @@ class LeaseService
         ];
     }
 
-    public function cancelLease(Lease $lease, ?string $reason = null): void
+    /**
+     * Full address of the leased place for agreements: the unit/room number
+     * followed by the unit's own address, or its property's address.
+     */
+    public static function premisesAddress(Property|Unit|Room $place): string
+    {
+        $unit = $place instanceof Room ? $place->unit : ($place instanceof Unit ? $place : null);
+        $property = $place instanceof Property ? $place : $unit?->property;
+        $unitAddress = $unit && filled($unit->address)
+            ? implode(', ', array_filter([trim($unit->address), trim($unit->postcode.' '.$unit->city), trim((string) $unit->state)]))
+            : null;
+        $address = $unitAddress ?: trim((string) $property?->full_address);
+
+        $names = [];
+        if ($place instanceof Room) {
+            $names[] = LeasableDisplayService::baseName($place);
+        }
+        if ($unit) {
+            $names[] = LeasableDisplayService::baseName($unit);
+        }
+        // Skip a number the address already starts with, e.g. "12A-G, Pusat ...".
+        $names = array_filter($names, fn ($name) => $name !== 'N/A' && stripos($address, $name) === false);
+
+        return implode(', ', array_filter([...$names, $address]));
+    }
+
+    /** Tenant's own address, or the company address for a corporate tenant. */
+    public static function tenantAddress(?Tenants $tenant): ?string
+    {
+        $address = filled($tenant?->address)
+            ? $tenant->address
+            : $tenant?->user?->companies?->first()?->address;
+
+        return filled($address) ? preg_replace('/\s*\R\s*/', ', ', trim($address)) : null;
+    }
+
+    /** Invoices with money still owed that stop a lease being cancelled (oldest first, with items). */
+    public function cancelBlockingInvoices(Lease $lease)
+    {
+        return $lease->invoices()
+            ->where('amount_balance', '>', 0)
+            ->whereNotIn('status', ['void'])
+            ->with('items')
+            ->orderBy('created_at')
+            ->get();
+    }
+
+    /**
+     * Cancel the lease. Unpaid invoices block it unless $voidUnpaid: then they are voided first,
+     * in the same transaction (any amount already paid on them goes to the payer's wallet).
+     */
+    public function cancelLease(Lease $lease, ?string $reason = null, bool $voidUnpaid = false): void
     {
         if (!$lease->canBeCancelled()) {
             throw new Exception('This lease is ' . strtolower((string) $lease->status) . ' and cannot be cancelled.');
         }
 
         // Guardrail: Check for outstanding unpaid invoices
-        if ($lease->invoices()
-            ->where('amount_balance', '>', 0)
-            ->whereNotIn('status', ['void'])
-            ->exists()) {
+        if (!$voidUnpaid && $this->cancelBlockingInvoices($lease)->isNotEmpty()) {
             throw new Exception('Cannot cancel lease with active outstanding unpaid invoices. Please settle or void them first.');
         }
 
-        DB::transaction(function () use ($lease, $reason) {
+        DB::transaction(function () use ($lease, $reason, $voidUnpaid) {
+            if ($voidUnpaid) {
+                foreach ($this->cancelBlockingInvoices($lease) as $invoice) {
+                    $this->invoiceService->voidInvoice($invoice, 'Lease cancelled: ' . trim((string) $reason));
+                }
+            }
+
             $lease->update([
                 'status' => 'cancelled',
                 'cancelled_at' => now(),
@@ -549,6 +616,27 @@ class LeaseService
                 }
             }
         });
+    }
+
+    /** Active fee types the account can use on leases (system ones plus its own and, for an agent, its owners'). */
+    public function leaseFeeTypes($user)
+    {
+        $feeTypesQuery = FeeType::query()->visibleToActor()
+            ->where('is_active', true)
+            ->where(function ($query) use ($user) {
+                $query->where('is_system', true);
+                if ($user->role === 'ownerAdmin') {
+                    $query->orWhere('user_id', $user->id);
+                } elseif ($user->role === 'agentAdmin') {
+                    $managedOwnerIds = Owners::where('agent_id', $user->id)->select('user_id');
+                    $query->orWhere('user_id', $user->id)
+                          ->orWhereIn('user_id', $managedOwnerIds);
+                }
+            });
+
+        $feeTypes = $feeTypesQuery->orderBy('category')->orderBy('name')->get();
+        $settingService = app(SettingService::class);
+        return $settingService->filterActiveFeeTypes($feeTypes, $user->id);
     }
 
     public function getLeaseFormPayload($user, Request $request, array $additionalModalLeaseIds = []): array
@@ -582,22 +670,7 @@ class LeaseService
         $tenants = $this->applyOwnershipFilter(Tenants::query(), $user)->get();
 
         // 5. Fee Types
-        $feeTypesQuery = FeeType::query()->visibleToActor()
-            ->where('is_active', true)
-            ->where(function ($query) use ($user) {
-                $query->where('is_system', true);
-                if ($user->role === 'ownerAdmin') {
-                    $query->orWhere('user_id', $user->id);
-                } elseif ($user->role === 'agentAdmin') {
-                    $managedOwnerIds = Owners::where('agent_id', $user->id)->select('user_id');
-                    $query->orWhere('user_id', $user->id)
-                          ->orWhereIn('user_id', $managedOwnerIds);
-                }
-            });
-
-        $feeTypes = $feeTypesQuery->orderBy('category')->orderBy('name')->get();
-        $settingService = app(SettingService::class);
-        $filteredFeeTypes = $settingService->filterActiveFeeTypes($feeTypes, $user->id);
+        $filteredFeeTypes = $this->leaseFeeTypes($user);
 
         $rentFeeTypes = $filteredFeeTypes->where('category', FeeTypeCategory::RENT->value)->values();
         $serviceFeeTypes = $filteredFeeTypes->where('category', FeeTypeCategory::SERVICE->value)->values();
@@ -669,7 +742,9 @@ class LeaseService
 
         // Keep initial page data lightweight. Refund details are loaded for the
         // selected checkout lease through getCheckoutPreviewData().
-        $leasePreviewData = $modalLeases->mapWithKeys(function ($lease) {
+        $bringForward = $this->renewalBringForward($modalLeases);
+        $premisesRule = app(PremisesUseService::class)->rule($user);
+        $leasePreviewData = $modalLeases->mapWithKeys(function ($lease) use ($bringForward, $premisesRule) {
             $leasable = $lease->leasable;
             return [$lease->id => [
                 'id' => $lease->id,
@@ -680,6 +755,8 @@ class LeaseService
                     'name' => $lease->tenant?->user?->name ?? 'N/A',
                     'ic_number' => $lease->tenant?->ic_number ?? $lease->tenant?->passport ?? 'N/A',
                 ],
+                'bring_forward' => $bringForward[$lease->id] ?? ['charges' => [], 'deposits' => [], 'deposit_total_cents' => 0],
+                'premises_use' => PremisesUseService::placeMatches($leasable, $premisesRule),
             ]];
         });
 
@@ -777,6 +854,10 @@ class LeaseService
                 'description' => $description ?: ($invoice->description ?? 'General Charge'),
                 'balance_cents' => $balanceCents,
                 'balance_formatted' => number_format($balanceCents / 100, 2),
+                // Maintenance invoices are listed under Maintenance Jobs instead (still deducted).
+                'maintenance_id' => $invoice->maintenance_id,
+                // Check-out deductions are listed under Deductions instead (still deducted).
+                'type' => $invoice->type,
             ];
         })->values()->all();
 
@@ -807,6 +888,10 @@ class LeaseService
                 fn ($invoice) => $invoice->amount_balance ?? $invoice->total_amount ?? 0
             ),
             'active_refund' => $activeRefund,
+            // Jobs added from the Check Out window; their invoices are already in unpaid_invoices.
+            'maintenance_jobs' => app(MaintenanceService::class)->checkoutJobs($lease),
+            // Deductions (TNB, water...) added in the Check Out window, each on its own invoice.
+            'checkout_charges' => app(CheckoutChargeService::class)->list($lease),
         ]);
     }
 
@@ -884,6 +969,94 @@ class LeaseService
             }
         }
         return '';
+    }
+
+    /**
+     * Use of Premises (Settings > Lease > Agreement Fields): only places on the chosen floors / unit
+     * types take the field, and an agreement that prints it can only be used for those places.
+     */
+    private function applyPremisesUseRule(User $user, array $data, mixed $leasable, string $status): array
+    {
+        if (!in_array($status, ['New', 'Renew'], true)) {
+            return $data;
+        }
+
+        $premisesUse = app(PremisesUseService::class);
+        $placeUsesIt = PremisesUseService::placeMatches($leasable, $premisesUse->rule($user));
+        if (!$placeUsesIt) {
+            unset($data['premises_use']);
+            $template = filled($data['document_id'] ?? null) ? DocumentTemplate::find($data['document_id']) : null;
+            if ($premisesUse->templateUsesIt($template)) {
+                throw ValidationException::withMessages([
+                    'document_id' => 'This agreement prints Use of Premises, which is not set up for this place. Choose another template, or add its floor or unit type in Settings → Lease → Agreement Fields.',
+                ]);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Renew window "Previous Deposits & Charges": the selected lease's charges in
+     * force now, and the deposits set on every term of its renewal chain.
+     * Parents are loaded in batches (one query per chain level), not per lease.
+     *
+     * @return array<string, array{charges: array, deposits: array, deposit_total_cents: int}>
+     */
+    public function renewalBringForward(\Illuminate\Support\Collection $leases): array
+    {
+        if ($leases->isEmpty()) {
+            return [];
+        }
+
+        $leases->loadMissing('charges.feeType');
+        $byId = $leases->keyBy(fn (Lease $lease) => (string) $lease->id);
+        $missingParents = fn ($batch) => $batch->pluck('parent_lease_id')->filter()
+            ->map(fn ($id) => (string) $id)->unique()
+            ->reject(fn ($id) => $byId->has($id))->values();
+
+        for ($pending = $missingParents($leases), $level = 0; $pending->isNotEmpty() && $level < 50; $level++) {
+            $parents = Lease::query()->whereIn('id', $pending)
+                ->with('charges.feeType')
+                ->get(['id', 'parent_lease_id', 'start_date', 'end_date']);
+            foreach ($parents as $parent) {
+                $byId->put((string) $parent->id, $parent);
+            }
+            $pending = $missingParents($parents);
+        }
+
+        $describe = fn (LeaseCharge $charge) => [
+            'name' => $charge->feeType?->name ?: ($charge->description ?: 'Charge'),
+            'category' => $charge->feeType?->category?->value,
+            'charge_type' => $charge->charge_type,
+            'frequency' => $charge->frequency,
+            'amount_cents' => (int) $charge->amount,
+        ];
+        $isDeposit = fn (LeaseCharge $charge) => $charge->charge_type === LeaseCharge::TYPE_REFUNDABLE
+            || $charge->feeType?->category === FeeTypeCategory::DEPOSIT;
+
+        return $leases->mapWithKeys(function (Lease $lease) use ($byId, $describe, $isDeposit) {
+            $charges = $lease->charges
+                ->filter(fn (LeaseCharge $charge) => $charge->is_active && $charge->effective_to === null)
+                ->sortBy('sort_order')
+                ->map($describe)->values();
+
+            $deposits = collect();
+            $seen = [];
+            for ($term = $lease; $term && !isset($seen[(string) $term->id]); $term = $byId->get((string) $term->parent_lease_id)) {
+                $seen[(string) $term->id] = true;
+                $termLabel = $term->start_date?->format('d/m/Y');
+                foreach ($term->charges->filter($isDeposit) as $charge) {
+                    $deposits->push($describe($charge) + ['term_start' => $termLabel]);
+                }
+            }
+
+            return [(string) $lease->id => [
+                'charges' => $charges->all(),
+                'deposits' => $deposits->all(),
+                'deposit_total_cents' => (int) $deposits->sum('amount_cents'),
+            ]];
+        })->all();
     }
 
     private function getOwnerData($leasable)

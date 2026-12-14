@@ -45,6 +45,9 @@ class LeaseChargeService
         if (!$lease->is_current) {
             return 'Only the current term can be modified.';
         }
+        if ($lease->isComplete()) {
+            return 'This lease is complete: it is checked out and the refund is paid.';
+        }
 
         return null;
     }

@@ -12,6 +12,8 @@
     'showStatusField' => false,
     'statusOptions' => null,
     'showStampingStatusField' => false,
+    // Lease refund stage filter (latest refund of the lease).
+    'showRefundStatusField' => false,
     'showPendingRenewalField' => false,
     'showChargeField' => false,
     'tenants' => [],
@@ -38,6 +40,7 @@
         status: '{{ request('status') }}',
         pending_renewal: '{{ request('pending_renewal') }}',
         stampingStatus: '{{ request('stampingStatus') }}',
+        refund_status: @js((string) request('refund_status', '')),
         customFilters: @js(array_replace($customFilterDefaults, request()->only(array_keys($customFilterDefaults)))),
 
         resetFilters() {
@@ -53,6 +56,7 @@
             this.status = '';
             this.pending_renewal = '';
             this.stampingStatus = '';
+            this.refund_status = '';
             this.customFilters = @js($customFilterDefaults);
             this.$refs.searchRoot.querySelectorAll('[data-custom-filter-date]').forEach(input => input._flatpickr?.clear());
 
@@ -419,6 +423,28 @@
                                     <x-form.input-error :messages="$errors->get('max_amount')" class="mt-1" />
                                 </div>
                             </div>
+                        </div>
+                    @endif
+
+                    @if($showRefundStatusField)
+                        <div>
+                            <x-form.input-label value="Refund Status" class="mb-1.5 text-sm font-bold uppercase" />
+                            <x-form.input-select
+                                name="refund_status"
+                                id="refund-status"
+                                x-model="refund_status"
+                                value="{{ request('refund_status') }}"
+                                :options="[
+                                    'not_started' => 'Not Started',
+                                    'draft' => 'Draft',
+                                    'pending' => 'Pending Approve',
+                                    'approved' => 'Approved, Awaiting Payment',
+                                    'processing' => 'Processing Payment',
+                                    'paid' => 'Refunded',
+                                    'rejected' => 'Rejected',
+                                    'cancelled' => 'Cancelled',
+                                ]"
+                            />
                         </div>
                     @endif
 

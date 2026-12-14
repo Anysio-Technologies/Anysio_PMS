@@ -161,7 +161,9 @@ class DocumentTemplateController extends Controller
 
         // 🌟 核心修改：獲取當前所有 active 的模板分布，以供前端做「防呆檢查」
         // 結構: [ 'user_id_1' => ['invoice', 'agreement'], 'system' => ['invoice'] ]
+        // Only categories with a single active template need the warning.
         $activeTemplatesList = DocumentTemplate::where('status', 'active')
+            ->whereNotIn('category', DocumentTemplate::MULTI_ACTIVE_CATEGORIES)
             ->select('user_id', 'category')
             ->get();
             
@@ -211,34 +213,44 @@ class DocumentTemplateController extends Controller
 
     public function activate(DocumentTemplate $documentTemplate)
     {
-        Gate::authorize('document template.set active document');
+        if (Gate::denies('super-admin') && Gate::denies('document template.set active document')) {
+            return redirect()->back()->with('error', 'You have no permission.');
+        }
+        if (!$this->canManageTemplate($documentTemplate)) {
+            return redirect()->back()->with('error', 'You have no permission.');
+        }
+
+        $this->documentTemplateService->activate($documentTemplate);
+
+        return redirect()->back()->with('success', 'Template set as active.');
+    }
+
+    public function deactivate(DocumentTemplate $documentTemplate)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('document template.set active document')) {
+            return redirect()->back()->with('error', 'You have no permission.');
+        }
+        if (!$this->canManageTemplate($documentTemplate)) {
+            return redirect()->back()->with('error', 'You have no permission.');
+        }
 
         try {
-            DB::transaction(function () use ($documentTemplate) {
-                
-                // 🌟 核心防呆：全域替換！
-                // 尋找「同一個使用者」且「同一個分類」下的所有 active 範本
-                $query = DocumentTemplate::where('category', $documentTemplate->category)
-                                         ->where('status', 'active');
-                                         
-                // 區分是房東自訂範本，還是系統預設範本
-                if ($documentTemplate->user_id) {
-                    $query->where('user_id', $documentTemplate->user_id);
-                } else {
-                    $query->whereNull('user_id');
-                }
-
-                // 將它們全部強制退休 (Inactive)
-                $query->update(['status' => 'inactive']);
-
-                // 最後，將當前點擊的這份範本霸氣登基 (Active)
-                $documentTemplate->update(['status' => 'active']);
-            });
-
-            return redirect()->back()->with('success', 'Template activated successfully!');
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Status update failed: ' . $e->getMessage());
+            $this->documentTemplateService->deactivate($documentTemplate);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
+
+        return redirect()->back()->with('success', 'Template set as inactive. It is no longer offered for new leases.');
+    }
+
+    /** Same account rule as the templates list: own templates and managed owners' templates. */
+    private function canManageTemplate(DocumentTemplate $documentTemplate): bool
+    {
+        return $this->applyOwnershipFilter(
+            DocumentTemplate::query()->whereKey($documentTemplate->id),
+            Auth::user(),
+            'user_id'
+        )->exists();
     }
 
     public function edit(DocumentTemplate $documentTemplate)

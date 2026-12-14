@@ -23,11 +23,12 @@ Leases that end soon show **PENDING ACTION** on the Leases list. How early depen
 
 ## Fill in the new term
 
-1. Enter the new **Start Date** and **End Date**.
-2. Choose the **Agreements Template**.
-3. Check **Previous Deposits & Charges**. These amounts are brought forward from the previous term.
-4. Add or change items under **Lease Charges & Deposits** if the new term is different.
-5. Click **Process Renewal**.
+1. Check the **Start Date**. It is filled in with the day after the current lease ends, and it cannot be earlier than that. Enter the **End Date**.
+2. Check the **Agreements Template**. The current lease's template is chosen for you; pick another one if needed. If **Use of Premises** shows (see [Create a lease](handbook:staff/create-a-lease)), leave it empty to keep the current use, or enter a new one.
+3. Click **Preview Template** to see the agreement with the new dates. If no template is chosen yet, a message asks you to choose one first.
+4. Check **Previous Deposits & Charges**. It lists the current lease's charges and the deposits from every earlier term, with the total. Deposits are brought forward, so do not add them again.
+5. Add or change items under **Lease Charges & Deposits** if the new term is different.
+6. Click **Process Renewal**.
 
 The new term appears at the top of **Lease Progression** as **CURRENT**.
 

@@ -45,7 +45,9 @@
            @if($attributes->has('x-model'))
            $nextTick(() => fp.setDate($el.value || null, false));
            $watch(@js($attributes->get('x-model')), value => {
-               if (fp.input.value !== (value || '')) fp.setDate(value || null, false);
+               // Compare with the picker's own date: x-model may already have written the hidden input.
+               const current = fp.selectedDates[0] ? fp.formatDate(fp.selectedDates[0], fp.config.dateFormat) : '';
+               if (current !== (value || '')) fp.setDate(value || null, false);
            });
            @endif
        "

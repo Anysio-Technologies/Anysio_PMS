@@ -1486,8 +1486,6 @@ class LatePenaltyPaymentTest extends TestCase
 
     private function refundFixture(string $stage): void
     {
-        // Operational work-order creation is covered by MaintenanceWorkOrderTest.
-        $this->mock(\App\Services\MaintenanceService::class)->shouldReceive('createFromRefund');
         $this->setting([], false);
         Schema::create('lease_charges', function (Blueprint $t) {
             $t->string('id')->primary(); $t->string('lease_id'); $t->string('fee_type_id');

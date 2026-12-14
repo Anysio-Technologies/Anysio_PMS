@@ -464,6 +464,8 @@
 </div>
 
 <script>
+    // Variables the account turned off (Settings > Lease > Agreement Fields) are left out of the Insert Variable list.
+    window.anysioEditorHiddenVariables = @js(\App\Services\PremisesUseService::enabled(app(\App\Services\PremisesUseService::class)->rule(get_effective_user())) ? [] : [\App\Services\PremisesUseService::VARIABLE]);
     document.addEventListener('DOMContentLoaded', () => {
         const editor = window.createAgreementEditor('{{ $id ?? "gjs" }}');
         window.dispatchEvent(

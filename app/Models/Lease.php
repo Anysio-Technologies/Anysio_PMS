@@ -33,6 +33,7 @@ class Lease extends Model
         'checked_out_at',
         'agreement_ended_at',
         'term_type',
+        'premises_use',
         'rent_price',
         'deposit_mode',
         'security_deposit',
@@ -147,7 +148,20 @@ class Lease extends Model
     }
 
     /** Statuses that can no longer be cancelled. New, Renew and End leases can be cancelled. */
+    /** Statuses the lease table shows as CHECK OUT. */
+    public const CHECKED_OUT_STATUSES = ['Check Out', 'refunded'];
+
     public const NON_CANCELLABLE_STATUSES = ['cancelled', 'check out'];
+
+    /** Checked out and the deposit refund is paid: nothing on the lease can change any more. */
+    public function isComplete(): bool
+    {
+        $status = $this->latestRefund?->status;
+        $status = $status instanceof \BackedEnum ? $status->value : $status;
+
+        return in_array(strtolower(trim((string) $this->status)), ['check out', 'refunded'], true)
+            && strtolower((string) $status) === 'paid';
+    }
 
     public function canBeCancelled(): bool
     {
@@ -489,18 +503,32 @@ class Lease extends Model
             $query->where('leases.end_date', '<=', $request->input('end_date'));
         }
 
-        // 6. Status Filter
+        // 6. Status Filter: matches the status shown in the lease table (CURRENT / PENDING ACTION / END / CHECK OUT).
         if ($request->filled('status')) {
-            $typeSearch = $request->input('status');
+            $notPending = fn ($q) => $q->where(fn ($p) => $p->where('leases.is_pending_renewal', false)->orWhereNull('leases.is_pending_renewal'));
 
-            if ($typeSearch === 'N') {
-                $query->where('status', 'New');
-            } elseif ($typeSearch === 'R') {
-                $query->where('status', 'Renew');
-            } elseif ($typeSearch === 'E') {
-                $query->where('status', 'End');
-            } elseif ($typeSearch === 'C') {
-                $query->where('status', 'Check Out');
+            match ($request->input('status')) {
+                'current' => $query->whereIn('leases.status', ['New', 'Renew'])->where($notPending),
+                'pending_action' => $query->whereNotIn('leases.status', self::CHECKED_OUT_STATUSES)->where('leases.is_pending_renewal', true),
+                'end' => $query->where('leases.status', 'End')->where($notPending),
+                'check_out' => $query->whereIn('leases.status', self::CHECKED_OUT_STATUSES),
+                // Older links
+                'N' => $query->where('leases.status', 'New'),
+                'R' => $query->where('leases.status', 'Renew'),
+                'E' => $query->where('leases.status', 'End'),
+                'C' => $query->where('leases.status', 'Check Out'),
+                default => null,
+            };
+        }
+
+        // 6b. Refund Status Filter: the latest refund's stage; "not_started" = checked out with no refund yet.
+        if ($request->filled('refund_status')) {
+            $refundStatus = $request->input('refund_status');
+
+            if ($refundStatus === 'not_started') {
+                $query->where('leases.status', 'Check Out')->whereDoesntHave('refunds');
+            } elseif (RefundStatus::tryFrom($refundStatus)) {
+                $query->whereHas('latestRefund', fn ($refund) => $refund->where('refunds.status', $refundStatus));
             }
         }
 

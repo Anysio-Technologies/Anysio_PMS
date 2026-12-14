@@ -1,4 +1,4 @@
-@props(['itemOptions' => [], 'value' => null, 'quantity' => 1, 'price' => null, 'recordedTitle' => null, 'idPrefix' => 'maintenance'])
+@props(['itemOptions' => [], 'value' => null, 'quantity' => 1, 'price' => null, 'recordedTitle' => null, 'idPrefix' => 'maintenance', 'priceNote' => "Price starts at the item's sale price. Change it if this job costs more or less."])
 @php
     $selectedItem = old('fee_type_id', $value);
     $selectedItem = in_array($selectedItem, array_column($itemOptions, 'value'), true) ? $selectedItem : null;
@@ -66,6 +66,6 @@
                 pattern="\d{1,8}(\.\d{1,2})?" placeholder="0.00" title="Enter an amount like 25 or 25.50" required />
         </div>
     </div>
-    <p class="mt-2 text-sm text-gray-600">Price starts at the item's sale price. Change it if this job costs more or less. Total: <span class="font-semibold text-gray-900">RM <span x-text="maintenanceTotal"></span></span></p>
+    <p class="mt-2 text-sm text-gray-600">{{ $priceNote }} Total: <span class="font-semibold text-gray-900">RM <span x-text="maintenanceTotal"></span></span></p>
     <p x-show="maintenanceItemOptions.length === 0" class="mt-2 text-sm text-gray-500">No active items are available. Add an item in Fee Types.</p>
 </div>

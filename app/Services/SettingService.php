@@ -152,6 +152,15 @@ class SettingService
         if (is_array($processingValue) && array_key_exists('applicable_payment_method', $processingValue)) {
             $resolved['processing_fee_config']['value']['applicable_payment_method'] = $processingValue['applicable_payment_method'];
         }
+        // Saved Use of Premises lists are complete, including empty lists.
+        $agreementValue = data_get($dbSettings, PremisesUseService::KEY.'.value', []);
+        if (is_array($agreementValue)) {
+            foreach (['premises_use_floors', 'premises_use_unit_types'] as $listKey) {
+                if (array_key_exists($listKey, $agreementValue)) {
+                    $resolved[PremisesUseService::KEY]['value'][$listKey] = $agreementValue[$listKey];
+                }
+            }
+        }
         // The place list is complete as saved, so an unticked default does not come back.
         $leaseDisplayValue = data_get($dbSettings, LeasableDisplayService::SETTING_KEY.'.value', []);
         if (is_array($leaseDisplayValue) && array_key_exists('apply_to', $leaseDisplayValue)) {
@@ -333,6 +342,15 @@ class SettingService
     {
         Setting::updateOrCreate(['user_id' => $userId, 'key' => 'utility_payer_config'],
             ['value' => ['mode' => $mode, 'skip_master_meters' => $skipMasterMeters], 'is_active' => true]);
+    }
+
+    /** Settings > Lease > Agreement Fields: the floors and unit types that use Use of Premises (see PremisesUseService). */
+    public function saveLeaseAgreementSettings(string $userId, array $floors, array $unitTypes, ?string $templateId = null): void
+    {
+        $rule = PremisesUseService::normalize(['premises_use_floors' => $floors, 'premises_use_unit_types' => $unitTypes, 'premises_use_template_id' => $templateId]);
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => PremisesUseService::KEY],
+            ['value' => ['premises_use_floors' => $rule['floors'], 'premises_use_unit_types' => $rule['unit_types'],
+                'premises_use_template_id' => $rule['template_id']], 'is_active' => true]);
     }
 
     public function saveLeaseDisplaySettings(string $userId, bool $showRoadNo, array $applyTo): void

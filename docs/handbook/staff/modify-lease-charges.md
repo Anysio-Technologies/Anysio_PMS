@@ -14,11 +14,10 @@ You need the **Modify Lease** permission. The **Modify Lease** button shows on t
 
 ## Open the window
 
-1. Open **Leases** and click the lease.
-2. Click **Modify Lease** at the top right.
-3. **Lease Details** shows the dates and agreement. **Current Charges** lists every charge of the current term.
+1. Open **Leases** and click the lease, then click **Modify Lease** at the top right. Or, on the Leases list (or the leases on a tenant or room page), open **ACTIONS** on the lease's row and click **Modify Lease**: the same window opens without leaving the list.
+2. **Lease Details** shows the dates and agreement. **Current Charges** lists every charge of the current term.
 
-Nothing can be changed when the lease is cancelled, or when its check-out refund is past **Draft**.
+Nothing can be changed when the lease is cancelled, or when its check-out refund is past **Draft**. Once a lease is complete (checked out and the refund is paid), **Modify Lease** is no longer shown.
 
 ## Correct the start or end date
 

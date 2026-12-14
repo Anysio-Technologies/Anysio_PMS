@@ -25,7 +25,7 @@ A work order tracks one repair or cleaning job from report to completion. Its st
 Each row shows the work order number and item, the property, unit or room (or the customer, marked **Outsider**), the location, the **Source**, the **Assigned Staff**, the status and the date. The **Source** tells you where it came from:
 
 - **Customer Service**: raised from a tenant's service request;
-- **Checkout Refund**: a deduction item from a completed checkout;
+- **Checkout Refund**: added with **+ Add Charge** → **Maintenance** in the Check Out window. The tenant was charged when it was added, so completing it creates no new invoice;
 - **Manual**: added by staff.
 
 The icons on the right edit, assign or complete the work order.
@@ -77,7 +77,7 @@ Only active staff can be chosen.
 3. Choose **Who Pays** for the job:
    - for a property, unit or room you manage, choose **Owner** or **Tenant**;
    - an **Outsider** job is always paid by the outsider, so it is filled in for you;
-   - a job from a **Checkout Refund** is always paid by the tenant, because it was taken from their deposit.
+   - a job from a **Checkout Refund** is always paid by the tenant, who was already charged when it was added at check-out.
 4. If the **Tenant** pays, check **Tenant's Lease** and the **Charge Amount (RM)**:
    - the lease is the one that was running on this property, unit or room (or the unit or property it is in) on the day the job was reported. If more than one was running, choose the lease that pays. If none was running, choose **Owner** instead;
    - the amount starts at the job's **Cost** (price × quantity, from the item's sale price). Change it if needed, or enter **0** to not charge;
