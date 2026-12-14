@@ -1733,8 +1733,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertNull($free->fresh()->invoice);
         $ownerPays = $create();
         $this->postJson(route('admin.maintenance.work-orders.complete', $ownerPays), ['request_key' => (string) Str::uuid(),
-            'version' => $ownerPays->fresh()->version, 'paid_by' => 'owner', 'charge_amount' => '99'])->assertOk();
-        $this->assertNull($ownerPays->fresh()->charge_cents);
+            'version' => $ownerPays->fresh()->version, 'paid_by' => 'owner'])->assertOk();
+        $this->assertSame(0, $ownerPays->fresh()->charge_cents);
         $ownerName = DB::table('users')->where('id', $this->ownerId)->value('name');
         $this->get(route('admin.maintenance.work-orders.index'))->assertOk()
             ->assertSee('Paid by Tenant:')->assertSee('Paid by Owner:')->assertSee($ownerName)
@@ -1763,6 +1763,77 @@ class MaintenanceWorkOrderTest extends TestCase
         $complete($denied, ['charge_amount' => '10'])->assertUnprocessable()->assertJsonValidationErrors('charge_amount');
         $complete($denied, ['charge_amount' => '0'])->assertOk();
         $this->assertCount(2, $calls);
+    }
+
+    public function test_owner_pays_raises_an_owner_invoice_and_a_job_without_one_can_be_invoiced_later(): void
+    {
+        $manager = $this->manager();
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_merge(
+            json_decode($manager->getRawOriginal('account_permissions'), true), ['leases.add manual invoice']))]);
+        $this->actingAs($manager->fresh());
+        $lease = $this->lease(['start_date' => today()->subMonth()->toDateString(), 'end_date' => today()->addMonth()->toDateString()]);
+        DB::table('fee_types')->where('id', $item = $this->item())->update(['sell_price' => 4000]);
+        $calls = [];
+        $this->partialMock(\App\Services\OwnerBillingService::class, function ($mock) use (&$calls) {
+            $mock->shouldReceive('createInvoice')->andReturnUsing(function ($manager, $place, $payer, $items, $type, $date, $remarks, $config = null, $extra = []) use (&$calls) {
+                $calls[] = compact('manager', 'place', 'payer', 'items', 'type', 'extra');
+                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $payer->id, 'context' => 'owner', 'status' => 'unpaid',
+                    'invoice_no' => 'OWN-'.count($calls), 'total_amount' => $items[0]['amount'], 'amount_balance' => $items[0]['amount']] + $extra);
+            });
+        });
+        $create = function () use ($lease, $item) {
+            $payload = $this->payload(['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id, 'fee_type_id' => $item, 'qty' => 1]);
+            unset($payload['title']);
+            $order = Maintenance::findOrFail($this->postJson(route('admin.maintenance.work-orders.store-from-list'), $payload)->assertOk()->json('id'));
+            $this->assignOrder($order)->assertOk();
+            return $order;
+        };
+        $complete = fn ($order, array $extra) => $this->postJson(route('admin.maintenance.work-orders.complete', $order),
+            array_merge(['request_key' => (string) Str::uuid(), 'version' => $order->fresh()->version, 'paid_by' => 'owner'], $extra));
+
+        // The Complete window names the owner and asks for the amount.
+        $order = $create();
+        $html = $this->getJson(route('admin.maintenance.work-orders.completion', $order))->assertOk()->json('html');
+        $this->assertStringContainsString('An owner invoice is created', $html);
+        $this->assertStringContainsString(DB::table('users')->where('id', $this->ownerId)->value('name'), $html);
+        $complete($order, ['charge_amount' => '40.00'])->assertOk();
+        $order->refresh();
+        $this->assertSame(['completed', 'owner', 4000, null], [$order->status, $order->paid_by, $order->charge_cents, $order->charged_lease_id]);
+        $this->assertCount(1, $calls);
+        $this->assertSame([$this->ownerId, 'maintenance', 4000, $item, $order->id],
+            [$calls[0]['payer']->id, $calls[0]['type'], $calls[0]['items'][0]['amount'], $calls[0]['items'][0]['fee_type_id'], $calls[0]['extra']['maintenance_id']]);
+        $this->assertSame($lease->leasable_id, $calls[0]['place']->id);
+        $this->assertSame('OWN-1', $order->invoice->invoice_no);
+        $this->assertSame('OWN-1', $order->events()->where('action', 'complete')->sole()->changes['invoice']['to']);
+        $this->assertFalse($order->canChargeAgain());
+
+        // Completed without an invoice: Create Invoice bills the chosen payer later.
+        $later = $create();
+        $complete($later, ['charge_amount' => '0'])->assertOk();
+        $later->refresh();
+        $this->assertNull($later->invoice);
+        $this->assertTrue($later->canChargeAgain());
+        $this->assertSame('Create Invoice', $later->chargeActionLabel());
+        $this->get(route('admin.maintenance.work-orders.show', $later))->assertOk()->assertSee('Create Invoice')
+            ->assertSee('No invoice was created when this job was completed');
+        $html = $this->getJson(route('admin.maintenance.work-orders.charge-again-form', $later))->assertOk()->json('html');
+        $this->assertStringContainsString('value="40.00"', $html);
+        $this->postJson(route('admin.maintenance.work-orders.charge-again', $later), ['request_key' => (string) Str::uuid(),
+            'version' => $later->version, 'paid_by' => 'owner', 'charge_amount' => '35'])->assertOk();
+        $this->assertSame(['OWN-2', 3500], [$later->fresh()->invoice->invoice_no, $later->fresh()->charge_cents]);
+        $this->assertCount(2, $calls);
+
+        // No owner to bill: own place or no owner recorded.
+        DB::table('properties')->where('id', $lease->leasable_id)->update(['owner_id' => $manager->id]);
+        $own = $create();
+        $complete($own, ['charge_amount' => '10'])->assertUnprocessable()->assertJsonValidationErrors('charge_amount');
+        $this->assertStringContainsString('owned by your own account', $complete($own, ['charge_amount' => '10'])->json('errors.charge_amount.0'));
+        $complete($own, ['charge_amount' => '0'])->assertOk();
+        $this->assertCount(2, $calls);
+
+        // Outsider and check-out jobs are never offered Create Invoice.
+        $this->assertFalse((new Maintenance(['status' => 'completed', 'source_type' => 'manual', 'customer_type' => Maintenance::CUSTOMER_OUTSIDER]))->canChargeAgain());
+        $this->assertFalse((new Maintenance(['status' => 'completed', 'source_type' => 'refund']))->canChargeAgain());
     }
 
     public function test_a_job_whose_invoice_was_voided_can_be_charged_again(): void
@@ -1796,7 +1867,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertDontSee('Charge Again');
 
         \App\Models\Invoice::whereKey($order->fresh()->invoice->id)->update(['status' => 'void']);
-        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('Charge Again')->assertSee('Create new charge');
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('Charge Again')->assertSee('Create invoice');
         $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertSee('data-recharge-maintenance', false);
         $html = $this->getJson(route('admin.maintenance.work-orders.charge-again-form', $order))->assertOk()->json('html');
         $this->assertStringContainsString('Invoice INV-1 was voided', $html);
@@ -1822,7 +1893,7 @@ class MaintenanceWorkOrderTest extends TestCase
         // Switching the payer to the owner after another void raises no tenant invoice.
         \App\Models\Invoice::whereKey($order->invoice->id)->update(['status' => 'void']);
         $again(['paid_by' => 'owner'])->assertOk();
-        $this->assertSame(['owner', null, null], [$order->fresh()->paid_by, $order->fresh()->charge_cents, $order->fresh()->charged_lease_id]);
+        $this->assertSame(['owner', 0, null], [$order->fresh()->paid_by, $order->fresh()->charge_cents, $order->fresh()->charged_lease_id]);
         $this->assertCount(2, $calls);
     }
 

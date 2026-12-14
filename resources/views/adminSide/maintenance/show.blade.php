@@ -49,7 +49,7 @@
         @endif
         @if($maintenance->canChargeAgain())
             @canany(['super-admin', 'maintenance.complete'])
-                <x-form.primary-button type="button" x-data x-on:click="$dispatch('open-modal', 'recharge-maintenance')">Charge Again</x-form.primary-button>
+                <x-form.primary-button type="button" x-data x-on:click="$dispatch('open-modal', 'recharge-maintenance')">{{ $maintenance->chargeActionLabel() }}</x-form.primary-button>
             @endcanany
         @endif
     </div>

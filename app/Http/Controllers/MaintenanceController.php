@@ -125,7 +125,7 @@ class MaintenanceController extends Controller
     public function chargeAgainForm(Request $request, Maintenance $maintenance, MaintenanceService $service)
     {
         $service->authorize($maintenance, 'complete');
-        abort_unless($maintenance->canChargeAgain(), 409, 'Only a completed job whose invoice is void can be charged again.');
+        abort_unless($maintenance->canChargeAgain(), 409, 'Only a completed job with no invoice, or whose invoice is void, can be charged.');
         if (!$request->expectsJson()) return redirect()->route('admin.maintenance.work-orders.show', $maintenance);
 
         return response()->json(['html' => view('components.maintenance.complete-modal', ['maintenance' => $maintenance, 'chargeAgain' => true])->render()]);
