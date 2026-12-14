@@ -1,6 +1,0 @@
-2026/12/04-11:29:23.901 46884 Reusing MANIFEST C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
-2026/12/04-11:29:23.904 46884 Recovering log #3
-2026/12/04-11:29:23.906 46884 Reusing old log C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\EdgeCoupons/coupons_data.db/000003.log 
-2026/12/04-11:29:41.523 47650 Level-0 table #5: started
-2026/12/04-11:29:41.529 47650 Level-0 table #5: 683307 bytes OK
-2026/12/04-11:29:41.533 47650 Delete type=0 #3
