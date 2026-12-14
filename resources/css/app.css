@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Public pages (welcome page): keep the same proportions on every screen.
+ * Tailwind sizes are in rem, so growing the root font size above 1536px
+ * scales the whole layout, like a laptop view stretched to a bigger monitor.
+ * 1.0417vw = 16px at 1536px wide; never below the browser default, at most 2x.
+ */
+@media (min-width: 1536px) {
+    html.scale-to-screen {
+        font-size: clamp(100%, 1.0417vw, 200%);
+    }
+}
+
 @media (max-width: 767px) {
     [data-chat-viewport] {
         position: fixed;
