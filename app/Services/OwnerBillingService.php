@@ -146,32 +146,44 @@ class OwnerBillingService
             $pending = $this->unbilledRules($place, $rules, $date);
             if (!$pending) return 0;
 
-            $template = DocumentTemplate::where('category', 'invoice')->where('status', 'active')
-                ->where(fn ($q) => $q->where('user_id', $manager->id)->orWhereNull('user_id'))
-                ->orderByRaw('user_id IS NULL')->first();
-            $total = array_sum(array_column($pending, 'amount'));
-            $label = $this->placeLabel($place);
-            $invoice = Invoice::create([
-                'context' => Invoice::CONTEXT_OWNER,
-                'billable_type' => $place->getMorphClass(), 'billable_id' => $place->getKey(),
-                'lease_id' => null, 'user_id' => $payer->id,
-                'billed_to' => $this->billedTo($place, $payer, $label),
-                'document_template_id' => $template?->id,
-                'invoice_no' => $this->sequences->generateInvoiceNumber($manager),
-                'type' => Invoice::TYPE_OWNER_CHARGE, 'period' => $date->toDateString(),
-                'due_date' => $date->copy()->addDays(SettingService::dueDateDays($config))->toDateString(),
-                'total_amount' => $total, 'amount_paid' => 0, 'amount_balance' => $total,
-                'status' => Invoice::STATUS_UNPAID,
-                'remarks' => 'Owner charges for '.$label.' ('.$date->format('m/Y').')',
-            ]);
-            foreach ($pending as $rule) {
-                $invoice->items()->create([
-                    'fee_type_id' => $rule['fee_type_id'], 'description' => $rule['fee']->name, 'amount' => $rule['amount'],
-                ]);
-            }
-            app(InvoiceService::class)->applyWalletToNewInvoice($invoice, $manager);
+            $this->createInvoice($manager, $place, $payer, array_map(fn ($rule) => [
+                'fee_type_id' => $rule['fee_type_id'], 'description' => $rule['fee']->name, 'amount' => $rule['amount'],
+            ], $pending), Invoice::TYPE_OWNER_CHARGE, $date, 'Owner charges for '.$this->placeLabel($place).' ('.$date->format('m/Y').')', $config);
             return 1;
         });
+    }
+
+    /**
+     * Creates one owner invoice for a place, billed to its owner, then lets the owner's wallet pay it.
+     * Shared by the owner auto invoices and maintenance jobs paid by the owner. Call inside a transaction.
+     *
+     * @param array<int, array{fee_type_id: string, description: string, amount: int}> $items amounts in cents
+     */
+    public function createInvoice(User $manager, Model $place, User $payer, array $items, string $type, Carbon $date, string $remarks, ?array $config = null, array $extra = []): Invoice
+    {
+        $config ??= $this->settings->getEffectiveSettings($manager);
+        $template = DocumentTemplate::where('category', 'invoice')->where('status', 'active')
+            ->where(fn ($q) => $q->where('user_id', $manager->id)->orWhereNull('user_id'))
+            ->orderByRaw('user_id IS NULL')->first();
+        $total = array_sum(array_column($items, 'amount'));
+        $invoice = Invoice::create([
+            'context' => Invoice::CONTEXT_OWNER,
+            'billable_type' => $place->getMorphClass(), 'billable_id' => $place->getKey(),
+            'lease_id' => null, 'user_id' => $payer->id,
+            'billed_to' => $this->billedTo($place, $payer, $this->placeLabel($place)),
+            'document_template_id' => $template?->id,
+            'invoice_no' => $this->sequences->generateInvoiceNumber($manager),
+            'type' => $type, 'period' => $date->toDateString(),
+            'due_date' => $date->copy()->addDays(SettingService::dueDateDays($config))->toDateString(),
+            'total_amount' => $total, 'amount_paid' => 0, 'amount_balance' => $total,
+            'status' => Invoice::STATUS_UNPAID,
+            'remarks' => $remarks,
+        ]);
+        if ($extra) $invoice->forceFill($extra)->save();
+        foreach ($items as $item) $invoice->items()->create($item);
+        app(InvoiceService::class)->applyWalletToNewInvoice($invoice, $manager);
+
+        return $invoice;
     }
 
     /** Duplicate guard: a voided or deleted invoice for the same date and fee still counts. */
