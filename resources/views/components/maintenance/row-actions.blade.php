@@ -27,7 +27,7 @@
     @if(!$dashboard && $order->canChargeAgain())
         <a href="{{ route('admin.maintenance.work-orders.charge-again-form', $order) }}" data-recharge-maintenance
             class="inline-flex rounded-lg bg-amber-50 p-2 text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900"
-            title="Charge Again" aria-label="Charge Again">
+            title="{{ $order->chargeActionLabel() }}" aria-label="{{ $order->chargeActionLabel() }}">
             <svg class="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
         </a>
     @endif

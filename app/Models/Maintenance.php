@@ -87,10 +87,20 @@ class Maintenance extends Model
         return $this->customer_type === self::CUSTOMER_OUTSIDER;
     }
 
-    /** A completed job whose tenant invoice was voided (a mistake) can be charged again with a new invoice. */
+    /**
+     * A completed job with no invoice, or whose invoice was voided (a mistake), can be invoiced from the job.
+     * Outsider jobs have no invoice yet, and check-out jobs are charged through the refund.
+     */
     public function canChargeAgain(): bool
     {
-        return $this->status === 'completed' && $this->source_type !== 'refund' && $this->invoice?->isVoid() === true;
+        return $this->status === 'completed' && $this->source_type !== 'refund' && !$this->isOutsider()
+            && (!$this->invoice || $this->invoice->isVoid());
+    }
+
+    /** Button and window title for invoicing a completed job: a first invoice, or a new one after a void. */
+    public function chargeActionLabel(): string
+    {
+        return $this->invoice ? 'Charge Again' : 'Create Invoice';
     }
 
     /** The payers allowed for this job: outsiders pay their own jobs; checkout deductions were already charged to the tenant. */
