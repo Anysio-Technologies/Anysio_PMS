@@ -62,7 +62,8 @@ final class ReceiptValues
             return false;
         }
 
-        return preg_match('/success|complete|approved|done|berjaya|selesai|成功|完成/u', $status) ? true : null;
+        // U000 is DuitNow's code for an accepted transfer; other codes are left for a person.
+        return preg_match('/success|complete|approved|done|berjaya|selesai|成功|完成|\\bu000\\b/u', $status) ? true : null;
     }
 
     /** A reference without spaces or dashes, upper case, so the same one written two ways compares equal. */

@@ -22,7 +22,8 @@ place; never guess. Leave a field empty if the receipt doesn't show it.
 
 - amount: the amount transferred, as printed, with its currency, such as "RM 1,250.00".
 - date: the date of the transfer, as printed, such as "14/12/2026" or "15 Dec 2026".
-- status: the status word as printed, such as "Successful", "Berjaya", "成功", "Pending" or "Unsuccessful".
+- status: the status word as printed, such as "Successful", "Berjaya", "成功", "Pending" or "Unsuccessful". If no status word
+  is printed but a status code is, copy its label and code, such as "DuitNow Status Code U000". Never describe an icon.
 - reference: the number the bank or app gave this transaction, labelled for example Transaction No., Transaction
   ID, Reference No., No. Rujukan, 交易号, 交易编号 or 参考编号.
 - wallet_reference: an e-wallet's own long reference, labelled for example Wallet Reference or 钱包参考号. It never

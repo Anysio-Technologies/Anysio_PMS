@@ -7,6 +7,13 @@ use PHPUnit\Framework\TestCase;
 
 class ReceiptValuesTest extends TestCase
 {
+    public function test_a_duitnow_status_code_u000_counts_as_successful_and_other_codes_are_unsure(): void
+    {
+        $this->assertTrue(ReceiptValues::successful('DuitNow Status Code U000'));
+        $this->assertNull(ReceiptValues::successful('DuitNow Status Code U149'));
+        $this->assertNull(ReceiptValues::successful(''));
+    }
+
     public function test_amounts_as_printed_become_sen(): void
     {
         $this->assertSame(125000, ReceiptValues::sen('RM 1,250.00'));
