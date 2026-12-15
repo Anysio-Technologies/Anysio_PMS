@@ -17,6 +17,7 @@ export function usageCheck(previous, earlierPrevious, value) {
     if (prev === null || current === null) return { kind: '', usage: null, message: '' };
     const usage = Math.round((current - prev) * 1000) / 1000;
     if (usage < 0) return { kind: 'lower', usage, message: 'Lower than the previous reading (' + previous + '). Check the photo.' };
+    if (usage === 0) return { kind: 'same', usage, message: 'Same as the previous reading (' + previous + '). If no water was used, this is right. Otherwise check that this is a new photo, not last month\'s.' };
     const earlier = decimal(earlierPrevious);
     const before = earlier !== null && prev >= earlier ? prev - earlier : null;
     if (before !== null && usage > before * 3 && usage - before > 15) {
@@ -58,6 +59,7 @@ export function smartScan(options = {}) {
             body.append('photo', photo);
             body.append('management_user_id', options.managerId || '');
             if (serviceId) body.append('utility_service_id', serviceId);
+            if (options.month) body.append('month', options.month);
             const response = await fetch(options.url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': options.csrf } });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(data.message || 'This photo could not be read. Type the reading, or try again.');
@@ -104,6 +106,12 @@ export function smartScan(options = {}) {
             this.persistDraft?.();
         },
         applyScan(row, result) {
+            if (result.usedBefore) {
+                // The very same photo file was saved with another month's reading: an old photo, so fill nothing.
+                const where = result.usedBefore.location ? ' for ' + result.usedBefore.location : '';
+                row.scan = { ...result, check: { kind: 'reused', message: 'This photo was already used for the ' + result.usedBefore.month + ' reading' + where + '. Take a new photo of the meter.' }, suggestion: null, open: true };
+                return;
+            }
             if (result.wrongMeter) {
                 // The photo shows another meter's number: keep the row as it was and say which meter it shows.
                 const wrong = result.wrongMeter;

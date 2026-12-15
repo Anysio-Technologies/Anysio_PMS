@@ -2299,6 +2299,14 @@ class UtilitySetupTest extends TestCase
         $saved = $this->readingRow()['savedScan'];
         $this->assertSame($first['id'], $saved['id']);
         $this->get($saved['photoUrl'])->assertOk();
+        // The same photo file sent for the next month is an old photo; for its own month it is not.
+        $month = substr((string) $record->period, 0, 7);
+        $next = \Carbon\Carbon::parse($month.'-01')->addMonth();
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => $photo, 'utility_service_id' => $row['id'], 'month' => $next->format('Y-m')], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['usedBefore' => ['month' => \Carbon\Carbon::parse($month.'-01')->format('m/Y'), 'location' => $this->service('ra')->location_label]]);
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => $photo, 'utility_service_id' => $row['id'], 'month' => $month], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['usedBefore' => null]);
+        $this->assertSame(1, $reader->calls);
         // The next month's photo is read knowing this meter's 4 black and 3 red wheels.
         $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('next.jpg', 41, 30), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])->assertOk();
         $this->assertSame([4, 3], $reader->wheels[1]);

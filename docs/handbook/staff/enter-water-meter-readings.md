@@ -60,7 +60,8 @@ A reading lower than the previous one can still be saved. Anysio leaves its usag
 Readings from photos have a blue box and **✦ From photo**. Check every reading before you save:
 
 - **! Digit unclear**: a digit could not be read, so the reading is left blank. Click **Show photo**, look at the enlarged numbers and type the reading. If the previous reading points to a likely value, click **Use** to fill it in.
-- **! Check usage**: the reading is lower than the previous one, or much higher than the month before. Compare it with the photo.
+- **! Check usage**: the reading is lower than the previous one, much higher than the month before, or exactly the same as the previous one. Compare it with the photo. The same reading is right when no water was used; otherwise check that the photo is new, not last month's.
+- **! Photo used before**: this very photo was already saved with another month's reading. Nothing is filled in. Take a new photo of the meter.
 - **! Wrong meter?**: a photo taken from a row shows another meter's number. Nothing is filled in. If that number belongs to another of your meters, the message names it: click **Fill (that meter) instead** to put the reading in its row. If no meter in your list has that number, check that you photographed the right meter. If you did, the row's meter number may be typed wrong: click **It is this meter, fill it in**, and correct the number under **Manage Meters**.
 - A photo whose number matches none of your meters is listed under the box. Choose the meter in **Choose meter…** and click **Use for this meter**.
 

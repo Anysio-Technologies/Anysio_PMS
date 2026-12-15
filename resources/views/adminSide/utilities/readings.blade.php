@@ -17,7 +17,7 @@
         $oldSelection = json_decode(old('selected_services', '[]'), true);
 
         $readingConfig = ['rows' => $readingRows, 'hierarchy' => $readingHierarchy, 'readingDate' => old('reading_date', $readingDate), 'oldRows' => $oldRows, 'selectedIds' => is_array($oldSelection) ? array_values($oldSelection) : [], 'tariffPlan' => $tariffPlan ?? null, 'building' => old('building', request('building', '')), 'draftKey' => 'utility-readings:'.auth()->id().':'.$manager->id.':'.$month, 'draftScope' => auth()->id().':'.$manager->id.':'.$month, 'savedDraft' => session('utility_reading_draft_saved'),
-            'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'csrf' => csrf_token(), 'managerId' => $manager->id]];
+            'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'csrf' => csrf_token(), 'managerId' => $manager->id, 'month' => $month]];
 
         $propertyOptions = ['' => 'All properties'] + collect($readingHierarchy)->where('level', 0)->mapWithKeys(fn ($node) => [str_replace('property-', '', $node['key']) => $node['label']])->all();
 

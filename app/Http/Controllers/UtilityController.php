@@ -332,6 +332,7 @@ class UtilityController extends Controller
         $data = $request->validate([
             'photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'utility_service_id' => ['nullable', 'ulid'],
+            'month' => ['nullable', 'date_format:Y-m'],
         ]);
         $service = null;
         if (!empty($data['utility_service_id'])) {
@@ -342,7 +343,19 @@ class UtilityController extends Controller
         @set_time_limit(150);
         $scan = $smartScan->scan($manager, $request->file('photo')->get(), $service, Auth::user());
         if (!$scan) return response()->json(['message' => 'This photo could not be read. Take it again closer and straight, or type the reading.'], 422);
-        return response()->json($this->scanJson($scan, $manager) + ['wrongMeter' => $service ? $this->wrongMeter($scan, $service, $smartScan->meters($manager)) : null]);
+        return response()->json($this->scanJson($scan, $manager) + ['wrongMeter' => $service ? $this->wrongMeter($scan, $service, $smartScan->meters($manager)) : null,
+            'usedBefore' => $this->usedBefore($scan, $data['month'] ?? null)]);
+    }
+
+    /** The same photo file already saved with a reading of another month: an old photo sent again. */
+    private function usedBefore(MeterScan $scan, ?string $month): ?array
+    {
+        $used = MeterScan::where('management_user_id', $scan->management_user_id)->where('photo_sha256', $scan->photo_sha256)
+            ->whereNotNull('utility_id')->with('utility')->get()
+            ->first(fn (MeterScan $other) => $other->utility && (!$month || substr((string) $other->utility->period, 0, 7) !== $month));
+        if (!$used) return null;
+        return ['month' => \Carbon\Carbon::parse($used->utility->period)->format('m/Y'),
+            'location' => UtilityService::find($used->utility->utility_service_id)?->location_label];
     }
 
     /** A photo taken from a meter's row whose printed number is another meter's: the wrong meter was photographed. */

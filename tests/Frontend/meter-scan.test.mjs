@@ -12,6 +12,7 @@ test('meter value drops leading zeros and keeps three decimals', () => {
 test('usage check flags lower and unusually high readings', () => {
     assert.equal(usageCheck('385.293', '365.402', '405.610').kind, 'ok');
     assert.equal(usageCheck('385.293', '365.402', '380.000').kind, 'lower');
+    assert.equal(usageCheck('385.293', '365.402', '385.293').kind, 'same');
     assert.equal(usageCheck('826.904', '806.775', '928.100').kind, 'high');
     assert.equal(usageCheck('10', '', '150').kind, 'high');
     assert.equal(usageCheck('', '', '150').kind, '');
