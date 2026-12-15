@@ -17,6 +17,10 @@ class ReceiptValuesTest extends TestCase
     public function test_a_duitnow_status_code_u000_counts_as_successful_and_other_codes_are_unsure(): void
     {
         $this->assertTrue(ReceiptValues::successful('DuitNow Status Code U000'));
+        $this->assertTrue(ReceiptValues::successful('Money Sent'));
+        $this->assertTrue(ReceiptValues::successful('Wang Dihantar'));
+        $this->assertFalse(ReceiptValues::successful('Not sent'));
+        $this->assertFalse(ReceiptValues::successful('Payment pending'));
         $this->assertNull(ReceiptValues::successful('DuitNow Status Code U149'));
         $this->assertNull(ReceiptValues::successful(''));
     }
