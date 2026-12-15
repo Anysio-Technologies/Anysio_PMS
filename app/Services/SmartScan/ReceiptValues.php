@@ -23,7 +23,9 @@ final class ReceiptValues
     {
         $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'mac' => 3, 'apr' => 4, 'may' => 5, 'mei' => 5, 'jun' => 6,
             'jul' => 7, 'aug' => 8, 'ogo' => 8, 'sep' => 9, 'oct' => 10, 'okt' => 10, 'nov' => 11, 'dec' => 12, 'dis' => 12];
-        $text = preg_replace('/[年月]/u', '-', (string) $text);
+        // A time may come before the date ("8:20PM Friday, 27 Nov 2026"): drop it first.
+        $text = preg_replace('/\d{1,2}:\d{2}(:\d{2})?\s*([ap]\.?m\.?)?/i', ' ', (string) $text);
+        $text = preg_replace('/[年月]/u', '-', $text);
         preg_match_all('/\d+|[A-Za-z]+/', $text, $m);
         $numbers = array_values(array_filter($m[0], 'ctype_digit'));
         $words = array_values(array_filter($m[0], fn ($part) => isset($months[strtolower(substr($part, 0, 3))])));

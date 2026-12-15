@@ -7,6 +7,13 @@ use PHPUnit\Framework\TestCase;
 
 class ReceiptValuesTest extends TestCase
 {
+    public function test_a_time_before_or_after_the_date_is_ignored(): void
+    {
+        $this->assertSame('2026-11-27', ReceiptValues::isoDate('8:20PM Friday, 27 Nov 2026'));
+        $this->assertSame('2026-12-12', ReceiptValues::isoDate('12/12/2026 07:47:23 PM'));
+        $this->assertSame('2026-12-04', ReceiptValues::isoDate('10:33 am 04/12/2026'));
+    }
+
     public function test_a_duitnow_status_code_u000_counts_as_successful_and_other_codes_are_unsure(): void
     {
         $this->assertTrue(ReceiptValues::successful('DuitNow Status Code U000'));
