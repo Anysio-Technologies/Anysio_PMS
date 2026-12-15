@@ -78,6 +78,15 @@ class UtilityReadingService
             if (!$service->location || ($managers[$service->location::class.':'.$service->location->id] ?? null) !== $manager->id) continue;
             $rows[] = $this->row($service, $period, $records->get($service->id, collect()), $laterIds->has($service->id) || in_array($records->get($service->id, collect())->first(fn ($r) => $r->period?->toDateString() === $period)?->id, $usedSubmeters, true), $plan, $this->defaultReadingDate($month));
         }
+        // The Smart Scan photo kept with each saved reading, shown beside it.
+        $scans = \App\Models\MeterScan::where('management_user_id', $manager->id)->whereIn('utility_id', array_filter(array_column($rows, 'recordId')))->get()->keyBy('utility_id');
+        foreach ($rows as &$row) {
+            $scan = $row['recordId'] ? $scans->get($row['recordId']) : null;
+            $row['savedScan'] = $scan ? ['id' => $scan->id, 'value' => $scan->reading['value'] ?? null,
+                'photoUrl' => route('admin.utilities.readings.scans.photo', ['meterScan' => $scan, 'kind' => 'photo', 'management_user_id' => $manager->id]),
+                'cutUrl' => route('admin.utilities.readings.scans.photo', ['meterScan' => $scan, 'kind' => 'cut', 'management_user_id' => $manager->id])] : null;
+        }
+        unset($row);
         return $rows;
     }
 
@@ -200,7 +209,8 @@ class UtilityReadingService
         $entries = json_decode($data['readings'], true);
         Validator::make(['rows' => $entries], [
             'rows' => ['required', 'array', 'min:1', 'max:2000'],
-            'rows.*' => ['array:id,previous,previousDate,current,rate,revision,billAmount,billReference,eventId,reprice,adjustments'],
+            'rows.*' => ['array:id,previous,previousDate,current,rate,revision,billAmount,billReference,eventId,reprice,adjustments,scanId'],
+            'rows.*.scanId' => ['nullable', 'ulid'],
             'rows.*.id' => ['required', 'ulid', 'distinct'], 'rows.*.revision' => ['required', 'string', 'size:64'],
             'rows.*.previous' => ['present', 'nullable', 'numeric', 'min:0', 'max:999999999999.999', 'decimal:0,3'],
             'rows.*.current' => ['present', 'nullable', 'numeric', 'min:0', 'max:999999999999.999', 'decimal:0,3'],
@@ -329,6 +339,7 @@ class UtilityReadingService
                     'calculation_details' => $snapshot];
                 if ($existing) { $existing->update($attributes); $record = $existing; } else $record = Utility::create($attributes);
                 if ($event) $event->update(['consumed_by_utility_id' => $record->id]);
+                if (!empty($entry['scanId'])) $this->attachScan($manager, $service, $record, $entry['scanId']);
                 $setup = ['status' => 'active'];
                 if ($service->opening_reading === null && $row['baseline'] === null && $entry['previous'] !== null) {
                     $setup += ['opening_reading' => $entry['previous'], 'opening_reading_date' => $entry['previousDate']];
@@ -339,6 +350,25 @@ class UtilityReadingService
             $this->plans = [];
             return ['count' => $count, 'status' => 'saved'];
         });
+    }
+
+    /**
+     * Keeps the Smart Scan photo with the saved reading. A meter with no number gets the one read from a photo taken in
+     * its own row, so its later photos can be matched by number.
+     */
+    private function attachScan(User $manager, UtilityService $service, Utility $record, string $scanId): void
+    {
+        $scan = \App\Models\MeterScan::where('management_user_id', $manager->id)->whereKey($scanId)->lockForUpdate()->first();
+        if (!$scan || ($scan->utility_service_id && $scan->utility_service_id !== $service->id)) {
+            throw ValidationException::withMessages(['readings' => $service->label.': the meter photo belongs to another meter. Take the photo again.']);
+        }
+        \App\Models\MeterScan::where('utility_id', $record->id)->whereKeyNot($scan->id)->update(['utility_id' => null]);
+        $scan->update(['utility_service_id' => $service->id, 'utility_id' => $record->id]);
+        $serial = trim((string) ($scan->reading['serial'] ?? ''));
+        if (trim((string) $service->meter_number) === '' && strlen(\App\Services\SmartScan\MeterReading::plainSerial($serial)) >= 4 && !str_contains($serial, '?')
+            && !UtilityService::forManagement($manager->id)->where('type', 'water')->where('meter_number', $serial)->exists()) {
+            $service->update(['meter_number' => $serial]);
+        }
     }
 
     public function calculate($previous, $current, $rate, string $label = 'Meter'): array

@@ -20,10 +20,14 @@ class Payment extends Model
         'reviewed_by',
         'reviewed_at',
         'rejection_reason',
+        'receipt_reading',
+        'receipt_reference',
+        'receipt_sha256',
     ];
 
     protected $casts = [
         'reviewed_at' => 'datetime',
+        'receipt_reading' => 'array',
     ];
 
     /*

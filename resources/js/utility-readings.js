@@ -1,6 +1,7 @@
+import { smartScan } from './meter-scan.js';
 import { tariffCalculation, scaledDecimal } from './utility-decimal.js';
 
-const draftFields = ['previous', 'previousDate', 'current', 'rate', 'revision', 'eventId', 'reprice', 'billAmount', 'billReference'];
+const draftFields = ['previous', 'previousDate', 'current', 'rate', 'revision', 'eventId', 'reprice', 'billAmount', 'billReference', 'scanId'];
 const draftFingerprint = row => JSON.stringify(draftFields.map(field => field === 'reprice' ? !!row[field] : String(row[field] ?? '')));
 
 export function scaledReading(value, places) {
@@ -63,6 +64,7 @@ export function calculateWaterReading(row) {
 
 export function utilityReadings(config = {}) {
     return {
+        ...smartScan(config.smartScan || {}),
         rows: [], rowsById: {}, hierarchy: config.hierarchy || [], previousDate: '', selectedIds: [],
         selectedProperty: config.building || '', manageMeters: false,
         // Large sites render one page of units at a time; all rows stay loaded so totals, drafts and saving are unchanged.
@@ -71,7 +73,7 @@ export function utilityReadings(config = {}) {
         readingDate: config.readingDate || '', commonRate: '', flatOverrideConfirmed: false, submitting: false,
         init() {
             if (this.selectedProperty && !this.buildingOptions.some(option => option.value === this.selectedProperty)) this.selectedProperty = '';
-            this.rows = (config.rows || []).map(row => ({ ...row }));
+            this.rows = (config.rows || []).map(row => ({ scanId: '', scan: null, scanBusy: false, ...row }));
             this.rows.forEach(row => { row.original = this.signature(row); });
             this.rowsById = Object.fromEntries(this.rows.map(row => [row.id, row]));
             this.selectedIds = (config.selectedIds || []).filter(id => this.rowsById[id]);
@@ -280,8 +282,8 @@ export function utilityReadings(config = {}) {
                 const valuesChanged = this.isDirty(row) && (row.rebased || this.signature(row) !== row.original);
                 const automaticFixedCharge = method === 'fixed' && row.status === 'Not entered';
                 return !row.locked && entered && (valuesChanged || (visible && (this.isDirty(row) || row.needsSave || automaticFixedCharge)));
-            }).map(({ id, previous, previousDate, current, rate, revision, eventId = '', reprice = false, billAmount = '', billReference = '' }) =>
-                ({ id, previous, previousDate, current, rate, revision, eventId, reprice, billAmount, billReference })));
+            }).map(({ id, previous, previousDate, current, rate, revision, eventId = '', reprice = false, billAmount = '', billReference = '', scanId = '' }) =>
+                ({ id, previous, previousDate, current, rate, revision, eventId, reprice, billAmount, billReference, scanId: scanId || null })));
 
         },
     };

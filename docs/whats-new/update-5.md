@@ -1,9 +1,9 @@
-# Update 5: Owner invoices for maintenance
+# Update 5: Owner invoices for maintenance, and Smart Scan for water meters and rent receipts
 
 Changes made after Update 4. Not on the server yet.
 
-**Title:** Owner invoices for maintenance
-**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later.
+**Title:** Owner invoices for maintenance, and Smart Scan for water meters and rent receipts
+**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later. With the Smart Scan add-on, water readings can be filled from meter photos, and payments from tenants' receipts.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -24,3 +24,27 @@ Changes made after Update 4. Not on the server yet.
 - **Details:** A completed job that has no invoice now shows a **Create Invoice** button on **Maintenance Details** (and an icon in the list's **Actions** column). Choose **Who Pays** and the **Charge Amount** to bill the tenant or the owner, for example when the amount was left at 0 by mistake. After a void, the same button reads **Charge Again**.
 - **Before picture:** images/update-5/maintenance-create-invoice-before.png
 - **After picture:** images/update-5/maintenance-create-invoice-after.png
+
+### 3. Fill water readings from meter photos (Smart Scan)
+- **Type:** New
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** Accounts with the **Smart Scan** add-on see a **Fill readings from meter photos** box above the readings. Drop this month's meter photos there (one photo per meter), and each photo is matched to its meter by the meter number printed on it. Or use the camera button in a meter's row to take that meter's photo. The reading fills in for you to check, marked **From photo**. A digit that can't be read is marked **Digit unclear** and nothing is filled in. Very high usage, or a reading lower than or the same as last month's, is marked **Check usage**; a photo already saved with another month's reading is marked **Photo used before** and nothing is filled in; and a photo of a different meter is marked **Wrong meter?**, with a button to fill the reading into the right meter's row. Click **Show photo** to compare; photos open in a window on the same page. Nothing is saved until you click **Save Readings**, and the photo stays with the saved reading. With Smart Scan, every water meter needs its own meter number. Accounts without the add-on see the box locked.
+- **Before picture:** images/update-5/smart-scan-meter-photos-before.png
+- **After picture:** images/update-5/smart-scan-meter-photos-after.png
+
+### 4. Smart Scan add-on switch
+- **Type:** New
+- **Page or module:** Administration (Edit Manager)
+- **Show to:** System Admin
+- **Details:** **Edit Manager** has a new **Smart Scan Add-on** setting. Choose **On** for a customer who pays for Smart Scan: they can then fill water readings from meter photos and payments from tenants' receipts, and their water meter numbers become required. Choose **Off** and they see Smart Scan locked.
+- **Before picture:** images/update-5/smart-scan-add-on-switch-before.png
+- **After picture:** images/update-5/smart-scan-add-on-switch-after.png
+
+### 5. Fill payments from tenants' receipts (Smart Scan)
+- **Type:** New
+- **Page or module:** Billing (Record Payment)
+- **Show to:** Management User
+- **Details:** When a tenant has uploaded a payment proof, **Record Payment** now shows it beside the payment details. Accounts with the **Smart Scan** add-on also get the details read from it: the payment date, method and reference number are filled in, and Anysio checks that the amount equals the invoice balance, that the transfer was successful, the payment date, and that the same receipt was not sent before for another payment. Failed checks are marked in red. Compare the values with the proof before you click **Confirm Payment**. Smart Scan can't tell an edited or fake receipt from a real one, so still check that the money has reached your bank account. Accounts without the add-on see Smart Scan locked.
+- **Before picture:** images/update-5/smart-scan-receipts-before.png
+- **After picture:** images/update-5/smart-scan-receipts-after.png

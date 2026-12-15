@@ -95,8 +95,9 @@ class InvoiceTableService
                         default => null,
                     },
                 ] : null,
-                'payment_proofs' => $canProof ? $invoice->payments->filter(fn ($payment) => filled($payment->receipt_path))->map(fn ($payment) => [
+                'payment_proofs' => $canProof ? $invoice->payments->filter(fn ($payment) => filled($payment->receipt_path))->sortBy('created_at')->map(fn ($payment) => [
                     'id' => $payment->id, 'url' => route('admin.payments.view-receipt', $payment),
+                    'read_url' => route('admin.payments.read-receipt', $payment),
                     'is_pdf' => strtolower(pathinfo($payment->receipt_path, PATHINFO_EXTENSION)) === 'pdf',
                     'date' => $payment->created_at?->format('d/m/Y') ?? '?',
                     'user' => $invoice->lease?->tenant?->user?->name ?? 'N/A',

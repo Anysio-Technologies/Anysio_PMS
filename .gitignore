@@ -29,3 +29,4 @@ Thumbs.db
 
 /.tmp
 /.claude/settings.local.json
+/vendor.zip
