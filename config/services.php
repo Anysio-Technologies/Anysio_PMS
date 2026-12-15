@@ -28,6 +28,7 @@ return [
         'key' => env('ANTHROPIC_API_KEY'),
         'meter_find_model' => env('SMART_SCAN_FIND_MODEL', 'claude-haiku-5-5'),
         'meter_read_model' => env('SMART_SCAN_READ_MODEL', 'claude-sonnet-5-5'),
+        'receipt_model' => env('SMART_SCAN_RECEIPT_MODEL', 'claude-haiku-5-5'),
     ],
 
     'ses' => [

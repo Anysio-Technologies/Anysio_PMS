@@ -1,9 +1,9 @@
-# Update 5: Owner invoices for maintenance, and Smart Scan for water meters
+# Update 5: Owner invoices for maintenance, and Smart Scan for water meters and rent receipts
 
 Changes made after Update 4. Not on the server yet.
 
-**Title:** Owner invoices for maintenance, and Smart Scan for water meters
-**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later. With the Smart Scan add-on, water readings can be filled from meter photos.
+**Title:** Owner invoices for maintenance, and Smart Scan for water meters and rent receipts
+**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later. With the Smart Scan add-on, water readings can be filled from meter photos, and payments from tenants' receipts.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -37,6 +37,14 @@ Changes made after Update 4. Not on the server yet.
 - **Type:** New
 - **Page or module:** Administration (Edit Manager)
 - **Show to:** System Admin
-- **Details:** **Edit Manager** has a new **Smart Scan Add-on** setting. Choose **On** for a customer who pays for Smart Scan: they can then fill water readings from meter photos, and their water meter numbers become required. Choose **Off** and they see Smart Scan locked.
+- **Details:** **Edit Manager** has a new **Smart Scan Add-on** setting. Choose **On** for a customer who pays for Smart Scan: they can then fill water readings from meter photos and payments from tenants' receipts, and their water meter numbers become required. Choose **Off** and they see Smart Scan locked.
 - **Before picture:** images/update-5/smart-scan-add-on-switch-before.png
 - **After picture:** images/update-5/smart-scan-add-on-switch-after.png
+
+### 5. Fill payments from tenants' receipts (Smart Scan)
+- **Type:** New
+- **Page or module:** Billing (Record Payment)
+- **Show to:** Management User
+- **Details:** When a tenant has uploaded a payment proof, **Record Payment** now shows it beside the payment details. Accounts with the **Smart Scan** add-on also get the details read from it: the payment date, method and reference number are filled in, and Anysio checks that the amount equals the invoice balance, that the transfer was successful, the payment date, and that the same receipt was not sent before for another payment. Failed checks are marked in red. Compare the values with the proof before you click **Confirm Payment**. Accounts without the add-on see Smart Scan locked.
+- **Before picture:** images/update-5/smart-scan-receipts-before.png
+- **After picture:** images/update-5/smart-scan-receipts-after.png

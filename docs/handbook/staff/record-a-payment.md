@@ -5,7 +5,7 @@ title: Record a payment
 area: Billing
 sort_order: 205
 status: published
-summary: Record money a tenant or owner has paid against an open invoice.
+summary: Record money a tenant or owner has paid against an open invoice, and fill it from the tenant's receipt with Smart Scan.
 ---
 
 Recording a payment updates the invoice in Anysio. It does not collect money from anyone.
@@ -30,6 +30,21 @@ Open **Billing → Invoices**, or the **Payment Overview** on the lease page, an
 6. Click **Confirm Payment**.
 
 ![The Record Payment window with the payment breakdown and payment details](record-payment.png)
+
+## Fill it from the tenant's payment proof (Smart Scan)
+
+If the tenant uploaded a payment proof, the window shows it under **Tenant's payment proof**. Click it to see it larger.
+
+With the **Smart Scan** add-on, Anysio reads the proof when the window opens. It fills in the **Payment Date**, **Payment Method** and **Reference Number**, and checks:
+
+- that the amount on the receipt equals the invoice balance
+- that the transfer was successful, not pending or failed
+- the payment date
+- that the same receipt was not sent before for another payment
+
+A check that fails is marked **!** in red. If the receipt shows a different amount, click **Use RM … from the receipt** to fill it in. Smart Scan can misread, so compare the values with the proof before you click **Confirm Payment**. Accounts without the add-on see Smart Scan locked and type the details themselves.
+
+![Smart Scan filled the payment details from the tenant's receipt](record-payment-smart-scan.png)
 
 ## Pay from the wallet
 
