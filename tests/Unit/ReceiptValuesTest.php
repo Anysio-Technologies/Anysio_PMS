@@ -19,6 +19,10 @@ class ReceiptValuesTest extends TestCase
         $this->assertTrue(ReceiptValues::successful('DuitNow Status Code U000'));
         $this->assertTrue(ReceiptValues::successful('Money Sent'));
         $this->assertTrue(ReceiptValues::successful('Wang Dihantar'));
+        $this->assertTrue(ReceiptValues::successful('已扣款'));
+        $this->assertTrue(ReceiptValues::successful('Debited'));
+        $this->assertTrue(ReceiptValues::successful('Telah Didebit'));
+        $this->assertFalse(ReceiptValues::successful('Not debited'));
         $this->assertFalse(ReceiptValues::successful('Not sent'));
         $this->assertFalse(ReceiptValues::successful('Payment pending'));
         $this->assertNull(ReceiptValues::successful('DuitNow Status Code U149'));
