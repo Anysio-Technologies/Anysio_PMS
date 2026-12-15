@@ -2324,6 +2324,14 @@ class UtilitySetupTest extends TestCase
         $reader->read = $this->meterRead(['serial_number' => '99999999']);
         $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('c.jpg', 43, 30)], ['Accept' => 'application/json'])
             ->assertOk()->assertJson(['serviceId' => null]);
+        // Taken from a row, a number no meter has is flagged and not given to that row, so uploaded again with all
+        // photos it stays unmatched instead of following the row it was once taken in.
+        $photo = fn () => \Illuminate\Http\UploadedFile::fake()->image('f.jpg', 46, 30);
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => $photo(), 'utility_service_id' => $this->service('ua')->id], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['serviceId' => null, 'wrongMeter' => ['serial' => '99999999', 'otherId' => null]]);
+        $calls = count($reader->wheels);
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => $photo()], ['Accept' => 'application/json'])->assertOk()->assertJson(['serviceId' => null]);
+        $this->assertCount($calls, $reader->wheels, 'The same photo is not read again.');
         // A hidden 4th red wheel (tenths of a litre) is below what readings keep.
         $reader->read = $this->meterRead(['red_digits' => '470?']);
         $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('e.jpg', 45, 30)], ['Accept' => 'application/json'])

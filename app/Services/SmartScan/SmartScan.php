@@ -31,12 +31,21 @@ class SmartScan
     public function scan(User $manager, string $photo, ?UtilityService $service, ?User $by): ?MeterScan
     {
         $sha = hash('sha256', $photo);
-        $same = MeterScan::where('management_user_id', $manager->id)->where('photo_sha256', $sha)->latest()->first();
-        if ($same && (!$service || in_array($same->utility_service_id, [null, $service->id], true))) {
-            if ($service && !$same->utility_service_id) $same->update(['utility_service_id' => $service->id]);
-            return $same;
-        }
         $meters = $this->meters($manager);
+        $same = MeterScan::where('management_user_id', $manager->id)->where('photo_sha256', $sha)->latest()->first();
+        if ($same) {
+            // Reuse what was read, but match the meter again: the meters, their numbers or the row may have changed
+            // since, and a photo once kept in a wrong row must not follow it there again.
+            $meterId = $this->meterFor((string) ($same->reading['serial'] ?? ''), $service, $meters);
+            if ($same->utility_id === null || $same->utility_service_id === $meterId) {
+                $same->update(['utility_service_id' => $meterId]);
+                return $same;
+            }
+            // Already saved with another meter's reading: keep that link and give this use its own record.
+            $copy = $same->replicate(['utility_id']);
+            $copy->fill(['utility_service_id' => $meterId, 'scanned_by' => $by?->id])->save();
+            return $copy;
+        }
         $read = $this->reader->read($photo, function (string $serial) use ($service, $meters) {
             $meter = $service ?? $meters->firstWhere('id', MeterMatcher::match($serial, $meters));
             return $meter ? $this->wheels($meter) : null;
