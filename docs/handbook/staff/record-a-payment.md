@@ -42,7 +42,7 @@ With the **Smart Scan** add-on, Anysio reads the proof when the window opens. It
 - the payment date
 - that the same receipt was not sent before for another payment
 
-A check that fails is marked **!** in red. If the receipt shows a different amount, click **Use RM … from the receipt** to fill it in. Smart Scan can misread, so compare the values with the proof before you click **Confirm Payment**. Accounts without the add-on see Smart Scan locked and type the details themselves.
+A check that fails is marked **!** in red. If the receipt shows a different amount, click **Use RM … from the receipt** to fill it in. Smart Scan can misread, so compare the values with the proof before you click **Confirm Payment**. Smart Scan reads what the receipt says; it can't tell an edited or fake receipt from a real one. Check that the money has reached your bank account. Accounts without the add-on see Smart Scan locked and type the details themselves.
 
 ![Smart Scan filled the payment details from the tenant's receipt](record-payment-smart-scan.png)
 
