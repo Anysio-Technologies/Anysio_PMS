@@ -140,7 +140,11 @@ export function smartScan(options = {}) {
         /** The photographed number matches no meter, and the user says it is this row's meter. */
         keepScan(row) {
             if (!row.scan?.wrongMeter || row.scan.wrongMeter.otherId) return;
+            const wrong = row.scan.wrongMeter;
             this.applyScan(row, { ...row.scan, wrongMeter: null });
+            // Keep the difference in sight: the stored number or the photo is wrong, and only a person can say which.
+            row.scan = { ...row.scan, numberNote: 'The photo shows meter number ' + wrong.serial + ', but this row is meter ' + wrong.expected
+                + '. You said it is this meter: if the number in the system is wrong, correct it under Manage Meters.', open: true };
             this.persistDraft?.();
         },
         useSuggestion(row) {

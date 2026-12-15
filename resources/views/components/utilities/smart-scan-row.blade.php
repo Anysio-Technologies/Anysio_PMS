@@ -8,6 +8,7 @@
             <button type="button" class="font-semibold text-indigo-600 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="row.scan.open = !row.scan.open" :aria-expanded="row.scan.open" x-text="row.scan.open ? 'Hide photo' : 'Show photo'"></button>
         </div>
         <div x-show="row.scan.open" x-cloak class="space-y-2 rounded-lg border p-2" :class="row.scan.check.kind === 'ok' ? 'border-gray-200 bg-white' : (row.scan.check.kind === 'unclear' ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50')">
+            <p x-show="row.scan.numberNote" class="text-sm text-amber-900" x-text="row.scan.numberNote"></p>
             <p x-show="row.scan.check.message" class="text-sm" :class="row.scan.check.kind === 'unclear' ? 'text-amber-900' : 'text-rose-800'" x-text="row.scan.check.message"></p>
             <p class="text-gray-700">Read: <span class="font-mono" x-text="row.scan.black + '.' + row.scan.red"></span><span x-show="row.scan.serial" x-text="' · meter ' + row.scan.serial"></span></p>
             <button type="button" class="block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="showMeterPhoto(row.scan.cutUrl, row, 'Numbers, enlarged')" aria-label="Enlarge the numbers"><img :src="row.scan.cutUrl" alt="Number window cut out of the photo, enlarged" class="w-full max-w-xs rounded"></button>
