@@ -10,18 +10,25 @@
         <div x-show="row.scan.open" x-cloak class="space-y-2 rounded-lg border p-2" :class="row.scan.check.kind === 'ok' ? 'border-gray-200 bg-white' : (row.scan.check.kind === 'unclear' ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50')">
             <p x-show="row.scan.check.message" class="text-sm" :class="row.scan.check.kind === 'unclear' ? 'text-amber-900' : 'text-rose-800'" x-text="row.scan.check.message"></p>
             <p class="text-gray-700">Read: <span class="font-mono" x-text="row.scan.black + '.' + row.scan.red"></span><span x-show="row.scan.serial" x-text="' · meter ' + row.scan.serial"></span></p>
-            <a :href="row.scan.cutUrl" target="_blank" rel="noopener" class="block"><img :src="row.scan.cutUrl" alt="Number window cut out of the photo, enlarged" class="w-full max-w-xs rounded"></a>
-            <a :href="row.scan.photoUrl" target="_blank" rel="noopener" class="inline-block font-semibold text-indigo-600 underline underline-offset-2">Open full photo</a>
+            <button type="button" class="block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="showMeterPhoto(row.scan.cutUrl, row, 'Numbers, enlarged')" aria-label="Enlarge the numbers"><img :src="row.scan.cutUrl" alt="Number window cut out of the photo, enlarged" class="w-full max-w-xs rounded"></button>
+            <button type="button" class="inline-block font-semibold text-indigo-600 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="showMeterPhoto(row.scan.photoUrl, row, 'Full photo')">Open full photo</button>
             <template x-if="row.scan.suggestion">
                 <div class="space-y-1">
                     <p class="text-amber-900" x-text="'From the previous reading (' + row.previous + '), ' + row.scan.suggestion + ' is likely.'"></p>
                     <x-form.primary-button type="button" size="sm" @click="useSuggestion(row)"><span x-text="'Use ' + row.scan.suggestion"></span></x-form.primary-button>
                 </div>
             </template>
+            <template x-if="row.scan.check.kind === 'wrong' && wrongMeterRow(row)">
+                <x-form.primary-button type="button" size="sm" @click="moveScan(row)"><span x-text="'Fill ' + row.scan.wrongMeter.otherLocation + ' instead'"></span></x-form.primary-button>
+            </template>
+            <p class="text-rose-800" x-show="row.scan.check.kind === 'wrong' && row.scan.wrongMeter?.otherId && !wrongMeterRow(row)">That meter is not in this list, or its reading is already locked. Change the property filter to fill it.</p>
+            <template x-if="row.scan.check.kind === 'wrong' && !row.scan.wrongMeter?.otherId">
+                <x-form.secondary-button type="button" @click="keepScan(row)">It is this meter, fill it in</x-form.secondary-button>
+            </template>
             <p class="text-gray-600" x-show="row.scan.check.kind !== 'wrong'">Or type the reading in the box above.</p>
         </div>
     </div>
 </template>
 <template x-if="!row.scan && row.savedScan">
-    <a :href="row.savedScan.photoUrl" target="_blank" rel="noopener" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 underline underline-offset-2">Meter photo</a>
+    <button type="button" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="showMeterPhoto(row.savedScan.photoUrl, row, 'Saved reading ' + row.current)">Meter photo</button>
 </template>

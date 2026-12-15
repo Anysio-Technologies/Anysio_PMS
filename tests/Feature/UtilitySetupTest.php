@@ -2317,6 +2317,8 @@ class UtilitySetupTest extends TestCase
             ->assertOk()->json();
         $this->assertSame('240600056', $wrong['wrongMeter']['expected']);
         $this->assertSame($this->service('ra')->location_label, $wrong['wrongMeter']['otherLocation']);
+        $this->assertSame($this->service('ra')->id, $wrong['wrongMeter']['otherId']);
+        $this->assertSame($this->service('ra')->meter_number, $wrong['wrongMeter']['otherNumber']);
         $this->assertSame($row['id'], $wrong['serviceId']);
         // A number no meter has stays unmatched for a person to choose.
         $reader->read = $this->meterRead(['serial_number' => '99999999']);
@@ -2330,6 +2332,21 @@ class UtilitySetupTest extends TestCase
         $reader->read = $this->meterRead(['black_digits' => '00?2']);
         $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('d.jpg', 44, 30)], ['Accept' => 'application/json'])
             ->assertOk()->assertJson(['value' => null, 'black' => '00?2']);
+    }
+
+    public function test_meter_numbers_match_with_one_character_more_or_less_but_not_one_changed(): void
+    {
+        $meters = collect([(object) ['id' => 'a', 'meter_number' => '240600263'], (object) ['id' => 'b', 'meter_number' => 'WM-24067']]);
+        $match = fn (string $serial) => \App\Services\SmartScan\MeterMatcher::match($serial, $meters);
+        $this->assertSame('a', $match('2406-00263'));
+        $this->assertSame('a', $match('2406000263'));
+        $this->assertSame('a', $match('24060263'));
+        $this->assertSame('a', $match('2406600263'));
+        $this->assertSame('b', $match('wm24067'));
+        // Neighbouring meters often differ by one digit: that is another meter, not a misread.
+        $this->assertNull($match('240600267'));
+        $this->assertNull($match('2406002677'));
+        $this->assertNull($match('WM-24068'));
     }
 
     public function test_only_the_system_admin_turns_smart_scan_on_and_off(): void

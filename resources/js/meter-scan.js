@@ -45,6 +45,13 @@ export function smartScan(options = {}) {
     return {
         scanEnabled: !!options.enabled, scanAvailable: !!options.available,
         scanTotal: 0, scanDone: 0, scanFailed: 0, scanUnmatched: [], scanDragging: false,
+        // Meter photos open in the shared preview window on this page, not in a new tab.
+        openReceipt: false, receiptImage: '', receiptUser: '', receiptDate: '', isPdf: false,
+        showMeterPhoto(url, row, note = '') {
+            if (!url) return;
+            this.receiptImage = url; this.receiptUser = row?.location || ''; this.receiptDate = note; this.isPdf = false;
+            this.openReceipt = true;
+        },
         async postScan(file, serviceId = null) {
             const photo = await compressPhoto(file);
             const body = new FormData();
@@ -99,8 +106,12 @@ export function smartScan(options = {}) {
         applyScan(row, result) {
             if (result.wrongMeter) {
                 // The photo shows another meter's number: keep the row as it was and say which meter it shows.
-                const where = result.wrongMeter.otherLocation ? ' That is the meter of ' + result.wrongMeter.otherLocation + '.' : '';
-                row.scan = { ...result, check: { kind: 'wrong', message: 'This photo shows meter ' + result.wrongMeter.serial + ', but this row is meter ' + result.wrongMeter.expected + '.' + where + ' Take the photo of the right meter.' }, suggestion: null, open: true };
+                const wrong = result.wrongMeter;
+                const message = wrong.otherLocation
+                    ? 'This photo shows meter ' + wrong.serial + ', which is the meter of ' + wrong.otherLocation + ' (' + wrong.otherNumber + '), not this row\'s meter ' + wrong.expected + '.'
+                    : 'This photo shows meter ' + wrong.serial + ', but this row is meter ' + wrong.expected + ', and no meter in your list has number ' + wrong.serial
+                        + '. Check that you photographed the right meter. If you did, this row\'s meter number may be typed wrong: correct it under Manage Meters.';
+                row.scan = { ...result, check: { kind: 'wrong', message }, suggestion: null, open: true };
                 return;
             }
             row.scanId = result.id;
@@ -109,6 +120,28 @@ export function smartScan(options = {}) {
             const check = result.value === null || result.value === undefined ? { kind: 'unclear', message: 'A digit could not be read' + (result.unclear ? ': ' + result.unclear : '.') }
                 : usageCheck(row.previous, row.monthPrevious !== '' && row.earlierPrevious !== '' ? row.earlierPrevious : '', result.value);
             row.scan = { ...result, check, suggestion: result.value == null ? suggestion(result.black, result.red, row.previous) : null, open: check.kind !== 'ok' };
+        },
+        /** The other meter's row, when it is on this page and can still be filled. */
+        wrongMeterRow(row) {
+            const other = row.scan?.wrongMeter?.otherId ? this.rowsById[row.scan.wrongMeter.otherId] : null;
+            return other && !other.locked ? other : null;
+        },
+        /** Fill the reading into the row of the meter the photo shows. */
+        moveScan(row) {
+            const other = this.wrongMeterRow(row);
+            if (!other) return;
+            this.applyScan(other, { ...row.scan, wrongMeter: null });
+            row.scan = null;
+            this.persistDraft?.();
+            const label = 'Current reading for ' + other.location;
+            this.$nextTick?.(() => [...document.querySelectorAll('[data-reading-field]')].find(input => input.getAttribute('aria-label') === label)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        },
+        /** The photographed number matches no meter, and the user says it is this row's meter. */
+        keepScan(row) {
+            if (!row.scan?.wrongMeter || row.scan.wrongMeter.otherId) return;
+            this.applyScan(row, { ...row.scan, wrongMeter: null });
+            this.persistDraft?.();
         },
         useSuggestion(row) {
             if (row.scan?.suggestion) { row.current = row.scan.suggestion; row.scan = { ...row.scan, check: usageCheck(row.previous, '', row.current), open: false }; }

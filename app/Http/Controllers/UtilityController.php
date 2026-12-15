@@ -353,7 +353,8 @@ class UtilityController extends Controller
             || \App\Services\SmartScan\MeterMatcher::match($serial, collect([$service])) !== null) return null;
         $otherId = \App\Services\SmartScan\MeterMatcher::match($serial, $meters);
         $other = $otherId ? UtilityService::find($otherId) : null;
-        return ['serial' => $serial, 'expected' => $service->meter_number, 'otherLocation' => $other?->location_label];
+        return ['serial' => $serial, 'expected' => $service->meter_number,
+            'otherId' => $other?->id, 'otherNumber' => $other?->meter_number, 'otherLocation' => $other?->location_label];
     }
 
     public function meterScanPhoto(Request $request, MeterScan $meterScan, string $kind)

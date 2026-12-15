@@ -148,6 +148,8 @@
             @endcanany
 
             <x-utilities.smart-scan-panel :smart-scan="$smartScan" :rows="$readingRows" />
+            {{-- Also for photos saved before the add-on was turned off. --}}
+            <x-modals.receipt-preview-modal title="Meter Photo" imageAlt="Water meter photo" />
             <x-form.form id="water-readings-form" method="POST" action="{{ route('admin.utilities.readings.save') }}" :autofocus="false" @submit.capture="submitting = true" class="space-y-4">
 
                 <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
