@@ -73,6 +73,11 @@ class UtilitySetupTest extends TestCase
         (require database_path('migrations/2026_11_13_000002_extend_utilities_reading_history.php'))->up();
         (require database_path('migrations/2026_11_13_000003_add_soft_deletes_to_utility_services.php'))->up();
         (require database_path('migrations/2026_11_14_000001_version_utility_billing.php'))->up();
+        Schema::create('user_management', function (Blueprint $t) {
+            $t->ulid('id')->primary(); $t->string('user_id'); $t->string('role')->nullable(); $t->date('start_date')->nullable(); $t->date('end_date')->nullable();
+            $t->string('subscription_status')->nullable(); $t->timestamps(); $t->softDeletes();
+        });
+        (require database_path('migrations/2026_12_15_000001_add_smart_scan.php'))->up();
         // Explicit landlord-configured test schedules, never verified official tariff claims.
         foreach (['a', 'b'] as $account) {
             $tariffId = (string) Str::ulid();
@@ -2232,4 +2237,144 @@ class UtilitySetupTest extends TestCase
         $this->actingAs(User::findOrFail($this->ids['a']))->delete(route('admin.utilities.water-import.revert'), ['batch' => $batch])->assertSessionHas('success');
         $this->assertSame(0, Utility::where('calculation_details->source', 'excel_import')->count());
     }
+
+    /** Turns Smart Scan on for a manager and swaps in a reader that returns the given reading without calling the API. */
+    private function smartScan(string $manager = 'a', array $read = []): object
+    {
+        DB::table('user_management')->insert(['id' => (string) Str::ulid(), 'user_id' => $this->ids[$manager], 'smart_scan' => true]);
+        config(['services.anthropic.key' => 'test-key']);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $reader = new class($read) extends \App\Services\SmartScan\MeterPhotoReader {
+            public int $calls = 0; public array $wheels = [];
+            public function __construct(public array $read) {}
+            public function read(string $photo, ?callable $wheelsFor = null): ?array
+            {
+                $this->calls++;
+                $this->wheels[] = $wheelsFor ? $wheelsFor($this->read['serial_number']) : null;
+                return ['reading' => \App\Services\SmartScan\MeterReading::from($this->read), 'photo' => 'photo-bytes', 'cut' => 'cut-bytes',
+                    'usage' => ['calls' => [], 'usd' => 0.01]];
+            }
+        };
+        $this->app->instance(\App\Services\SmartScan\MeterPhotoReader::class, $reader);
+        return $reader;
+    }
+
+    private function meterRead(array $changes = []): array
+    {
+        return ['black_digits' => '0012', 'red_digits' => '470', 'serial_number' => '240600043', 'confidence' => 'low', 'unclear' => '', ...$changes];
+    }
+
+    public function test_smart_scan_is_shown_locked_and_refused_without_the_add_on(): void
+    {
+        $row = $this->enableWaterEntry();
+        DB::table('user_management')->insert(['id' => (string) Str::ulid(), 'user_id' => $this->ids['a'], 'smart_scan' => false]);
+        $this->get(route('admin.utilities.readings', ['month' => '2026-11']))->assertOk()
+            ->assertSee('Ask Anysio to turn on Smart Scan')->assertDontSee('Drop this month');
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('m.jpg'), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])
+            ->assertForbidden()->assertJson(['message' => 'Smart Scan is a paid add-on. Ask Anysio to turn it on for this account.']);
+    }
+
+    public function test_row_photo_fills_reading_is_kept_with_saved_reading_and_records_missing_meter_number(): void
+    {
+        $row = $this->enableWaterEntry();
+        $reader = $this->smartScan('a', $this->meterRead());
+        $this->get(route('admin.utilities.readings', ['month' => '2026-11']))->assertOk()->assertSee('Drop this month')->assertSee('have no meter number');
+        $photo = \Illuminate\Http\UploadedFile::fake()->image('meter.jpg', 40, 30);
+        $first = $this->post(route('admin.utilities.readings.scan'), ['photo' => $photo, 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['serviceId' => $row['id'], 'value' => '12.470', 'serial' => '240600043', 'wrongMeter' => null])->json();
+        // The same photo again is not read (or paid for) twice.
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => $photo, 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['id' => $first['id']]);
+        $this->assertSame(1, $reader->calls);
+        $this->assertNull($reader->wheels[0]);
+        // Another account's meter is refused.
+        $this->initialize('b');
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => $photo, 'utility_service_id' => $this->service('rb')->id], ['Accept' => 'application/json'])->assertNotFound();
+
+        $this->saveReading($this->readingInput($row, ['current' => '12.470', 'scanId' => $first['id']]));
+        $record = $this->service('ra')->records()->firstOrFail();
+        $scan = \App\Models\MeterScan::findOrFail($first['id']);
+        $this->assertSame($record->id, $scan->utility_id);
+        $this->assertSame('240600043', $this->service('ra')->meter_number);
+        $saved = $this->readingRow()['savedScan'];
+        $this->assertSame($first['id'], $saved['id']);
+        $this->get($saved['photoUrl'])->assertOk();
+        // The next month's photo is read knowing this meter's 4 black and 3 red wheels.
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('next.jpg', 41, 30), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])->assertOk();
+        $this->assertSame([4, 3], $reader->wheels[1]);
+    }
+
+    public function test_bulk_photos_match_by_meter_number_and_a_row_photo_of_another_meter_is_flagged(): void
+    {
+        $row = $this->enableWaterEntry();
+        $reader = $this->smartScan('a', $this->meterRead(['serial_number' => '2406000043']));
+        DB::table('utility_services')->where('id', $row['id'])->update(['meter_number' => '240600043']);
+        DB::table('utility_services')->where('id', $this->service('ua')->id)->update(['meter_number' => '240600056', 'billing_method' => 'metered', 'status' => 'active']);
+        // One extra 0, a common misreading, still finds the meter.
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('a.jpg', 40, 30)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['serviceId' => $row['id'], 'value' => '12.470']);
+        $wrong = $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('b.jpg', 42, 30), 'utility_service_id' => $this->service('ua')->id], ['Accept' => 'application/json'])
+            ->assertOk()->json();
+        $this->assertSame('240600056', $wrong['wrongMeter']['expected']);
+        $this->assertSame($this->service('ra')->location_label, $wrong['wrongMeter']['otherLocation']);
+        $this->assertSame($row['id'], $wrong['serviceId']);
+        // A number no meter has stays unmatched for a person to choose.
+        $reader->read = $this->meterRead(['serial_number' => '99999999']);
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('c.jpg', 43, 30)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['serviceId' => null]);
+        // A hidden 4th red wheel (tenths of a litre) is below what readings keep.
+        $reader->read = $this->meterRead(['red_digits' => '470?']);
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('e.jpg', 45, 30)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['value' => '12.470']);
+        // A hidden digit gives no value, so nothing is filled in.
+        $reader->read = $this->meterRead(['black_digits' => '00?2']);
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('d.jpg', 44, 30)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['value' => null, 'black' => '00?2']);
+    }
+
+    public function test_only_the_system_admin_turns_smart_scan_on_and_off(): void
+    {
+        Schema::table('users', fn (Blueprint $t) => $t->string('email')->nullable());
+        (require database_path('migrations/2026_06_21_233437_create_audit_logs_table.php'))->up();
+        $id = (string) Str::ulid();
+        DB::table('user_management')->insert(['id' => $id, 'user_id' => $this->ids['a'], 'smart_scan' => false]);
+        $form = fn (array $extra = []) => ['name' => 'Manager a', 'email' => 'manager-a@demo.test', 'role_type' => User::ROLE_OWNER_ADMIN,
+            'pms_role' => User::ROLE_OWNER_ADMIN, 'subscription_status' => 'active', 'email_verification_status' => 'verified',
+            'start_date' => '2026-01-01', 'end_date' => '2026-12-31'] + $extra;
+
+        // This file fakes the gates: the real super-admin gate is the system admin role.
+        Gate::define('super-admin', fn (User $user) => $user->role === User::ROLE_ADMIN);
+        $this->actingAs(User::findOrFail($this->ids['a']))->put(route('admin.userManagement.update', $id), $form(['smart_scan' => '1']))->assertForbidden();
+        $this->assertFalse((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
+
+        $this->insert('users', 'system', ['name' => 'System Admin', 'role' => User::ROLE_ADMIN, 'email_verified_at' => now()]);
+        $this->actingAs(User::findOrFail($this->ids['system']));
+        $this->put(route('admin.userManagement.update', $id), $form(['smart_scan' => '1']))->assertRedirect(route('admin.userManagement.index'));
+        $this->assertTrue((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
+        // A save that does not send the setting leaves it as it was.
+        $this->put(route('admin.userManagement.update', $id), $form())->assertRedirect();
+        $this->assertTrue((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
+        $this->put(route('admin.userManagement.update', $id), $form(['smart_scan' => '0']))->assertRedirect();
+        $this->assertFalse((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
+    }
+
+    public function test_smart_scan_customers_must_give_each_meter_its_own_number(): void
+    {
+        $this->enableWaterEntry();
+        $this->update($this->service('ra'), ['status' => 'active', 'meter_number' => '2406-00043']);
+        $this->smartScan('a', $this->meterRead());
+        foreach ([[null, 'Enter the physical meter number'], ['240600043', 'already used by the meter of']] as [$number, $message]) {
+            try {
+                $this->update($this->service('ua'), ['billing_method' => 'metered', 'meter_number' => $number]);
+                $this->fail('Meter number accepted: '.var_export($number, true));
+            } catch (ValidationException $e) {
+                $this->assertStringContainsString($message, $e->validator->errors()->first('meter_number'));
+            }
+        }
+        $this->assertSame('240600057', $this->update($this->service('ua'), ['billing_method' => 'metered', 'meter_number' => '240600057'])->meter_number);
+        // Without the add-on, numbers stay optional.
+        $this->initialize('b');
+        $this->assertNull($this->update($this->service('rb'), ['billing_method' => 'metered', 'meter_number' => null])->meter_number);
+    }
 }
+

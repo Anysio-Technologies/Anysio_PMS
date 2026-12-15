@@ -247,6 +247,7 @@ class UserManagementController extends Controller
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'subscription_status' => ['required', 'string'],
+            'smart_scan' => ['sometimes', 'boolean'],
             'email_verification_status' => ['required', 'in:verified,unverified'],
         ]);
 
@@ -266,7 +267,7 @@ class UserManagementController extends Controller
             'start_date' => $validated['start_date'],
             'end_date' => $validated['end_date'],
             'subscription_status' => $validated['subscription_status'],
-        ]);
+        ] + (array_key_exists('smart_scan', $validated) ? ['smart_scan' => (bool) $validated['smart_scan']] : []));
 
         return redirect()->route('admin.userManagement.index')
             ->with('success', 'Manager details updated successfully.');

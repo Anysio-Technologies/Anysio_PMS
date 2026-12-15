@@ -19,6 +19,7 @@ class UserManagement extends Model
         'user_id',
         'package_id',
         'subscription_status',
+        'smart_scan',
         'start_date',
         'end_date',
         'extra_lease',
@@ -32,6 +33,7 @@ class UserManagement extends Model
         'email_verify_at' => 'datetime',
         'start_date' => 'date',
         'end_date' => 'date',
+        'smart_scan' => 'boolean',
     ];
 
     public function user() {

@@ -16,7 +16,8 @@
 
         $oldSelection = json_decode(old('selected_services', '[]'), true);
 
-        $readingConfig = ['rows' => $readingRows, 'hierarchy' => $readingHierarchy, 'readingDate' => old('reading_date', $readingDate), 'oldRows' => $oldRows, 'selectedIds' => is_array($oldSelection) ? array_values($oldSelection) : [], 'tariffPlan' => $tariffPlan ?? null, 'building' => old('building', request('building', '')), 'draftKey' => 'utility-readings:'.auth()->id().':'.$manager->id.':'.$month, 'draftScope' => auth()->id().':'.$manager->id.':'.$month, 'savedDraft' => session('utility_reading_draft_saved')];
+        $readingConfig = ['rows' => $readingRows, 'hierarchy' => $readingHierarchy, 'readingDate' => old('reading_date', $readingDate), 'oldRows' => $oldRows, 'selectedIds' => is_array($oldSelection) ? array_values($oldSelection) : [], 'tariffPlan' => $tariffPlan ?? null, 'building' => old('building', request('building', '')), 'draftKey' => 'utility-readings:'.auth()->id().':'.$manager->id.':'.$month, 'draftScope' => auth()->id().':'.$manager->id.':'.$month, 'savedDraft' => session('utility_reading_draft_saved'),
+            'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'csrf' => csrf_token(), 'managerId' => $manager->id]];
 
         $propertyOptions = ['' => 'All properties'] + collect($readingHierarchy)->where('level', 0)->mapWithKeys(fn ($node) => [str_replace('property-', '', $node['key']) => $node['label']])->all();
 
@@ -146,6 +147,7 @@
 
             @endcanany
 
+            <x-utilities.smart-scan-panel :smart-scan="$smartScan" :rows="$readingRows" />
             <x-form.form id="water-readings-form" method="POST" action="{{ route('admin.utilities.readings.save') }}" :autofocus="false" @submit.capture="submitting = true" class="space-y-4">
 
                 <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
@@ -287,11 +289,23 @@
 
                                                 <div class="flex items-center gap-2">
 
-                                                    <x-form.text-input type="number" inputmode="decimal" enterkeyhint="next" min="0" step="0.001" class="min-w-0 md:max-w-40" x-model="row.current" x-bind:disabled="row.locked" x-bind:aria-label="'Current reading for ' + row.location" placeholder="Enter reading" data-reading-field @keydown.enter.prevent.stop="nextField($event)" />
+                                                    <x-form.text-input type="number" inputmode="decimal" enterkeyhint="next" min="0" step="0.001" class="min-w-0 md:max-w-40" x-model="row.current" x-bind:class="row.scan && row.scan.value === row.current ? '!border-indigo-300 !bg-indigo-50' : ''" x-bind:disabled="row.locked" x-bind:aria-label="'Current reading for ' + row.location" placeholder="Enter reading" data-reading-field @keydown.enter.prevent.stop="nextField($event)" />
 
                                                     <x-utilities.reading-save-status />
 
+                                                    @if($smartScan['enabled'] && $smartScan['available'])
+                                                        <label x-show="!row.locked" class="relative inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 focus-within:ring-2 focus-within:ring-indigo-500"
+                                                            :title="'Take a photo of the meter of ' + row.location">
+                                                            <span class="sr-only" x-text="'Take a photo of the meter of ' + row.location"></span>
+                                                            <svg x-show="!row.scanBusy" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                                                            <svg x-show="row.scanBusy" x-cloak class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3"/></svg>
+                                                            <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" capture="environment" :disabled="row.scanBusy" @change="scanRow(row, $event.target.files[0]); $event.target.value = ''">
+                                                        </label>
+                                                    @endif
+
                                                 </div>
+
+                                                <x-utilities.smart-scan-row />
 
                                                 <template x-if="profile(row)?.calculation === 'actual_bill'"><div class="mt-2 space-y-2"><x-form.text-input type="number" min="0" step="0.01" x-model="row.billAmount" x-bind:disabled="row.locked" placeholder="Provider bill amount (RM)" aria-label="Provider bill amount" /><x-form.text-input x-model="row.billReference" x-bind:disabled="row.locked" placeholder="Provider bill reference" aria-label="Provider bill reference" /></div></template>
 

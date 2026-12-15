@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{Invoice, Lease, Property, Room, Unit, User, Utility, UtilityService};
+use App\Models\{Invoice, Lease, MeterScan, Property, Room, Unit, User, Utility, UtilityService};
+use App\Services\SmartScan\SmartScan;
 use App\Services\{UtilitySetupService, UtilityReadingService, UtilityInvoiceService};
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{Auth, DB, Gate};
+use Illuminate\Support\Facades\{Auth, DB, Gate, Storage};
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
@@ -278,7 +279,8 @@ class UtilityController extends Controller
                 $request->session()->put('utility_invoice_previews', array_slice($plans, -5, null, true));
             }
         }
-        return view('adminSide.utilities.readings', compact('manager', 'month', 'readingRows', 'readingHierarchy', 'readingDate', 'tariffPlan', 'invoicePreview', 'invoicePreviewToken'));
+        $smartScan = ['enabled' => SmartScan::enabledFor($manager), 'available' => app(SmartScan::class)->available()];
+        return view('adminSide.utilities.readings', compact('manager', 'month', 'readingRows', 'readingHierarchy', 'readingDate', 'tariffPlan', 'invoicePreview', 'invoicePreviewToken', 'smartScan'));
     }
 
     public function generateReadingInvoices(Request $request, UtilityInvoiceService $invoices)
@@ -317,5 +319,57 @@ class UtilityController extends Controller
             ->with('utility_reading_draft_saved', ['scope' => Auth::id().':'.$manager->id.':'.$request->input('month'),
                 'readingDate' => $request->input('reading_date'), 'rows' => json_decode($request->input('readings'), true)])
             ->with('success', "Saved {$result['count']} water reading(s). No invoices were generated.");
+    }
+
+    /** Smart Scan: reads one water meter photo, from a meter's row (utility_service_id) or from the bulk upload. */
+    public function scanMeterPhoto(Request $request, SmartScan $smartScan)
+    {
+        if (!$this->canAccess('utilities.enter readings')) return response()->json(['message' => 'You have no permission.'], 403);
+        $manager = $this->managementAccount($request);
+        if (!$manager) return response()->json(['message' => 'Select a management account first.'], 422);
+        if (!SmartScan::enabledFor($manager)) return response()->json(['message' => 'Smart Scan is a paid add-on. Ask Anysio to turn it on for this account.'], 403);
+        if (!$smartScan->available()) return response()->json(['message' => 'Smart Scan cannot read photos right now. Type the readings, or try again later.'], 503);
+        $data = $request->validate([
+            'photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'utility_service_id' => ['nullable', 'ulid'],
+        ]);
+        $service = null;
+        if (!empty($data['utility_service_id'])) {
+            $service = UtilityService::whereKey($smartScan->meters($manager)->firstWhere('id', $data['utility_service_id'])?->id)->first();
+            if (!$service) return response()->json(['message' => 'This meter is unavailable or outside this management account.'], 404);
+        }
+        // Two Claude calls can take longer than PHP's usual 30 seconds; a host that forbids raising it keeps its own limit.
+        @set_time_limit(150);
+        $scan = $smartScan->scan($manager, $request->file('photo')->get(), $service, Auth::user());
+        if (!$scan) return response()->json(['message' => 'This photo could not be read. Take it again closer and straight, or type the reading.'], 422);
+        return response()->json($this->scanJson($scan, $manager) + ['wrongMeter' => $service ? $this->wrongMeter($scan, $service, $smartScan->meters($manager)) : null]);
+    }
+
+    /** A photo taken from a meter's row whose printed number is another meter's: the wrong meter was photographed. */
+    private function wrongMeter(MeterScan $scan, UtilityService $service, $meters): ?array
+    {
+        $serial = (string) ($scan->reading['serial'] ?? '');
+        if (trim((string) $service->meter_number) === '' || strlen(\App\Services\SmartScan\MeterReading::plainSerial($serial)) < 4
+            || \App\Services\SmartScan\MeterMatcher::match($serial, collect([$service])) !== null) return null;
+        $otherId = \App\Services\SmartScan\MeterMatcher::match($serial, $meters);
+        $other = $otherId ? UtilityService::find($otherId) : null;
+        return ['serial' => $serial, 'expected' => $service->meter_number, 'otherLocation' => $other?->location_label];
+    }
+
+    public function meterScanPhoto(Request $request, MeterScan $meterScan, string $kind)
+    {
+        if (!$this->canAccess('utilities.enter readings')) abort(403);
+        $manager = $this->managementAccount($request);
+        abort_unless($manager && $meterScan->management_user_id === $manager->id, 404);
+        $path = $kind === 'cut' ? $meterScan->cut_path : $meterScan->photo_path;
+        abort_unless($path && Storage::disk(MeterScan::DISK)->exists($path), 404);
+        return Storage::disk(MeterScan::DISK)->response($path, null, ['Cache-Control' => 'private, max-age=86400']);
+    }
+
+    private function scanJson(MeterScan $scan, User $manager): array
+    {
+        $url = fn (string $kind) => route('admin.utilities.readings.scans.photo', ['meterScan' => $scan, 'kind' => $kind, 'management_user_id' => $manager->id]);
+        return ['id' => $scan->id, 'serviceId' => $scan->utility_service_id] + array_intersect_key($scan->reading, array_flip(['black', 'red', 'serial', 'value', 'unclear']))
+            + ['photoUrl' => $url('photo'), 'cutUrl' => $url('cut')];
     }
 }

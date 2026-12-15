@@ -1,9 +1,9 @@
-# Update 5: Owner invoices for maintenance
+# Update 5: Owner invoices for maintenance, and Smart Scan for water meters
 
 Changes made after Update 4. Not on the server yet.
 
-**Title:** Owner invoices for maintenance
-**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later.
+**Title:** Owner invoices for maintenance, and Smart Scan for water meters
+**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later. With the Smart Scan add-on, water readings can be filled from meter photos.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -24,3 +24,19 @@ Changes made after Update 4. Not on the server yet.
 - **Details:** A completed job that has no invoice now shows a **Create Invoice** button on **Maintenance Details** (and an icon in the list's **Actions** column). Choose **Who Pays** and the **Charge Amount** to bill the tenant or the owner, for example when the amount was left at 0 by mistake. After a void, the same button reads **Charge Again**.
 - **Before picture:** images/update-5/maintenance-create-invoice-before.png
 - **After picture:** images/update-5/maintenance-create-invoice-after.png
+
+### 3. Fill water readings from meter photos (Smart Scan)
+- **Type:** New
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** Accounts with the **Smart Scan** add-on see a **Fill readings from meter photos** box above the readings. Drop this month's meter photos there (one photo per meter), and each photo is matched to its meter by the meter number printed on it. Or use the camera button in a meter's row to take that meter's photo. The reading fills in for you to check, marked **From photo**. A digit that can't be read is marked **Digit unclear** and nothing is filled in. Very high or lower-than-last-month usage is marked **Check usage**, and a photo of a different meter is marked **Wrong meter?**. Click **Show photo** to compare. Nothing is saved until you click **Save Readings**, and the photo stays with the saved reading. With Smart Scan, every water meter needs its own meter number. Accounts without the add-on see the box locked.
+- **Before picture:** images/update-5/smart-scan-meter-photos-before.png
+- **After picture:** images/update-5/smart-scan-meter-photos-after.png
+
+### 4. Smart Scan add-on switch
+- **Type:** New
+- **Page or module:** Administration (Edit Manager)
+- **Show to:** System Admin
+- **Details:** **Edit Manager** has a new **Smart Scan Add-on** setting. Choose **On** for a customer who pays for Smart Scan: they can then fill water readings from meter photos, and their water meter numbers become required. Choose **Off** and they see Smart Scan locked.
+- **Before picture:** images/update-5/smart-scan-add-on-switch-before.png
+- **After picture:** images/update-5/smart-scan-add-on-switch-after.png

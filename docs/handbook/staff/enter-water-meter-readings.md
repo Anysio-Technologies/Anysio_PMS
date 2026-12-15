@@ -49,3 +49,19 @@ Your typing is kept in this browser tab as a draft, even after a refresh. The ba
 ## When a reading looks wrong
 
 A reading lower than the previous one can still be saved. Anysio leaves its usage and amount empty until the reading is corrected, or a meter replacement, reset or rollover is recorded. These readings are skipped when invoices are made.
+
+## Fill readings from meter photos (Smart Scan)
+
+**Smart Scan** is a paid add-on. Without it, the **Smart Scan** box on this page is shown locked: ask Anysio to turn it on. With it, there are two ways to use photos. Take one photo per meter, close and straight, with the numbers in good light.
+
+- **All photos at once:** drop this month's photos on **Drop this month's meter photos here**, or click **choose photos**. Smart Scan reads each photo's meter number and fills the reading into that meter's row.
+- **One meter at a time:** click the camera button beside a meter's **Enter reading**. On a phone this opens the camera. The reading goes into that row.
+
+Readings from photos have a blue box and **✦ From photo**. Check every reading before you save:
+
+- **! Digit unclear**: a digit could not be read, so the reading is left blank. Click **Show photo**, look at the enlarged numbers and type the reading. If the previous reading points to a likely value, click **Use** to fill it in.
+- **! Check usage**: the reading is lower than the previous one, or much higher than the month before. Compare it with the photo.
+- **! Wrong meter?**: a photo taken from a row shows another meter's number. Nothing is filled in. Take the photo of the right meter.
+- A photo whose number matches none of your meters is listed under the box. Choose the meter in **Choose meter…** and click **Use for this meter**.
+
+Nothing is saved until you click **Save Readings**. The photo is kept with the saved reading: click **Meter photo** in the row to see it. A meter with no number gets the number read from a photo taken in its own row when you save.

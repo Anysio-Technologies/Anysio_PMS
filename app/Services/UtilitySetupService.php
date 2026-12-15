@@ -55,18 +55,37 @@ class UtilitySetupService
             'opening_reading_date' => $service?->opening_reading_date?->toDateString()];
     }
 
+    /** Smart Scan matches photos by meter number, so one customer's water meters may not share a number. */
+    private static function uniqueMeterNumber(string $managerId, ?string $ignoreId): \Closure
+    {
+        return function (string $attribute, $value, \Closure $fail) use ($managerId, $ignoreId) {
+            $plain = \App\Services\SmartScan\MeterReading::plainSerial($value);
+            if ($plain === '') return;
+            $other = UtilityService::forManagement($managerId)->where('type', 'water')->whereNotNull('meter_number')
+                ->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->get()
+                ->first(fn ($service) => \App\Services\SmartScan\MeterReading::plainSerial($service->meter_number) === $plain);
+            if ($other) $fail('This meter number is already used by the meter of '.$other->location_label.'. Each meter needs its own number for Smart Scan.');
+        };
+    }
+
     public function validateWaterMeter(array $input, ?Model $location = null): array
     {
         if (!self::canManageWaterMeters()) {
             throw ValidationException::withMessages(['water_meter' => 'You have no permission.']);
         }
-        if ($location && ((!empty($input['has_meter'])) || $location->utilityServices()->where('type', 'water')->exists())) $this->waterManager($location);
+        $manager = $location && ((!empty($input['has_meter'])) || $location->utilityServices()->where('type', 'water')->exists()) ? $this->waterManager($location) : null;
+        // Smart Scan matches meter photos by meter number, so customers with the add-on must record it.
+        $owner = $manager ?? get_effective_user();
+        $smartScan = \App\Services\SmartScan\SmartScan::enabledFor($owner);
+        $numberRule = $smartScan ? 'required' : 'nullable';
+        $existing = $location?->utilityServices()->where('type', 'water')->value('id');
         return Validator::make(['water_meter' => $input], [
             'water_meter.has_meter' => ['required', 'boolean'],
-            'water_meter.meter_number' => ['exclude_unless:water_meter.has_meter,1', 'nullable', 'string', 'max:255'],
+            'water_meter.meter_number' => ['exclude_unless:water_meter.has_meter,1', $numberRule, 'string', 'max:255',
+                ...($smartScan ? [self::uniqueMeterNumber($owner->id, $existing)] : [])],
             'water_meter.opening_reading' => ['exclude_unless:water_meter.has_meter,1', 'nullable', 'numeric', 'min:0', 'max:999999999999.999', 'decimal:0,3', 'required_with:water_meter.opening_reading_date'],
             'water_meter.opening_reading_date' => ['exclude_unless:water_meter.has_meter,1', 'nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'required_with:water_meter.opening_reading'],
-        ])->validate()['water_meter'];
+        ], ['water_meter.meter_number.required' => 'Enter the physical meter number. Smart Scan uses it to match meter photos.'])->validate()['water_meter'];
     }
 
     private function waterManager(Model $location): User
@@ -132,14 +151,15 @@ class UtilitySetupService
             $service = UtilityService::whereKey($service->id)->lockForUpdate()->firstOrFail();
             $data = Validator::make($input, [
                 'label' => ['required', 'string', 'max:255'],
-                'meter_number' => ['nullable', 'string', 'max:255'],
+                'meter_number' => [Rule::requiredIf(($input['billing_method'] ?? null) === 'metered' && \App\Services\SmartScan\SmartScan::enabledFor($service->managementUser)), 'nullable', 'string', 'max:255',
+                    ...(\App\Services\SmartScan\SmartScan::enabledFor($service->managementUser) ? [self::uniqueMeterNumber($service->management_user_id, $service->id)] : [])],
                 'billing_method' => ['required', Rule::in(UtilityService::METHODS)],
                 'parent_service_id' => ['nullable', 'ulid'],
                 'opening_reading' => ['nullable', 'numeric', 'min:0', 'max:999999999999.999', 'decimal:0,3', 'required_with:opening_reading_date'],
                 'opening_reading_date' => ['nullable', 'date_format:Y-m-d'],
                 'status' => ['sometimes', Rule::in(UtilityService::STATUSES)],
                 'billing_scope' => ['sometimes', Rule::in(['individual', 'shared'])],
-            ])->validate();
+            ], ['meter_number.required' => 'Enter the physical meter number. Smart Scan uses it to match meter photos.'])->validate();
             // Saving setup confirms the service exists; explicit deactivation remains available.
             $data['status'] = ($data['status'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
             $data['billing_scope'] ??= $service->billing_scope ?? 'individual';
