@@ -57,6 +57,7 @@ abstract class BulkEditRequest extends FormRequest
         return [
             'rows_json' => ['required', 'string', 'max:3145728'],
             'request_key' => ['nullable', 'uuid'],
+            'send_login_invite' => ['nullable', 'boolean'],
             'page' => ['required', 'integer', 'min:1'],
             'rows' => ['required', 'array', 'min:1', 'max:'.$this->maximumRows()],
             'rows.*' => ['required', 'array'],

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Http\Requests\BulkEditRequest;
 use App\Services\BulkOperationService;
+use App\Services\Hub\HubInvitationService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +21,7 @@ trait HandlesBulkOperations
         }
         try {
             $operation = $operations->start($request->input('rows'), $manager, $request->validated('uploads', []),
-                $request->input('request_key') ?: (string) Str::uuid(), $request->integer('page'), $draftKey);
+                $request->input('request_key') ?: (string) Str::uuid(), $request->integer('page'), $draftKey, $request->boolean('send_login_invite'));
         } catch (AuthorizationException $exception) {
             return back()->with('error', 'You have no permission.');
         } catch (ValidationException $exception) {
@@ -65,9 +66,13 @@ trait HandlesBulkOperations
                 ->withErrors($operation->errors ?: ['bulk' => 'Saving failed. Please try again.']);
         }
         $counts = $operation->counts;
+        $invites = $counts['login_invites'] ?? null;
+        $inviteNote = $invites === 'pending'
+            ? 'Login invites are still being sent to the new people with a real email.'
+            : (is_array($invites) ? HubInvitationService::addedSummary($invites) : null);
 
         return redirect()->route($routePrefix.'.index')
-            ->with('success', "Saved: {$counts['created']} new, {$counts['updated']} edited, {$counts['removed']} {$removalLabel}.")
+            ->with('success', trim("Saved: {$counts['created']} new, {$counts['updated']} edited, {$counts['removed']} {$removalLabel}. ".$inviteNote))
             ->with($module.'_bulk_saved', true)->with($module.'_bulk_saved_draft_key', $operation->draft_key);
     }
 }

@@ -66,6 +66,8 @@ Editing never changes a template that is already in use. It saves a new version.
 
 Leases and invoices keep the version they were created with. Only new ones use the new version.
 
+The platform admin's (admin@anysio.com) active **Invoice** and **Receipt** templates are used for subscription invoices and receipts. When the Anysio account is connected, they are also sent to Anysio by themselves each time you save or activate one, so subscription documents look the same in PMS and in Anysio.
+
 ## Choose the active version
 
 Open the preview and tick **Set as Active** to make that version the one used for new documents. Only one version of the same template is active; the template's other versions become inactive.

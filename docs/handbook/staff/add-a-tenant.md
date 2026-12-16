@@ -24,6 +24,7 @@ To add many tenants at once, use [Bulk edit tenants](handbook:staff/bulk-edit-te
 1. Choose the **Tenant Type**: **Individual** or **Corporate**.
 2. Enter the **Full Name**. For a company, this is the company name.
 3. Enter the **Login Email Address**. If you don't know it, tick **Generate Random**.
+   - Tick **Send login invite now** only when the email is really the tenant's. After you save, they get an email to set their Anysio password. See [Invite a tenant or owner to log in](handbook:staff/invite-to-log-in).
 4. Enter the **Tenant Phone**, such as 0123456789.
 
 ![The Create Tenant form](tenant-form.png)

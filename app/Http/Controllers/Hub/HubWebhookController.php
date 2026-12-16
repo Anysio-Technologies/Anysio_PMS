@@ -29,6 +29,7 @@ class HubWebhookController extends Controller
             'user.updated' => $sync->syncUser($data),
             'subscription.updated' => $sync->syncSubscription($data),
             'organisation.updated' => $sync->syncOrganisation($data),
+            'invoice.updated' => $sync->syncInvoice($data),
             default => null,
         };
 

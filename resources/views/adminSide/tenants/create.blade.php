@@ -56,6 +56,7 @@
                                 <x-form.text-input type="email" name="email" id="email_input" value="{{ old('email') }}" placeholder="example@mail.com" class="block w-full transition-all" />
                                 <p id="helper_text" class="mt-2 text-xs text-gray-500 italic">Click generate random if you do not know user email.</p>
                                 <x-form.input-error :messages="$errors->get('email')" class="mt-1" />
+                                <x-hub.send-invite-checkbox class="mt-3" />
                             </div>
                         </div>
                     </div>

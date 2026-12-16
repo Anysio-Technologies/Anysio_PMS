@@ -141,6 +141,9 @@ class TenantBulkService implements \App\Contracts\BulkSaveHandler
                     if (! $user->exists || $user->isDirty()) {
                         $user->save();
                     }
+                    if ($user->wasRecentlyCreated) {
+                        $counts['new_user_ids'][] = $user->id;
+                    }
 
                     $personal = $row['type'] === 'individual';
                     $rowUploads = $uploads[$row['uploadKey'] ?? ''] ?? [];

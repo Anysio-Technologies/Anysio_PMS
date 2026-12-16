@@ -18,12 +18,14 @@ use App\Traits\RoleBasedDataTrait;
 use App\Services\FileService;
 use App\Services\BankAccountService;
 use App\Services\CompanyService;
+use App\Services\Hub\HubInvitationService;
 use App\Models\Lease;
 use App\Models\Invoice;
 
 class TenantsController extends Controller
 {
     use RoleBasedDataTrait;
+    use \App\Http\Controllers\Concerns\HandlesBulkOperations;
 
     public const IC_DOCUMENT_RULES = 'nullable|file|max:2048|mimes:jpeg,png,jpg,gif,pdf|mimetypes:image/jpeg,image/png,image/gif,application/pdf';
 
@@ -357,7 +359,7 @@ class TenantsController extends Controller
         $effectiveUser = get_effective_user();
         $effectiveUserId = $effectiveUser ? $effectiveUser->id : Auth::id();
 
-        return DB::transaction(function () use ($request, $fileService, $bankAccountService, $effectiveUserId, $canModifyBankDetails, $companyService) {
+        $user = DB::transaction(function () use ($request, $fileService, $bankAccountService, $effectiveUserId, $canModifyBankDetails, $companyService) {
 
             // 4. 创建租客 User 账号
             $user = User::create([
@@ -442,8 +444,15 @@ class TenantsController extends Controller
                 }
             }
 
-            return redirect()->route('admin.tenants.index')->with('success', 'Tenant created successfully');
+            return $user;
         });
+
+        // After the commit, so the record stays even when the hub cannot be reached.
+        $inviteNote = $request->boolean('send_login_invite')
+            ? HubInvitationService::addedSummary(app(HubInvitationService::class)->inviteAdded([$user]))
+            : null;
+
+        return redirect()->route('admin.tenants.index')->with('success', trim('Tenant created successfully. '.$inviteNote));
     }
 
     /**

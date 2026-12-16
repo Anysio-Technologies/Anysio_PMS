@@ -4,6 +4,9 @@ namespace App\Services\Hub;
 
 use App\Models\Company;
 use App\Models\CompanyUser;
+use App\Models\DocumentTemplate;
+use App\Models\Invoice;
+use App\Models\Payment;
 use App\Models\RefCodePackage;
 use App\Models\User;
 use App\Models\UserManagement;
@@ -114,6 +117,75 @@ class HubAccountSync
                 'discount_rate' => (int) ($subscription['discount_rate'] ?? 0),
                 'tot_price' => $package?->price ?? $management->tot_price,
             ])->save();
+        });
+    }
+
+    /**
+     * Keep a copy of a hub subscription invoice, so PMS can show it, preview it and take a receipt for it.
+     * The hub stays the record: payments are approved, rejected, recorded or voided there.
+     */
+    public function syncInvoice(array $hubInvoice): void
+    {
+        if (($hubInvoice['product'] ?? null) !== 'pms') {
+            return;
+        }
+        $user = User::where('hub_user_id', $hubInvoice['user_id'])->first();
+        if (! $user) {
+            return; // the account holder has not signed in to PMS yet
+        }
+
+        DB::transaction(function () use ($hubInvoice, $user) {
+            $invoice = Invoice::withTrashed()->whereKey($hubInvoice['id'])->lockForUpdate()->first();
+            if ($invoice && $invoice->user_id !== $user->id) {
+                return; // never move an invoice to another account
+            }
+            if (! $invoice) {
+                $invoice = new Invoice;
+                $invoice->id = $hubInvoice['id'];
+                $invoice->document_template_id = DocumentTemplate::where('category', 'invoice')->where('status', 'active')
+                    ->whereHas('user', fn ($query) => $query->where('email', 'admin@anysio.com'))->value('id');
+            }
+            $management = UserManagement::where('user_id', $user->id)->first();
+
+            $invoice->fill([
+                'context' => Invoice::CONTEXT_SUBSCRIPTION,
+                'type' => Invoice::TYPE_SUBSCRIPTION,
+                'billable_type' => UserManagement::class,
+                'billable_id' => $management?->id ?? $invoice->billable_id,
+                'user_id' => $user->id,
+                'invoice_no' => $hubInvoice['invoice_no'],
+                'period' => $hubInvoice['period'] ?? Carbon::parse($hubInvoice['created_at'] ?? now())->toDateString(),
+                'due_date' => $hubInvoice['due_date'],
+                'total_amount' => (int) $hubInvoice['total_amount'],
+                'amount_paid' => (int) $hubInvoice['amount_paid'],
+                'amount_balance' => (int) $hubInvoice['amount_balance'],
+                'status' => match ($hubInvoice['status']) {
+                    'paid' => Invoice::STATUS_PAID,
+                    'partial' => Invoice::STATUS_PARTIAL,
+                    'void' => Invoice::STATUS_VOID,
+                    default => Invoice::STATUS_UNPAID,
+                },
+            ]);
+            if ($invoice->trashed()) {
+                $invoice->deleted_at = null;
+            }
+            $invoice->save();
+
+            $item = $invoice->items()->oldest()->first();
+            $itemData = ['description' => $hubInvoice['description'], 'amount' => (int) $hubInvoice['total_amount']];
+            $item ? $item->update($itemData) : $invoice->items()->create($itemData + ['fee_type_id' => null]);
+
+            // Receipts uploaded here carry the same id on the hub; show the admin's decision on them.
+            foreach ($hubInvoice['payments'] ?? [] as $hubPayment) {
+                if (! in_array($hubPayment['status'], ['approved', 'rejected'], true)) {
+                    continue;
+                }
+                Payment::whereKey($hubPayment['id'])->where('invoice_id', $invoice->id)->where('status', 'pending')->update([
+                    'status' => $hubPayment['status'],
+                    'reviewed_at' => isset($hubPayment['reviewed_at']) ? Carbon::parse($hubPayment['reviewed_at']) : now(),
+                    'rejection_reason' => $hubPayment['status'] === 'rejected' ? $hubPayment['remarks'] : null,
+                ]);
+            }
         });
     }
 

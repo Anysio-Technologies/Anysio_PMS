@@ -47,6 +47,7 @@
                             />
                             <p id="helper_text" class="mt-2 text-xs text-gray-500 italic">If random is selected, a temporary password will also be generated.</p>
                             <x-form.input-error :messages="$errors->get('email')" class="mt-1" />
+                            <x-hub.send-invite-checkbox class="mt-3" />
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">

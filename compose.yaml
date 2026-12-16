@@ -19,6 +19,9 @@ x-pms-app: &pms-app
   image: anysio-pms/app:php${PHP_VERSION:-8.4}
   volumes:
     - .:/var/www/html
+    # vendor/ lives in a Linux volume: reading 8,000+ library files from the Windows folder made every page take 20-30 s.
+    # After changing composer.json run: docker compose exec app composer install
+    - pms-vendor:/var/www/html/vendor
     - ./docker/certs:/etc/ssl/anysio:ro
   environment:
     # These override .env inside the containers only, so the same .env still works on XAMPP.
@@ -135,3 +138,4 @@ networks:
 
 volumes:
   pms-mysql:
+  pms-vendor:

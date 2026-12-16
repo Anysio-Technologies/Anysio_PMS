@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Gate;
 use App\Services\{BankAccountService, CompanyService, OwnerIdentityValidator};
+use App\Services\Hub\HubInvitationService;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Storage;
@@ -100,7 +101,7 @@ class OwnersController extends Controller
         $uploads = [];
 
         try {
-            DB::transaction(function () use ($request, $data, &$uploads) {
+            $user = DB::transaction(function () use ($request, $data, &$uploads) {
                 $managerId = get_effective_user()?->id ?? Auth::id();
                 $identity = app(OwnerIdentityValidator::class);
                 $identity->lockAccounts([$managerId]);
@@ -121,6 +122,8 @@ class OwnersController extends Controller
 
                 $this->saveAdditionalPhones($request, $owner);
                 $this->saveOptionalDetails($request, $user, $uploads);
+
+                return $user;
             });
         } catch (\Throwable $exception) {
             $this->removeUploadedFiles($uploads);
@@ -132,7 +135,12 @@ class OwnersController extends Controller
                 ->with('error', 'Unable to create owner. Please try again.');
         }
 
-        return redirect()->route('admin.owners.index')->with('success', 'Owner created successfully.');
+        // After the commit, so the record stays even when the hub cannot be reached.
+        $inviteNote = $request->boolean('send_login_invite')
+            ? HubInvitationService::addedSummary(app(HubInvitationService::class)->inviteAdded([$user]))
+            : null;
+
+        return redirect()->route('admin.owners.index')->with('success', trim('Owner created successfully. '.$inviteNote));
     }
 
     public function edit(Owners $owner)

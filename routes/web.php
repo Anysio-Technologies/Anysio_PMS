@@ -20,8 +20,16 @@ Route::middleware(['auth', 'can:super-admin'])->group(function () {
     Route::post('/user/verify-password', [UserController::class, 'verifyPassword'])->name('user.verify-password');
 });
 
+// "Share invite link": the person opens it without an account, so it sits outside the auth group.
+Route::middleware('throttle:20,1')->group(function () {
+    Route::get('invite/{token}', [\App\Http\Controllers\AccountInviteLinkController::class, 'show'])->name('invite.show');
+    Route::post('invite/{token}', [\App\Http\Controllers\AccountInviteLinkController::class, 'accept'])->name('invite.accept');
+});
+
 // 2. 登录后的基础路由
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('tenants/{tenant}/invite-link', [\App\Http\Controllers\AccountInviteLinkController::class, 'tenant'])->middleware('throttle:10,1')->name('invite-link.tenant');
+    Route::post('owners/{owner}/invite-link', [\App\Http\Controllers\AccountInviteLinkController::class, 'owner'])->middleware('throttle:10,1')->name('invite-link.owner');
     
     //Route::get('/dashboard', function () {
     //    return view('dashboard');

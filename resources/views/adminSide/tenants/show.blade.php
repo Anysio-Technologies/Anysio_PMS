@@ -46,6 +46,9 @@
 
                 <div class="flex items-center gap-3">
                     @canany(['super-admin', 'tenant.edit'])
+                    @if ($tenant->user)
+                    <x-account.invite-link-button :user="$tenant->user" :action="route('invite-link.tenant', $tenant)" />
+                    @endif
                     <x-hub.invite-button :user="$tenant->user" :action="\App\Services\Hub\HubMode::enabled() ? route('hub.invite.tenant', $tenant) : ''" />
                     @endcanany
                     @canany(['super-admin', 'tenant.edit'])

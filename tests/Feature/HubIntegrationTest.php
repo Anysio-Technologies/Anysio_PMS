@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -175,12 +176,204 @@ class HubIntegrationTest extends TestCase
         Http::assertSent(fn ($request) => $request->url() === 'https://hub.test/api/v1/accounts/invite' && $request['email'] === 'owner@mail.test');
     }
 
+    public function test_ticked_invites_for_new_people_skip_placeholders_and_survive_a_hub_failure(): void
+    {
+        Http::fake([
+            'hub.test/oauth/token' => Http::response(['access_token' => 'client-token', 'expires_in' => 3600]),
+            'hub.test/api/v1/accounts/invite' => fn ($request) => $request['email'] === 'down@mail.test'
+                ? Http::response(['message' => 'Server error'], 500)
+                : Http::response(['user' => ['id' => 'HUB-'.$request['email']], 'created' => true], 201),
+        ]);
+        $real = $this->user('01REAL', 'real@mail.test', 'tenant');
+        $placeholder = $this->user('01PLACE', 'tenant_1@anysio.local', 'tenant');
+        $down = $this->user('01DOWN', 'down@mail.test', 'owner');
+
+        $result = app(HubInvitationService::class)->inviteAdded([$real, $placeholder, $down]);
+
+        $this->assertSame(['sent' => 1, 'skipped' => 1, 'failed' => 1], $result);
+        $this->assertSame('HUB-real@mail.test', $real->fresh()->hub_user_id);
+        $this->assertNull($placeholder->fresh()->hub_user_id);
+        $this->assertNotNull($down->fresh(), 'A failed invite never removes the person.');
+        Http::assertNotSent(fn ($request) => ($request['email'] ?? null) === 'tenant_1@anysio.local');
+        $this->assertSame('Login invites: 1 sent, 1 skipped (no real email), 1 could not be sent.', HubInvitationService::addedSummary($result));
+        $this->assertStringContainsString('Share invite link', HubInvitationService::addedSummary(['sent' => 0, 'skipped' => 1, 'failed' => 0]));
+        $this->assertStringContainsString('Resend login invite', HubInvitationService::addedSummary(['sent' => 0, 'skipped' => 0, 'failed' => 1]));
+        $this->assertNull(HubInvitationService::addedSummary(['sent' => 0, 'skipped' => 0, 'failed' => 0]));
+    }
+
+    public function test_hub_invoices_are_copied_and_a_receipt_uploaded_here_goes_to_the_hub(): void
+    {
+        $this->createBillingTables();
+        Storage::fake('local');
+        $this->mock(\App\Services\NotificationService::class)->shouldReceive('invoiceCreated')->once(); // the account holder is told
+        $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin', hubId: 'HUB-AGENT');
+        $invoice = ['id' => '01HUBINV', 'product' => 'pms', 'subscription_id' => '01SUB', 'user_id' => 'HUB-AGENT', 'invoice_no' => 'SUB-0007',
+            'description' => 'Anysio PMS - Monthly', 'period' => '2026-12-15', 'due_date' => '2026-12-22', 'total_amount' => 9900,
+            'amount_paid' => 0, 'amount_balance' => 9900, 'status' => 'unpaid', 'paid_at' => null, 'created_at' => now()->toIso8601String(), 'payments' => []];
+
+        $this->postWebhook(json_encode(['id' => 'evt-inv-1', 'event' => 'invoice.updated', 'data' => $invoice]))->assertOk();
+        $copy = \App\Models\Invoice::findOrFail('01HUBINV');
+        $this->assertSame(['subscription', '01AGENT', 'SUB-0007', 9900, 'unpaid'], [$copy->context, $copy->user_id, $copy->invoice_no, $copy->amount_balance, $copy->status]);
+        $this->assertSame('Anysio PMS - Monthly', $copy->items()->sole()->description);
+
+        // The receipt reaches the hub first, under the same id as here.
+        Http::fake([
+            'hub.test/oauth/token' => Http::response(['access_token' => 'client-token', 'expires_in' => 3600]),
+            'hub.test/api/v1/accounts/HUB-AGENT/invoices/01HUBINV/payments' => Http::response(['payment' => ['id' => 'x', 'status' => 'pending']], 201),
+        ]);
+        $this->actingAs($agent);
+        $payment = app(\App\Services\PaymentService::class)->submitReceipt($copy, $agent, [
+            'attachment' => \Illuminate\Http\UploadedFile::fake()->createWithContent('receipt.pdf', '%PDF-1.4 receipt'), 'transaction_ref' => 'MBB123',
+        ]);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/invoices/01HUBINV/payments')
+            && collect($request->data())->contains(fn ($part) => ($part['name'] ?? null) === 'id' && $part['contents'] === $payment->id));
+        $this->assertSame('pending', $payment->status);
+
+        // The admin approves it on the hub; the copy and the receipt follow.
+        $paid = ['amount_paid' => 9900, 'amount_balance' => 0, 'status' => 'paid', 'payments' => [
+            ['id' => $payment->id, 'amount' => 9900, 'method' => 'bank_transfer', 'reference' => 'MBB123', 'status' => 'approved', 'reviewed_at' => now()->toIso8601String(), 'remarks' => null],
+        ]] + $invoice;
+        $this->postWebhook(json_encode(['id' => 'evt-inv-2', 'event' => 'invoice.updated', 'data' => $paid]))->assertOk();
+        $this->assertSame(['paid', 0], [$copy->fresh()->status, $copy->fresh()->amount_balance]);
+        $this->assertSame('approved', $payment->fresh()->status);
+        $this->assertSame(1, \App\Models\Invoice::count());
+    }
+
+    public function test_a_receipt_is_not_kept_when_the_hub_cannot_take_it(): void
+    {
+        $this->createBillingTables();
+        Storage::fake('local');
+        $this->mock(\App\Services\NotificationService::class)->shouldIgnoreMissing();
+        $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin', hubId: 'HUB-AGENT');
+        $copy = new \App\Models\Invoice(['context' => 'subscription', 'type' => 'subscription', 'user_id' => '01AGENT', 'invoice_no' => 'SUB-1',
+            'period' => '2026-12-01', 'due_date' => '2026-12-08', 'total_amount' => 9900, 'amount_paid' => 0, 'amount_balance' => 9900, 'status' => 'unpaid']);
+        $copy->save();
+        Http::fake([
+            'hub.test/oauth/token' => Http::response(['access_token' => 'client-token', 'expires_in' => 3600]),
+            'hub.test/api/v1/accounts/*' => Http::response(['message' => 'A receipt for this invoice is already waiting for review.'], 422),
+        ]);
+        $this->actingAs($agent);
+
+        try {
+            app(\App\Services\PaymentService::class)->submitReceipt($copy, $agent, ['attachment' => \Illuminate\Http\UploadedFile::fake()->createWithContent('r.pdf', '%PDF-1.4 receipt')]);
+            $this->fail('The receipt must not be kept here when the hub refused it.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('already waiting for review', $exception->errors()['attachment'][0]);
+        }
+        $this->assertSame(0, \App\Models\Payment::count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_platform_admin_invoice_and_receipt_templates_are_sent_to_the_hub(): void
+    {
+        $this->createBillingTables();
+        $admin = $this->user('01ADMIN', 'admin@anysio.com', 'admin');
+        $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin');
+        $template = fn (User $owner, string $category, string $html) => \App\Models\DocumentTemplate::create([
+            'user_id' => $owner->id, 'category' => $category, 'title' => ucfirst($category), 'version' => '1.0.0', 'html_template' => $html, 'status' => 'active']);
+
+        \Illuminate\Support\Facades\Queue::fake();
+        $template($agent, 'invoice', '<p>agent</p>');
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+        $invoice = $template($admin, 'invoice', '<p>{{ invoice_no }}</p>');
+        $template($admin, 'agreement', '<p>lease</p>');
+        $receipt = $template($admin, 'receipt', '<p>{{ receipt_no }}</p>');
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\PushDocumentTemplatesToHub::class);
+
+        Http::fake([
+            'hub.test/oauth/token' => Http::response(['access_token' => 'client-token', 'expires_in' => 3600]),
+            'hub.test/api/v1/document-templates' => Http::response(['active' => ['invoice' => $invoice->id, 'receipt' => $receipt->id]]),
+        ]);
+        (new \App\Jobs\PushDocumentTemplatesToHub)->handle(app(\App\Services\Hub\HubDocumentTemplates::class));
+
+        Http::assertSent(function ($request) use ($invoice, $receipt) {
+            if ($request->method() !== 'PUT') {
+                return false;
+            }
+            $sent = collect($request->data()['templates'])->pluck('html', 'id')->all();
+
+            ksort($sent);
+            $expected = [$invoice->id => '<p>{{ invoice_no }}</p>', $receipt->id => '<p>{{ receipt_no }}</p>'];
+            ksort($expected);
+
+            return $sent === $expected && $request->data()['issuer']['name'] === \App\Services\InvoiceService::PLATFORM_ISSUER['name'];
+        });
+        $this->artisan('hub:push-templates')->expectsOutputToContain('Sent 2 template(s) to the hub.')->assertSuccessful();
+    }
+
     public function test_placeholder_emails_cannot_be_invited(): void
     {
         $tenant = $this->user('01TENANT', 'tenant_1@anysio.local', 'tenant');
 
         $this->expectException(ValidationException::class);
         app(HubInvitationService::class)->invite($tenant);
+    }
+
+    public function test_an_ic_number_alone_never_gives_access(): void
+    {
+        $this->createClaimTables();
+        $this->user('01TENANT', 'tenant@mail.test', 'tenant');
+        DB::table('tenants')->insert(['id' => '01T', 'user_id' => '01TENANT', 'ic_number' => '900101011234']);
+        $attacker = ['name' => 'Attacker', 'email' => 'attacker@mail.test', 'password' => 'password123', 'password_confirmation' => 'password123', 'terms' => '1'];
+
+        $this->post('/register', $attacker + ['role' => 'tenant', 'tenant_ic' => '900101011234'])->assertSessionHasErrors('role');
+        $this->post('/register', $attacker + ['role' => 'owner', 'has_agent' => 'yes', 'ic' => '900101011234'])->assertSessionHasErrors('role');
+
+        $this->assertGuest();
+        $this->assertSame('tenant@mail.test', User::findOrFail('01TENANT')->email);
+        $this->assertDatabaseMissing('users', ['email' => 'attacker@mail.test']);
+        Http::assertNothingSent();
+    }
+
+    public function test_an_agent_shares_a_one_time_invite_link_and_the_person_enters_their_own_email(): void
+    {
+        $this->fakeInvite();
+        $this->createClaimTables();
+        $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin');
+        $agent->forceFill(['account_permissions' => ['tenant.edit', 'owner.edit']])->save();
+        $this->user('01TENANT', 'tenant_1@anysio.local', 'tenant');
+        $this->user('01OTHER', 'tenant_2@anysio.local', 'tenant');
+        DB::table('tenants')->insert([
+            ['id' => '01J00000000000000000000001', 'user_id' => '01TENANT', 'created_by' => '01AGENT', 'phone' => '012-345 6789', 'ic_number' => '111'],
+            ['id' => '01J00000000000000000000002', 'user_id' => '01OTHER', 'created_by' => '01SOMEONE', 'phone' => null, 'ic_number' => '222'],
+        ]);
+
+        $this->actingAs($agent)->post('/tenants/01J00000000000000000000002/invite-link')->assertNotFound();
+        $invite = $this->actingAs($agent)->post('/tenants/01J00000000000000000000001/invite-link')->assertRedirect()->assertSessionHas('invite_link')->getSession()->get('invite_link');
+        $this->assertSame('60123456789', $invite['whatsapp']);
+        $path = parse_url($invite['url'], PHP_URL_PATH);
+        Auth::logout();
+
+        $this->get($path)->assertOk()->assertSee('Hi Person');
+        $this->post($path, ['email' => 'someone@anysio.local'])->assertSessionHasErrors('email');
+        $this->post($path, ['email' => 'agent@mail.test'])->assertSessionHasErrors('email');
+        $this->post($path, ['email' => 'Tenant@Mail.test'])->assertRedirect($path)->assertSessionHas('invite_sent', 'tenant@mail.test');
+
+        $tenant = User::findOrFail('01TENANT');
+        $this->assertSame(['tenant@mail.test', 'HUB-tenant@mail.test', null], [$tenant->email, $tenant->hub_user_id, $tenant->invite_token_hash]);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/accounts/invite') && $request['email'] === 'tenant@mail.test');
+
+        // The link works once.
+        $this->post($path, ['email' => 'attacker@mail.test'])->assertRedirect($path)->assertSessionMissing('invite_sent');
+        $this->get($path)->assertOk()->assertSee('This link has expired');
+        $this->assertSame('tenant@mail.test', $tenant->fresh()->email);
+    }
+
+    public function test_an_invite_link_expires_and_a_new_one_cancels_the_old_one(): void
+    {
+        $this->fakeInvite();
+        $tenant = $this->user('01TENANT', 'tenant_1@anysio.local', 'tenant');
+        $links = app(\App\Services\AccountInviteLinkService::class);
+
+        $first = parse_url($links->create($tenant), PHP_URL_PATH);
+        $second = parse_url($links->create($tenant), PHP_URL_PATH);
+        $this->get($first)->assertSee('This link has expired');
+        $this->get($second)->assertSee('Hi Person');
+
+        $this->travel(8)->days();
+        $this->post($second, ['email' => 'late@mail.test'])->assertSessionMissing('invite_sent');
+        $this->assertSame('tenant_1@anysio.local', $tenant->fresh()->email);
+        Http::assertNothingSent();
     }
 
     public function test_hub_owned_edits_are_blocked(): void
@@ -204,6 +397,25 @@ class HubIntegrationTest extends TestCase
         $this->get('/login');
 
         return $this->get('/auth/hub/callback?code=abc&state='.session('hub.oauth.state'));
+    }
+
+    private function fakeInvite(): void
+    {
+        Http::fake([
+            'hub.test/oauth/token' => Http::response(['access_token' => 'client-token', 'expires_in' => 3600]),
+            'hub.test/api/v1/accounts/invite' => fn ($request) => Http::response(['user' => ['id' => 'HUB-'.$request['email']], 'created' => true], 201),
+        ]);
+    }
+
+    private function createClaimTables(): void
+    {
+        Schema::create('tenants', function (Blueprint $t) {
+            $t->string('id')->primary(); $t->string('user_id'); $t->string('owner_id')->nullable(); $t->string('created_by')->nullable();
+            $t->string('phone')->nullable(); $t->string('ic_number')->nullable(); $t->timestamps();
+        });
+        Schema::create('owners', function (Blueprint $t) {
+            $t->string('id')->primary(); $t->string('user_id'); $t->string('agent_id')->nullable(); $t->string('phone')->nullable(); $t->string('ic_number')->nullable(); $t->timestamps();
+        });
     }
 
     private function fakeHub(array $me): void
@@ -254,6 +466,31 @@ class HubIntegrationTest extends TestCase
         });
     }
 
+    private function createBillingTables(): void
+    {
+        Schema::create('document_templates', function (Blueprint $t) {
+            $t->ulid('id')->primary(); $t->ulid('user_id')->nullable(); $t->string('category'); $t->string('status');
+            foreach (['parent_id', 'created_by', 'title', 'version', 'details', 'html_template', 'is_system_default'] as $c) { $t->text($c)->nullable(); }
+            $t->softDeletes(); $t->timestamps();
+        });
+        Schema::create('invoices', function (Blueprint $t) {
+            $t->ulid('id')->primary();
+            foreach (['parent_id', 'context', 'billable_type', 'billable_id', 'lease_id', 'maintenance_id', 'user_id', 'billed_to', 'invoice_no',
+                'document_template_id', 'type', 'remarks', 'settlement_refund_id', 'adjustment_reason'] as $c) { $t->string($c)->nullable(); }
+            $t->date('period')->nullable(); $t->date('due_date')->nullable();
+            foreach (['total_amount', 'amount_paid', 'amount_balance'] as $c) { $t->unsignedBigInteger($c)->default(0); }
+            $t->string('status')->default('unpaid'); $t->softDeletes(); $t->timestamps();
+        });
+        Schema::create('invoice_items', function (Blueprint $t) {
+            $t->ulid('id')->primary(); $t->string('invoice_id'); $t->string('lease_charge_id')->nullable(); $t->string('fee_type_id')->nullable();
+            $t->string('description'); $t->unsignedBigInteger('amount'); $t->timestamps();
+        });
+        Schema::create('payments', function (Blueprint $t) {
+            $t->ulid('id')->primary(); $t->string('invoice_id'); $t->string('submitted_by'); $t->string('receipt_path'); $t->string('transaction_ref')->nullable();
+            $t->string('status')->default('pending'); $t->string('reviewed_by')->nullable(); $t->timestamp('reviewed_at')->nullable(); $t->text('rejection_reason')->nullable(); $t->timestamps();
+        });
+    }
+
     private function createTables(): void
     {
         Schema::create('users', function (Blueprint $t) {
@@ -261,6 +498,7 @@ class HubIntegrationTest extends TestCase
             $t->string('password'); $t->string('role')->default('tenant'); $t->string('status')->default('active');
             $t->json('account_permissions')->nullable(); $t->timestamp('passkey_prompted_at')->nullable();
             $t->timestamp('email_verified_at')->nullable(); $t->rememberToken(); $t->softDeletes(); $t->timestamps();
+            $t->string('invite_token_hash', 64)->nullable()->unique(); $t->timestamp('invite_expires_at')->nullable();
         });
         Schema::create('ref_code_packages', function (Blueprint $t) {
             $t->ulid('id')->primary(); $t->string('ref_code')->unique(); $t->string('name'); $t->string('price_mode');

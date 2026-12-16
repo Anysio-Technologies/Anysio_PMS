@@ -43,8 +43,9 @@ Click **Remove** on a row, or **Undo** to keep it.
 
 ## Save
 
-1. Click **Save Changes**. A window shows the progress.
-2. You can click **Continue in background** and keep working.
+1. To invite the new tenants to log in, tick **Send login invite now** next to **Save Changes**. Only the tenants you add in this save get an email, and only those with a real email. Tick it only when the emails are really theirs.
+2. Click **Save Changes**. A window shows the progress.
+3. You can click **Continue in background** and keep working.
 
 All changes are saved together. If one row fails, nothing is saved and the errors are shown in the grid. **Discard Changes** throws away everything you changed.
 

@@ -164,6 +164,9 @@ class OwnerBulkService implements BulkSaveHandler
                         if (! $user->exists || $user->isDirty()) {
                             $user->save();
                         }
+                        if ($user->wasRecentlyCreated) {
+                            $counts['new_user_ids'][] = $user->id;
+                        }
                         $data = [];
                         foreach (['phone' => 'phone', 'ic' => 'ic_number', 'gender' => 'gender', 'address' => 'address', 'postcode' => 'postcode', 'city' => 'city', 'state' => 'state'] as $input => $column) {
                             if (array_key_exists($input, $row)) {

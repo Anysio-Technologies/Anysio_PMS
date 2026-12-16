@@ -26,6 +26,7 @@ Changes made after Update 4. Not on the server yet.
 - **After picture:** images/update-5/maintenance-create-invoice-after.png
 
 ### 3. Fill water readings from meter photos (Smart Scan)
+- **Category:** Water & Utilities
 - **Type:** New
 - **Page or module:** Utilities (Water Reading Entry)
 - **Show to:** Management User
@@ -34,6 +35,7 @@ Changes made after Update 4. Not on the server yet.
 - **After picture:** images/update-5/smart-scan-meter-photos-after.png
 
 ### 4. Smart Scan add-on switch
+- **Category:** Settings
 - **Type:** New
 - **Page or module:** Administration (Edit Manager)
 - **Show to:** System Admin
@@ -42,9 +44,49 @@ Changes made after Update 4. Not on the server yet.
 - **After picture:** images/update-5/smart-scan-add-on-switch-after.png
 
 ### 5. Fill payments from tenants' receipts (Smart Scan)
+- **Category:** Payment & Wallet
 - **Type:** New
 - **Page or module:** Billing (Record Payment)
 - **Show to:** Management User
 - **Details:** When a tenant has uploaded a payment proof, **Record Payment** now shows it beside the payment details. Accounts with the **Smart Scan** add-on also get the details read from it: the payment date, method and reference number are filled in, and Anysio checks that the amount equals the invoice balance, that the transfer was successful, the payment date, and that the same receipt was not sent before for another payment. Failed checks are marked in red. Compare the values with the proof before you click **Confirm Payment**. Smart Scan can't tell an edited or fake receipt from a real one, so still check that the money has reached your bank account. Accounts without the add-on see Smart Scan locked.
 - **Before picture:** images/update-5/smart-scan-receipts-before.png
 - **After picture:** images/update-5/smart-scan-receipts-after.png
+
+### 6. Safer registration for tenants and owners
+- **Category:** Account
+- **Type:** Fixed
+- **Page or module:** Register
+- **Show to:** Management User, Tenant, Owner
+- **Details:** Anyone who knew a tenant's or owner's IC number could sign up with it on **Register** and take over their account. Tenants, and owners with an agent, no longer enter an IC number there: the page asks them to get an invite link from their agent or owner.
+- **Before picture:** images/update-5/register-ic-number-before.png
+- **After picture:** images/update-5/register-ic-number-after.png
+
+### 7. Share an invite link with a tenant or owner
+- **Category:** Account
+- **Type:** New
+- **Page or module:** Tenant Details, Owner Details
+- **Show to:** Management User
+- **Details:** Don't know a tenant's or owner's email? Click **Share invite link** on their page, then **Send on WhatsApp** or **Copy link**. They open the link, enter their own email, and get an email to set their password. The link works once and expires after 7 days; making a new link cancels the old one.
+- **After picture:** images/update-5/share-invite-link-after.png
+
+### 8. Invite tenants and owners to log in when you add them
+- **Category:** Account
+- **Type:** New
+- **Page or module:** Add Tenant, Add Owner, Bulk Edit Tenants, Bulk Edit Owners
+- **Show to:** Management User
+- **Details:** When you add a tenant or owner with their real email, tick **Send login invite now** and they get an email to set their Anysio password. In **Bulk Edit**, the tick is next to **Save Changes** and invites only the new people in that save. Made-up emails are skipped, and if an invite cannot be sent the person is still saved: use **Resend login invite** on their page.
+- **After picture:** images/update-5/send-login-invite-after.png
+
+### 9. Subscription receipts are checked by Anysio
+- **Category:** Subscription
+- **Type:** Improved
+- **Page or module:** Subscription payment window
+- **Show to:** Management User
+- **Details:** Your subscription invoices now come from your Anysio account and show in PMS as before, including the ones you already paid. Pay and upload your receipt in the PMS payment window as usual: it goes straight to Anysio for checking. Once it is approved, the invoice turns **Paid** and your subscription is renewed by itself. If a receipt cannot be sent, PMS tells you and you can try again.
+
+### 10. Anysio prints subscription documents with your templates
+- **Category:** Subscription
+- **Type:** Improved
+- **Page or module:** Document Templates
+- **Show to:** System Admin
+- **Details:** The active **Invoice** and **Receipt** templates of admin@anysio.com are now also used by the Anysio account, so a subscription invoice or receipt looks the same in PMS and in Anysio. When you save or activate one of these templates, Anysio gets the new version by itself. Invoices and receipts already issued keep the layout they were issued with.

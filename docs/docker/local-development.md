@@ -175,6 +175,11 @@ docker compose exec app php artisan optimize:clear
 docker compose exec app php artisan migrate:status
 ```
 
+`composer install` fills the `pms-vendor` volume: inside Docker, `vendor/` is kept there, not in the
+Windows folder, so pages load in about a second instead of 20-30 s. Run it again after every
+change to `composer.json` or `composer.lock` (for example after `git pull`). The `vendor` folder in
+Windows is not used by Docker; keep it only if XAMPP or your editor needs it.
+
 Run `docker compose exec app php artisan migrate` only if `migrate:status` shows **Pending**
 migrations you expect.
 
@@ -266,8 +271,10 @@ To return to Docker: stop XAMPP Apache and MySQL, then `docker compose up -d`.
   certificates again (step 4), then `docker compose restart app`.
 - **Build fails on `mkcert-rootCA.crt`**: step 4 was skipped; the file must exist in `docker\certs`.
 - **Pages slower than XAMPP**: Docker reads files from the Windows drive through WSL 2, which adds
-  time to each request. OPcache is on in Docker (it was off in XAMPP), which usually makes up for it.
-  If it is still slow, the fastest option is keeping the projects inside WSL
+  time to each request. That is why `vendor/` lives in the `pms-vendor` volume and OPcache checks
+  for changed PHP files at most every 2 seconds (`docker/app/php.ini`).
+- **Class not found after `git pull`**: a package was added; run `docker compose exec app composer install`.
+- **Still slow**: check that `docker compose exec app ls vendor` lists packages. If it is still slow, the fastest option is keeping the projects inside WSL
   (`\\wsl.localhost\Ubuntu\home\<you>\...`); ask before moving them, because the local-copy path
   used for Claude changes would change too.
 - **Emails don't arrive**: they all go to Mailpit on purpose (http://localhost:8025).

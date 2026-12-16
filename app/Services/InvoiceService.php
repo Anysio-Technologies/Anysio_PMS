@@ -9,6 +9,14 @@ use Illuminate\Support\HtmlString;
 
 class InvoiceService
 {
+    /** Who issues subscription and other platform invoices; the Anysio hub prints the same (HubDocumentTemplates). */
+    public const PLATFORM_ISSUER = [
+        'name' => 'Anysio Technologies',
+        'phone' => '01110880912',
+        'email' => 'kaifengchoong@gmai.com',
+        'registration_no' => '202603205756',
+    ];
+
     public function __construct(
         private readonly PaymentProcessor $paymentProcessor,
         private readonly WalletService $walletService,
@@ -693,10 +701,7 @@ class InvoiceService
             $companyNo  = $getCompanyNo($manager);
         } else {
             // 平台發票 (買 Package 等無租約的情境)
-            $ownerName  = 'Anysio Technologies';
-            $ownerPhone = '01110880912';         
-            $ownerEmail = 'kaifengchoong@gmai.com';    
-            $companyNo  = '202603205756';           
+            ['name' => $ownerName, 'phone' => $ownerPhone, 'email' => $ownerEmail, 'registration_no' => $companyNo] = self::PLATFORM_ISSUER;
         }
 
         // 4. 處理 Property 詳情

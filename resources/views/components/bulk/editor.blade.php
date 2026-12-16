@@ -82,6 +82,9 @@
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-3 py-3">
                     <x-form.secondary-button @click="$dispatch('open-{{ $modalPrefix }}-discard')" x-bind:disabled="saving || !hasChanges()">Discard Changes</x-form.secondary-button>
+                    @if (in_array($permissionModule, ['tenant', 'owner'], true) && auth()->user()->canAny(['super-admin', $permissionModule.'.create']))
+                        <x-hub.send-invite-checkbox class="ml-auto max-w-md" hint="Invites only the new people added in this save, and only those with a real email. Tick only when the emails are really theirs." />
+                    @endif
                     <x-form.primary-button type="submit" loading="saving" :disabledWhen="'!hasChanges() || loadingRows || restoringDraft || pendingDraftRows.length > 0'">{{ ($hierarchy ?? false) ? 'Save All Changes' : 'Save Changes' }}</x-form.primary-button>
                 </div>
             </div>

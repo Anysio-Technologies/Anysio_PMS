@@ -2,32 +2,21 @@
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
+
     <form method="POST" action="{{ route('register') }}" x-data="{ loading: false }" @submit="loading = true">
         @csrf
-
-        <!-- Name -->
-        <div>
-            <x-form.input-label for="name" :value="__('Name')" />
-            <x-form.text-input id="name" class="block mt-1 w-full" type="text" name="name" :value="old('name')" required autofocus autocomplete="name" />
-            <x-form.input-error :messages="$errors->get('name')" class="mt-2" />
-        </div>
-
-        <!-- Email Address -->
-        <div class="mt-4">
-            <x-form.input-label for="email" :value="__('Email')" />
-            <x-form.text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autocomplete="username" />
-            <x-form.input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
 
         <!-- Role Selection -->
         @php
             $initialRole = old('role', $demoRole ?? '');
             $initialHasAgent = old('has_agent', ($demoRole ?? '') === 'owner' ? 'no' : '');
         @endphp
-        <div class="mt-4" x-data="{ 
+        <div x-data="{
             role: @js($initialRole),
-            hasAgent: @js($initialHasAgent)
+            hasAgent: @js($initialHasAgent),
+            get claiming() { return this.role === 'tenant' || (this.role === 'owner' && this.hasAgent === 'yes'); }
         }">
+        <div>
             <x-form.input-label :value="__('I am a...')" />
             <div class="flex gap-4 mt-2">
                 <label class="flex items-center">
@@ -65,8 +54,6 @@
             
             <x-form.input-error :messages="$errors->get('role')" class="mt-2" />
             <x-form.input-error :messages="$errors->get('has_agent')" class="mt-2" />
-            <x-form.input-error :messages="$errors->get('ic')" class="mt-2" />
-            <x-form.input-error :messages="$errors->get('tenant_ic')" class="mt-2" />
 
             <div x-show="(role === 'owner' && hasAgent === 'no') || role === 'agent'" 
                 x-transition 
@@ -78,23 +65,26 @@
                 <x-form.input-error :messages="$errors->get('ref_code')" class="mt-2" />
             </div>
 
-            <div x-show="role === 'owner' && hasAgent === 'yes'" x-transition class="mt-4">
-                <x-form.input-label for="ic" :value="__('IC Number')" />
-                <x-form.text-input id="ic" class="block mt-1 w-full" type="text" name="ic" 
-                            :value="old('ic')" 
-                            ::required="role === 'owner' && hasAgent === 'yes'" />
-                <p class="mt-1 text-xs text-gray-500 italic">We need this to link you with your registered agent.</p>
-                <p class="mt-1 text-xs text-gray-500 italic">IC Without "-".</p>
+            <div x-show="claiming" x-cloak role="note" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-100 text-sm text-gray-600">
+                <p class="font-semibold text-gray-900">Ask for your invite link</p>
+                <p class="mt-1">Your agent or owner has already added you. Ask them to send you your invite link (for example on WhatsApp). Open it, enter your email, and we will email you a link to set your password.</p>
             </div>
+        </div>
 
-            <div x-show="role === 'tenant'" x-transition class="mt-4">
-                <x-form.input-label for="tenant_ic" :value="__('IC Number')" />
-                <x-form.text-input id="tenant_ic" class="block mt-1 w-full" type="text" name="tenant_ic" 
-                            :value="old('tenant_ic')" 
-                            ::required="role === 'tenant'" />
-                <p class="mt-1 text-xs text-gray-500 italic">We need this to link you with your registered owner.</p>
-                <p class="mt-1 text-xs text-gray-500 italic">IC Without "-".</p>
-            </div>
+        {{-- People with a record get an invite link from their agent or owner, so they do not sign up here. --}}
+        <fieldset x-show="!claiming" :disabled="claiming">
+        <!-- Name -->
+        <div class="mt-4">
+            <x-form.input-label for="name" :value="__('Name')" />
+            <x-form.text-input id="name" class="block mt-1 w-full" type="text" name="name" :value="old('name')" required autocomplete="name" />
+            <x-form.input-error :messages="$errors->get('name')" class="mt-2" />
+        </div>
+
+        <!-- Email Address -->
+        <div class="mt-4">
+            <x-form.input-label for="email" :value="__('Email')" />
+            <x-form.text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autocomplete="username" />
+            <x-form.input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
         <!-- Password -->
@@ -193,14 +183,17 @@
             </div>
         </div>
         
+        </fieldset>
+
         <div class="flex items-center justify-end mt-4">
             <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('login') }}">
                 {{ __('Already registered?') }}
             </a>
 
-            <x-form.primary-button class="ms-4" loading="loading">
+            <x-form.primary-button class="ms-4" loading="loading" x-show="!claiming">
                 {{ __('Register') }}
             </x-form.primary-button>
+        </div>
         </div>
     </form>
 </x-guest-layout>

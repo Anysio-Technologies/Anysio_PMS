@@ -15,7 +15,8 @@ Anysio is the home of all Anysio products. Your **Anysio account** holds your si
 
 - Click **Log in** on Anysio PMS. You are taken to the Anysio sign-in page, then brought back to PMS.
 - Use the same email and password you used before. Passkeys must be added again in your Anysio account.
-- **Forgot password**, **Register** and passkeys are handled on the Anysio sign-in page.
+- **Forgot password** and passkeys are handled on the Anysio sign-in page.
+- **Register** stays in PMS. Agents and owners who manage by themselves create a new account there. Tenants, and owners with an agent, cannot register there: you send them an invite link from their page (see [Invite a tenant or owner to log in](handbook:staff/invite-to-log-in)).
 - **Log Out** in PMS also signs you out of your Anysio account on this device.
 
 ## What you change in your Anysio account
@@ -30,7 +31,9 @@ In PMS, **Profile** and **Settings → System** show an **Open my Anysio account
 
 ## Subscription
 
-When your subscription needs payment, PMS shows a notice at the top of every page with a link to **Billing** in your Anysio account. Upload your payment proof there. When it is approved, PMS updates by itself.
+Anysio issues your subscription invoices, and they show in PMS as before. When one needs payment, PMS shows the payment window: click **View Invoice** to see it, transfer the amount, then upload your receipt there.
+
+Your receipt goes straight to Anysio for checking, and the window shows that it is waiting for review. When Anysio approves it, the invoice turns **Paid** and your subscription is renewed in PMS by itself. If Anysio rejects it, the reason is shown and you can upload a new receipt. If your receipt cannot be sent (for example, Anysio cannot be reached), PMS tells you and nothing is saved, so simply try again a little later.
 
 ## Staff, tenants and owners
 

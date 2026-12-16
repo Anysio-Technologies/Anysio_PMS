@@ -34,6 +34,17 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\RateLimiter::for('webpush-test', fn (\Illuminate\Http\Request $request) =>
             \Illuminate\Cache\RateLimiting\Limit::perMinute(3)->by((string) $request->user()?->id));
         Lease::observe(LeaseObserver::class);
+        // The Anysio hub prints subscription invoices and receipts with the platform admin's templates.
+        \App\Models\DocumentTemplate::saved(function (\App\Models\DocumentTemplate $template) {
+            if (\App\Services\Hub\HubMode::enabled() && app(\App\Services\Hub\HubDocumentTemplates::class)->concerns($template)) {
+                \App\Jobs\PushDocumentTemplatesToHub::dispatch()->afterCommit();
+            }
+        });
+        \App\Models\Company::saved(function (\App\Models\Company $company) {
+            if (\App\Services\Hub\HubMode::enabled() && $company->users()->where('email', \App\Services\Hub\HubDocumentTemplates::ISSUER_EMAIL)->exists()) {
+                \App\Jobs\PushDocumentTemplatesToHub::dispatch()->afterCommit();
+            }
+        });
         Invoice::observe(InvoiceObserver::class);
 
         // Invoice previews must also remain read-only during application bootstrap.

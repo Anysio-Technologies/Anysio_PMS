@@ -13,6 +13,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -32,7 +33,7 @@ class TenantBulkSaveTest extends TestCase
         DB::purge('sqlite');
         $definitions = [
             'users' => ['name', 'email', 'password', 'role', 'email_verified_at'],
-            'tenants' => ['user_id', 'created_by', 'owner_id', 'tenant_type', 'phone', 'ic_number', 'passport', 'nationality', 'gender', 'occupation', 'ic_photo_path'],
+            'tenants' => ['user_id', 'created_by', 'owner_id', 'tenant_type', 'phone', 'ic_number', 'passport', 'nationality', 'gender', 'occupation', 'address', 'ic_photo_path'],
             'companies' => ['name', 'ssm_new_number', 'ssm_old_number', 'address', 'phone', 'email', 'logo_path', 'ssm_cert_path'],
             'company_user' => ['company_id', 'user_id'],
             'emergency_contacts' => ['tenant_id', 'name', 'phone', 'relationship'],
@@ -54,6 +55,7 @@ class TenantBulkSaveTest extends TestCase
                     $schema->boolean('is_default')->default(true);
                 }
                 if ($table === 'users') {
+                    $schema->string('hub_user_id')->nullable();
                     $schema->unique('email');
                 }
                 if ($table === 'tenants') {
@@ -572,6 +574,38 @@ class TenantBulkSaveTest extends TestCase
         $this->assertSame(1, Tenants::count());
         $this->get(route('admin.tenants.bulk-complete', $key))->assertRedirect(route('admin.tenants.bulk-edit', ['page' => 1]))
             ->assertSessionHasErrors('rows.0.ic')->assertSessionMissing('tenant_bulk_saved');
+    }
+
+    public function test_ticked_login_invites_go_only_to_new_tenants_with_a_real_email(): void
+    {
+        config(['hub.driver' => 'hub', 'hub.url' => 'https://hub.test', 'hub.client_id' => 'client-1', 'hub.client_secret' => 'secret-1']);
+        Http::fake([
+            'hub.test/oauth/token' => Http::response(['access_token' => 'client-token', 'expires_in' => 3600]),
+            'hub.test/api/v1/accounts/invite' => fn ($request) => Http::response(['user' => ['id' => 'HUB-'.$request['email']], 'created' => true], 201),
+        ]);
+        \Illuminate\Support\Facades\Queue::fake();
+        $operations = app(\App\Services\TenantBulkOperationService::class);
+        $rows = [$this->row(['email' => 'ali@mail.test']), $this->row(['rowNumber' => 2, 'name' => 'No Email', 'ic' => '900101145679', 'phone' => '0123456780'])];
+
+        $operation = $operations->start($this->validated($rows), $this->manager, [], (string) Str::uuid(), 1, 'draft', true);
+        $operations->process($operation->id);
+
+        $counts = $operation->fresh()->counts;
+        $this->assertSame(['sent' => 1, 'skipped' => 1, 'failed' => 0], $counts['login_invites']);
+        $this->assertArrayNotHasKey('new_user_ids', $counts);
+        $this->assertSame('HUB-ali@mail.test', User::where('email', 'ali@mail.test')->value('hub_user_id'));
+
+        $tenant = Tenants::whereHas('user', fn ($query) => $query->where('email', 'ali@mail.test'))->sole();
+        $edit = $operations->start($this->validated([$this->row(['action' => 'update', 'id' => $tenant->id, 'version' => app(TenantBulkService::class)->revision($tenant->fresh(), true), 'name' => 'Ali Edited', 'email' => 'ali@mail.test'])]), $this->manager, [], (string) Str::uuid(), 1, 'draft', true);
+        $operations->process($edit->id);
+        $unticked = $operations->start($this->validated([$this->row(['rowNumber' => 3, 'name' => 'Siti', 'email' => 'siti@mail.test', 'ic' => '900101145670', 'phone' => '0123456781'])]), $this->manager, [], (string) Str::uuid(), 1, 'draft');
+        $operations->process($unticked->id);
+
+        $this->assertSame('succeeded', $edit->fresh()->status, json_encode($edit->fresh()->errors));
+        $this->assertArrayNotHasKey('login_invites', $edit->fresh()->counts, 'Editing someone never re-invites them.');
+        $this->assertArrayNotHasKey('login_invites', $unticked->fresh()->counts);
+        $this->assertNull(User::where('email', 'siti@mail.test')->value('hub_user_id'));
+        $this->assertCount(1, Http::recorded(fn ($request) => str_ends_with($request->url(), '/accounts/invite')));
     }
 
     public function test_dedicated_database_queue_runs_the_serialized_job(): void

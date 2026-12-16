@@ -9,10 +9,13 @@ use App\Models\User;
 use App\Services\AccountDefaultsService;
 use App\Services\AccountPermissionService;
 use Database\Seeders\FeeTypeSeeder;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -117,6 +120,30 @@ class RegistrationDefaultsTest extends TestCase
         }
 
         $this->postJson('/register', [])->assertTooManyRequests()->assertHeader('Retry-After');
+    }
+
+    public function test_an_ic_number_cannot_take_over_a_tenant_and_an_invite_link_sends_a_password_email(): void
+    {
+        (require database_path('migrations/2026_12_15_000001_add_invite_link_to_users_table.php'))->up();
+        Schema::create('tenants', function (Blueprint $t) {
+            $t->string('id')->primary(); $t->string('user_id'); $t->string('ic_number'); $t->timestamps();
+        });
+        $tenant = User::factory()->create(['email' => 'tenant_1@anysio.local', 'role' => 'tenant', 'status' => 'active']);
+        $password = $tenant->password;
+        DB::table('tenants')->insert(['id' => '01T', 'user_id' => $tenant->id, 'ic_number' => '900101011234']);
+
+        $this->post('/register', [
+            'name' => 'Attacker', 'email' => 'attacker@mail.test', 'password' => 'password', 'password_confirmation' => 'password',
+            'role' => 'tenant', 'tenant_ic' => '900101011234', 'terms' => '1',
+        ])->assertSessionHasErrors('role');
+        $this->assertGuest();
+        $this->assertSame(['tenant_1@anysio.local', $password], [$tenant->fresh()->email, $tenant->fresh()->password]);
+
+        $path = parse_url(app(\App\Services\AccountInviteLinkService::class)->create($tenant), PHP_URL_PATH);
+        $this->post($path, ['email' => 'tenant@mail.test'])->assertRedirect($path)->assertSessionHas('invite_sent');
+
+        $this->assertSame(['tenant@mail.test', $password], [$tenant->fresh()->email, $tenant->fresh()->password]);
+        Notification::assertSentTo($tenant->fresh(), ResetPassword::class);
     }
 
     public static function adminRoles(): array

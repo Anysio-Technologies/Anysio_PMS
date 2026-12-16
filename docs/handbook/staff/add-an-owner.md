@@ -23,6 +23,7 @@ To add many owners at once, use [Bulk edit owners](handbook:staff/bulk-edit-owne
 
 1. Enter the **Full Name**.
 2. Enter the owner's **Email Address**. This is their login. If they have no email, tick **Generate Random**: Anysio makes up an email and a temporary password.
+   - Tick **Send login invite now** only when the email is really the owner's. After you save, they get an email to set their Anysio password. See [Invite a tenant or owner to log in](handbook:staff/invite-to-log-in).
 3. Optionally enter:
    - **IC Number**: 12 digits, without spaces or dashes
    - **Primary Phone Number**, such as 0123456789

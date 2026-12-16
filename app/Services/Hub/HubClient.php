@@ -73,6 +73,24 @@ class HubClient
         ]))->json();
     }
 
+    /**
+     * Send a subscription receipt the customer uploaded in PMS to the hub, where a platform admin reviews it.
+     * The PMS payment id is reused, so a retry is recognised instead of counted twice.
+     */
+    public function submitPayment(string $hubUserId, string $invoiceId, string $paymentId, string $fileContents, string $fileName, ?string $reference): array
+    {
+        return $this->send(fn () => $this->server()->attach('proof', $fileContents, $fileName)
+            ->post(config('hub.url').'/api/v1/accounts/'.$hubUserId.'/invoices/'.$invoiceId.'/payments', array_filter([
+                'id' => $paymentId, 'reference' => $reference,
+            ], fn ($value) => $value !== null)))->json('payment');
+    }
+
+    /** The subscription invoice and receipt templates, and who issues them (HubDocumentTemplates). */
+    public function syncDocumentTemplates(array $payload): array
+    {
+        return (array) $this->send(fn () => $this->server()->put(config('hub.url').'/api/v1/document-templates', $payload))->json('active');
+    }
+
     public function subscription(string $hubUserId): ?array
     {
         return $this->send(fn () => $this->server()->get(config('hub.url').'/api/v1/accounts/'.$hubUserId.'/subscription'))->json('subscription');

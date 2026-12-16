@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Contracts\BulkSaveHandler;
 use App\Models\BulkOperation;
 use App\Models\User;
+use App\Services\Hub\HubInvitationService;
+use Illuminate\Support\Arr;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -49,7 +51,7 @@ abstract class BulkOperationService
         return $this->module.'-bulk-progress:'.$id;
     }
 
-    public function start(array $rows, User $manager, array $uploads, string $requestKey, int $page, string $draftKey): BulkOperation
+    public function start(array $rows, User $manager, array $uploads, string $requestKey, int $page, string $draftKey, bool $sendLoginInvites = false): BulkOperation
     {
         $this->records->authorizeRows($rows, $manager);
         $this->assertManagedRows($rows, $manager);
@@ -85,10 +87,10 @@ abstract class BulkOperationService
                 }
             }
 
-            return DB::transaction(function () use ($operation, $rows, $manager, $requestKey, $page, $draftKey, $staged) {
+            return DB::transaction(function () use ($operation, $rows, $manager, $requestKey, $page, $draftKey, $staged, $sendLoginInvites) {
                 $operation->fill(['actor_id' => Auth::id(), 'manager_id' => $manager->id, 'request_key' => $requestKey,
                     'status' => 'queued', 'total' => count($rows), 'processed' => 0, 'page' => $page,
-                    'draft_key' => $draftKey, 'payload' => ['rows' => $rows, 'uploads' => $staged]])->save();
+                    'draft_key' => $draftKey, 'payload' => ['rows' => $rows, 'uploads' => $staged, 'send_login_invite' => $sendLoginInvites]])->save();
                 $this->dispatchOperation($operation->id);
 
                 return $operation;
@@ -157,6 +159,7 @@ abstract class BulkOperationService
             }
             $permissions->setPermissionsTeamId($manager->id);
             $payload = $operation->payload;
+            $sendLoginInvites = (bool) ($payload['send_login_invite'] ?? false);
             $uploads = [];
             foreach ($payload['uploads'] as $key => $files) {
                 foreach ($files as $field => $file) {
@@ -169,15 +172,22 @@ abstract class BulkOperationService
                     // File cache remains visible while the record database transaction is uncommitted.
                     Cache::store('file')->put($this->progressKey($operation->id), $processed, 3600);
                 }
-            }, function (array $counts) use ($operation): void {
+            }, function (array $counts) use ($operation, $sendLoginInvites): void {
                 // Fence the commit against a concurrent timeout cancellation (including hosts without PCNTL).
                 $current = $operation->newQuery()->whereKey($operation->id)->lockForUpdate()->firstOrFail();
                 if ($current->status !== 'processing') {
                     throw new \RuntimeException('Bulk operation is no longer processing.');
                 }
-                $current->update(['status' => 'succeeded', 'processed' => $operation->total, 'counts' => $counts, 'payload' => null]);
+                $stored = Arr::except($counts, 'new_user_ids');
+                if ($sendLoginInvites && ! empty($counts['new_user_ids'])) {
+                    $stored['login_invites'] = 'pending';
+                }
+                $current->update(['status' => 'succeeded', 'processed' => $operation->total, 'counts' => $stored, 'payload' => null]);
             });
             $this->cleanup($operation);
+            if ($sendLoginInvites && ! empty($counts['new_user_ids'])) {
+                $this->sendLoginInvites($operation, $counts);
+            }
         } catch (ValidationException $exception) {
             $this->fail($operation, $exception->errors());
         } catch (AuthorizationException $exception) {
@@ -193,6 +203,14 @@ abstract class BulkOperationService
             }
             $permissions->setPermissionsTeamId($previousTeam);
         }
+    }
+
+    /** After the commit, invite the people this save added; their records stay even if the hub is unreachable. */
+    private function sendLoginInvites(BulkOperation $operation, array $counts): void
+    {
+        $invites = app(HubInvitationService::class)->inviteAdded(User::whereKey($counts['new_user_ids'])->lazyById());
+        $operation->newQuery()->whereKey($operation->id)
+            ->update(['counts' => json_encode(Arr::except($counts, 'new_user_ids') + ['login_invites' => $invites], JSON_THROW_ON_ERROR)]);
     }
 
     public function fail(BulkOperation $operation, array $errors, ?string $expectedStatus = null): void
