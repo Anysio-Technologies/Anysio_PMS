@@ -22,7 +22,7 @@ Water meters are added on the property, unit or room form. This chapter covers c
 2. Click the pencil icon on a meter. **Configure Utility Service** opens.
 3. Set the **Service label**, **Billing method** (**Metered**, **Fixed** or **Shared**) and **Status**.
 4. Choose the **Charge scope**: **Individual lease** bills one lease. **Shared source meter** must be split before invoicing.
-5. Optionally enter the **Physical meter number**, the **Parent / shared service**, and the **Opening reading** with its date.
+5. Optionally enter the **Physical meter number**, the **Parent / shared service**, and the **Opening reading** with its date. With the **Smart Scan** add-on, the **Physical meter number** is required and each meter needs its own number, because meter photos are matched by it.
 6. Click **Save Service**.
 
 Saving marks the service active, unless you choose **Inactive**. Make services that don't apply **Inactive**: their history is kept.

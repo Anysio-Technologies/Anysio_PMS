@@ -13,6 +13,8 @@ import './lease-invoice-documents';
 import Alpine from 'alpinejs';
 import { receiptPreviewHistoryDirective } from './receipt-preview-history';
 Alpine.directive('receipt-preview-history', receiptPreviewHistoryDirective);
+import { smartReceipt } from './smart-receipt';
+Alpine.data('smartReceipt', smartReceipt);
 import { notificationDropdown } from './notification-dropdown';
 Alpine.data('notificationDropdown', notificationDropdown);
 import { passkeyLogin, passkeyManager, passkeySetupPrompt } from './passkeys';

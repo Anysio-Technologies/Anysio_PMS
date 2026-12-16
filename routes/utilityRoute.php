@@ -25,6 +25,8 @@ Route::post('/utilities/water-import', [UtilityController::class, 'confirmWaterI
 Route::delete('/utilities/water-import', [UtilityController::class, 'revertWaterImport'])->name('utilities.water-import.revert');
 Route::get('/utilities/readings', [UtilityController::class, 'readings'])->name('utilities.readings');
 Route::post('/utilities/readings', [UtilityController::class, 'saveReadings'])->name('utilities.readings.save');
+Route::post('/utilities/readings/scan', [UtilityController::class, 'scanMeterPhoto'])->middleware('throttle:40,1')->name('utilities.readings.scan');
+Route::get('/utilities/readings/scans/{meterScan}/{kind}', [UtilityController::class, 'meterScanPhoto'])->whereIn('kind', ['photo', 'cut'])->name('utilities.readings.scans.photo');
 Route::post('/utilities/readings/invoices', [UtilityController::class, 'generateReadingInvoices'])->name('utilities.readings.invoices.generate');
 Route::delete('/utilities/readings/meters', [UtilityController::class, 'deleteReadingMeters'])->name('utilities.readings.meters.delete');
 Route::get('/utilities/services/{utilityService}/edit', [UtilityController::class, 'edit'])->name('utilities.edit');

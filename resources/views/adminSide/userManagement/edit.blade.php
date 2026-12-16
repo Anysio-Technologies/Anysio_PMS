@@ -77,6 +77,13 @@
                                     class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 {{ $userMgnt->subscription_status == 'inactive' ? 'bg-red-50 text-red-600' : '' }}" />
                             <p class="mt-1 text-xs text-gray-400">Set to 'Inactive' to suspend user access immediately.</p>
                         </div>
+
+                        <div>
+                            <x-form.input-label for="smart_scan" value="Smart Scan add-on" class="mb-1" />
+                            <x-form.input-select name="smart_scan" id="smart_scan" :value="old('smart_scan', $userMgnt->smart_scan ? '1' : '0')" :options="['0' => 'Off', '1' => 'On']" required
+                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                            <p class="mt-1 text-xs text-gray-400">Paid add-on. On: this customer can fill water readings from meter photos, and meter numbers become required. Off: they see Smart Scan locked.</p>
+                        </div>
                     </div>
 
                     <div class="mt-10 flex items-center justify-end space-x-4 border-t border-gray-100 pt-6">

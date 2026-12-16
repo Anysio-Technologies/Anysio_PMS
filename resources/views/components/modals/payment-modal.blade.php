@@ -430,12 +430,31 @@
                               </dl>
                             </div>
 
+                            {{-- The tenant's payment proof beside the fields, to compare (Smart Scan or not). --}}
+                            <template x-if="paymentData.receiptProof">
+                                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Tenant's payment proof</h4>
+                                        <span class="text-xs text-slate-400" x-text="'Uploaded ' + paymentData.receiptProof.date"></span>
+                                    </div>
+                                    <button type="button" class="block w-full rounded-lg border border-slate-200 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                        @click="$dispatch('invoice-proof-open', paymentData.receiptProof)" aria-label="Open the tenant's payment proof">
+                                        <template x-if="!paymentData.receiptProof.is_pdf">
+                                            <img :src="paymentData.receiptProof.url" alt="Tenant's payment proof" class="mx-auto max-h-96 w-auto object-contain">
+                                        </template>
+                                        <template x-if="paymentData.receiptProof.is_pdf">
+                                            <span class="block p-6 text-sm font-semibold text-indigo-600">Open PDF</span>
+                                        </template>
+                                    </button>
+                                </div>
+                            </template>
                           </div>
                           <div class="min-w-0 p-5 sm:p-6 space-y-5 bg-white border-t border-slate-200 lg:border-t-0 lg:border-l lg:sticky lg:top-0">
                             <div>
                                 <h4 class="text-sm font-semibold text-slate-900">Payment details</h4>
                                 <p class="mt-1 text-xs text-slate-500">Review the amount and payment information before confirming.</p>
                             </div>
+                            <x-payments.smart-receipt-panel />
                             {{-- Amount Paid --}}
                             <div class="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
                                 <x-form.input-label value="Amount Paid (RM)" class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1" />
