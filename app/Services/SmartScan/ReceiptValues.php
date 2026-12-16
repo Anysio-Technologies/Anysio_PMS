@@ -60,12 +60,22 @@ final class ReceiptValues
         if ($status === '' || str_contains($status, '[?]')) {
             return null;
         }
-        if (preg_match('/unsuccess|fail|reject|cancel|declin|pending|process|proses|tidak|gagal|batal|\\bnot\\b|失败|处理中|取消/u', $status)) {
+        if (preg_match('/unsuccess|fail|reject|cancel|declin|denied|pending|process|proses|tidak|gagal|batal|\\bnot\\b|失败|处理中|取消/u', $status)) {
             return false;
         }
 
         // U000 is DuitNow's code for an accepted transfer; other codes are left for a person.
-        return preg_match('/success|complete|approved|done|\\bsent\\b|\\bpaid\\b|transferred|berjaya|selesai|dihantar|debited|didebit|成功|完成|已转账|已付款|已扣款|\\bu000\\b/u', $status) ? true : null;
+        return preg_match('/success|complete|approved|done|\\bsent\\b|\\bpaid\\b|transferred|berjaya|selesai|dihantar|debited|didebit|成功|完成|已转账|已付|已扣款|\\bu000\\b/u', $status) ? true : null;
+    }
+
+    /**
+     * What tells one receipt from another: the transaction reference, or the e-wallet's own long reference when that
+     * is the only number printed (a Touch 'n Go DuitNow QR payment). Long wallet references can be misread, so the
+     * same file is still the surer match.
+     */
+    public static function receiptKey(array $reading): ?string
+    {
+        return ($reading['reference'] ?? null) ?: self::plainReference($reading['printed']['wallet_reference'] ?? null);
     }
 
     /** A reference without spaces or dashes, upper case, so the same one written two ways compares equal. */
