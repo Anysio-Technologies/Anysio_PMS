@@ -15,6 +15,8 @@ import { receiptPreviewHistoryDirective } from './receipt-preview-history';
 Alpine.directive('receipt-preview-history', receiptPreviewHistoryDirective);
 import { smartReceipt } from './smart-receipt';
 Alpine.data('smartReceipt', smartReceipt);
+import { tenantProofUpload } from './tenant-payment-proof';
+Alpine.data('tenantProofUpload', tenantProofUpload);
 import { notificationDropdown } from './notification-dropdown';
 Alpine.data('notificationDropdown', notificationDropdown);
 import { passkeyLogin, passkeyManager, passkeySetupPrompt } from './passkeys';

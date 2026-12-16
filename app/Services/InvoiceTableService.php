@@ -51,7 +51,8 @@ class InvoiceTableService
         $canProof = !$lease && (Gate::allows('super-admin') || Gate::allows('invoice.view payment proof'));
         if (!$lease) $query->with(['user:id,name', 'user.wallet', 'user.owner:id,user_id', 'lease.tenant.user.wallet', 'lease.leasable',
             'billable' => fn ($morph) => $morph->morphWith([\App\Models\Room::class => ['unit']])]);
-        if ($canProof) $query->with('payments:id,invoice_id,receipt_path,created_at');
+        $canReject = Gate::allows('super-admin') || Gate::allows('invoice.record payment');
+        if ($canProof) $query->with('payments:id,invoice_id,receipt_path,status,created_at');
         $rows = $query->with([
             'documentTemplate:id,title', 'items.feeType:id,name',
             'transactions' => fn ($q) => $q->select('id', 'invoice_id', 'receipt_no', 'amount_paid', 'payment_date', 'document_template_id'),
@@ -98,6 +99,8 @@ class InvoiceTableService
                 'payment_proofs' => $canProof ? $invoice->payments->filter(fn ($payment) => filled($payment->receipt_path))->sortBy('created_at')->map(fn ($payment) => [
                     'id' => $payment->id, 'url' => route('admin.payments.view-receipt', $payment),
                     'read_url' => route('admin.payments.read-receipt', $payment),
+                    'status' => $payment->status,
+                    'reject_url' => $payment->status === 'pending' && $canReject ? route('admin.invoices.reject-payment', $invoice) : null,
                     'is_pdf' => strtolower(pathinfo($payment->receipt_path, PATHINFO_EXTENSION)) === 'pdf',
                     'date' => $payment->created_at?->format('d/m/Y') ?? '?',
                     'user' => $invoice->lease?->tenant?->user?->name ?? 'N/A',

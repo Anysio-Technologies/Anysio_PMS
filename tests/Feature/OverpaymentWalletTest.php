@@ -32,6 +32,7 @@ class OverpaymentWalletTest extends TestCase
             'document_sequences' => ['user_id', 'category', 'sequence'],
             'transactions' => ['invoice_id', 'payment_method', 'transaction_ref', 'receipt_no', 'document_template_id', 'payment_date', 'approved_by'],
             'wallets' => ['user_id'], 'wallet_transactions' => ['wallet_id', 'type', 'reference_id', 'remarks'],
+            'payments' => ['invoice_id', 'receipt_path', 'status', 'reviewed_by', 'reviewed_at'],
         ] as $table => $columns) {
             Schema::create($table, function (Blueprint $t) use ($table, $columns) {
                 $t->string('id')->primary(); $t->timestamps();
@@ -797,9 +798,6 @@ class OverpaymentWalletTest extends TestCase
 
     public function test_invoice_table_only_exposes_payment_proof_urls_with_permission_and_never_the_storage_path(): void
     {
-        Schema::create('payments', function (Blueprint $t) {
-            $t->string('id')->primary(); $t->string('invoice_id'); $t->string('receipt_path')->nullable(); $t->timestamps();
-        });
         DB::table('payments')->insert(['id' => 'proof', 'invoice_id' => 'original', 'receipt_path' => 'private/proof.pdf']);
         $this->invoiceViewPermissions(['invoice.tab', 'invoice.view payment proof']);
         $controller = app(\App\Http\Controllers\InvoiceController::class);

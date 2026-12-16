@@ -26,15 +26,20 @@ class PaymentService
                         'invoice' => 'This subscription invoice is already settled or void.',
                     ]);
                 }
+            } else {
+                // A tenant may only send proof for an invoice of their own lease that still has a balance.
+                abort_unless($invoice->lease_id && $invoice->lease?->tenant?->user_id === $user->id, 403);
+                if ($invoice->amount_balance <= 0 || $invoice->isVoid()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'attachment' => 'This invoice is already paid or void.',
+                    ]);
+                }
             }
-            // Prevent duplicate pending submission
-            $existing = Payment::where('invoice_id', $invoice->id)
-                ->where('submitted_by', $user->id)
-                ->where('status', 'pending')
-                ->first();
-
-            if ($existing) {
-                throw new \Exception('You already have a pending payment submission.');
+            // One proof waits for review at a time.
+            if (Payment::where('invoice_id', $invoice->id)->where('status', 'pending')->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'attachment' => 'A payment proof for this invoice is already waiting for review.',
+                ]);
             }
 
             $receiptPath = $this->fileService->upload(
@@ -51,5 +56,20 @@ class PaymentService
                 'status'          => 'pending',
             ]);
         });
+    }
+
+    /** The landlord turns down a waiting proof; the tenant sees the reason and may upload again. */
+    public function reject(Payment $payment, User $reviewer, string $reason): Payment
+    {
+        $payment->update(['status' => 'rejected', 'rejection_reason' => $reason,
+            'reviewed_by' => $reviewer->id, 'reviewed_at' => now()]);
+        return $payment;
+    }
+
+    /** A payment was recorded on the invoice: its waiting proof is confirmed. */
+    public function approvePending(Invoice $invoice, ?User $reviewer): void
+    {
+        Payment::where('invoice_id', $invoice->id)->where('status', 'pending')->get()
+            ->each->update(['status' => 'approved', 'reviewed_by' => $reviewer?->id, 'reviewed_at' => now()]);
     }
 }
