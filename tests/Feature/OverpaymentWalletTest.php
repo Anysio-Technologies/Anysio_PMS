@@ -812,6 +812,23 @@ class OverpaymentWalletTest extends TestCase
         $this->assertStringNotContainsString('/payments/proof/receipt', json_encode($data));
     }
 
+    public function test_a_waiting_proof_offers_reject_only_to_those_who_record_payments(): void
+    {
+        DB::table('payments')->insert([
+            ['id' => 'old-proof', 'invoice_id' => 'original', 'receipt_path' => 'a.jpg', 'status' => 'rejected', 'created_at' => '2026-12-01 10:00:00'],
+            ['id' => 'new-proof', 'invoice_id' => 'original', 'receipt_path' => 'b.jpg', 'status' => 'pending', 'created_at' => '2026-12-02 10:00:00'],
+        ]);
+        $controller = app(\App\Http\Controllers\InvoiceController::class);
+        $this->invoiceViewPermissions(['invoice.tab', 'invoice.view payment proof', 'invoice.record payment']);
+        $proofs = $controller->indexRows(Request::create('/invoices/rows'))->getData(true)['invoices'][0]['payment_proofs'];
+        $this->assertSame(['rejected', 'pending'], array_column($proofs, 'status'));
+        $this->assertNull($proofs[0]['reject_url']);
+        $this->assertStringEndsWith('/invoices/original/reject-payment', $proofs[1]['reject_url']);
+        $this->invoiceViewPermissions(['invoice.tab', 'invoice.view payment proof']);
+        $proofs = $controller->indexRows(Request::create('/invoices/rows'))->getData(true)['invoices'][0]['payment_proofs'];
+        $this->assertSame([null, null], array_column($proofs, 'reject_url'));
+    }
+
     public function test_shared_invoice_table_renders_optional_tenant_column_and_only_one_set_of_modals(): void
     {
         $this->invoiceViewPermissions(['invoice.tab', 'leases.show']);
