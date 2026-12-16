@@ -62,7 +62,7 @@ Never claim tests passed unless executed.
 ## 3. Laravel Project Conventions
 
 ### Forms
-- Always reuse components in `resources/views/components/form/`.
+- Always reuse the form components. The shared ones (form fields, buttons, `<x-modal>`, dropdowns, `<x-table.th>`, `<x-ui.*>` page parts) come from the package `anysio/ui` (folder `../anysio-ui`, also used by the Anysio Hub): change them there, never by adding a copy in `resources/views/components/`. PMS-only components stay in `resources/views/components/`.
 - Use `<x-form.form>`, `<x-form.text-input>`, `<x-form.input-select>`, `<x-form.date-input>`, `<x-form.input-label>`, and other existing components as appropriate.
 - Inspect component props and usages before modification.
 - Preserve validation, errors, and old input.

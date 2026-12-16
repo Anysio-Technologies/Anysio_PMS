@@ -22,6 +22,8 @@ x-pms-app: &pms-app
     # vendor/ lives in a Linux volume: reading 8,000+ library files from the Windows folder made every page take 20-30 s.
     # After changing composer.json run: docker compose exec app composer install
     - pms-vendor:/var/www/html/vendor
+    # Shared Anysio components (../anysio-ui), linked into vendor/anysio/ui by Composer.
+    - ../anysio-ui:/var/www/anysio-ui:ro
     - ./docker/certs:/etc/ssl/anysio:ro
   environment:
     # These override .env inside the containers only, so the same .env still works on XAMPP.
