@@ -42,6 +42,7 @@ class PropertyBulkSaveTest extends TestCase
             'units' => ['property_id', 'owner_id', 'unit_no', 'type', 'block', 'floor', 'sqft', 'electricity_acc_no', 'water_acc_no', 'indah_water_acc_no', 'has_rooms', 'total_rooms', 'created_by', 'status'],
             'rooms' => ['unit_id', 'room_no', 'room_type', 'created_by', 'status'],
             'asset_room' => ['room_id', 'unit_id', 'asset_id', 'status'],
+            'user_management' => ['user_id', 'smart_scan', 'deleted_at'],
             'audit_logs' => ['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'],
         ] as $name => $fields) {
             Schema::create($name, function (Blueprint $table) use ($name, $fields) {
