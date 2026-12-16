@@ -24,7 +24,8 @@ class ReceiptCheck
         $checks = [];
         $amount = $reading['amount_sen'] ?? null;
         $balance = (int) $invoice->amount_balance;
-        $checks[] = match (true) {
+        // kind 'amount': the window compares it again with what it collects (balance, late penalty, processing fee).
+        $checks[] = ['kind' => 'amount'] + match (true) {
             $amount === null => ['ok' => false, 'text' => 'The amount could not be read.'],
             $amount === $balance => ['ok' => true, 'text' => 'Amount '.$money($amount).' matches the invoice balance.'],
             default => ['ok' => false, 'text' => 'The receipt shows '.$money($amount).', but the invoice balance is '.$money($balance).'.'],

@@ -50,10 +50,44 @@ export function smartReceipt() {
             return [...this.$root.closest('form').querySelectorAll('input[name=transaction_ref]:not([type=hidden])')].find(input => !input.disabled);
         },
 
+        /**
+         * The checks to list. The server compares the receipt with the invoice balance; the window also collects a late
+         * penalty and a processing fee, which follow the payment date and method, so the amount is compared here again.
+         */
+        get shownChecks() {
+            return (this.receipt.checks || []).map(check => check.kind === 'amount' ? (this.amountCheck() || check) : check);
+        },
+
+        balance() {
+            return parseFloat(String(this.paymentData?.totalAmount || 0).replace(/,/g, '')) || 0;
+        },
+
+        /** Late penalty and processing fee the window adds to the balance now, as [name, amount]. */
+        extraCharges() {
+            if (this.useWallet || !this.payFull) return [];
+            return [['late penalty', parseFloat(this.penaltyDetails?.amount) || 0], ['processing fee', parseFloat(this.processingFeeDetails?.amount) || 0]]
+                .filter(([, amount]) => amount > 0);
+        },
+
+        /** Null when nothing is added to the balance: the server's check already says it. */
+        amountCheck() {
+            const paid = parseFloat(this.receipt.fill?.amount);
+            const extras = this.extraCharges();
+            if (!Number.isFinite(paid) || !extras.length) return null;
+            const money = value => 'RM' + Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const same = (a, b) => Math.abs(a - b) < 0.005;
+            const balance = this.balance();
+            const due = balance + extras.reduce((sum, [, amount]) => sum + amount, 0);
+            const charges = extras.map(([name, amount]) => `the ${name} ${money(amount)}`).join(' and ');
+            if (same(paid, due)) return { kind: 'amount', ok: true, text: `Amount ${money(paid)} matches the invoice balance ${money(balance)} plus ${charges}.` };
+            if (same(paid, balance)) return { kind: 'amount', ok: false, text: `The receipt shows ${money(paid)}: the invoice balance, without ${charges}.` };
+            return { kind: 'amount', ok: false, text: `The receipt shows ${money(paid)}, but the amount to collect is ${money(due)}: the invoice balance ${money(balance)} plus ${charges}.` };
+        },
+
         amountDiffers() {
             const fill = this.receipt.fill;
-            const balance = parseFloat(String(this.paymentData?.totalAmount || 0).replace(/,/g, ''));
-            return fill.amount != null && Math.abs(parseFloat(fill.amount) - balance) > 0.001;
+            const due = this.balance() + this.extraCharges().reduce((sum, [, amount]) => sum + amount, 0);
+            return fill.amount != null && Math.abs(parseFloat(fill.amount) - due) > 0.001;
         },
 
         useReceiptAmount() {
