@@ -69,7 +69,7 @@ class InvoiceTableService
             ->get()->keyBy('id');
         $walletCents = $lease?->tenant?->user_id
             ? (int) app(WalletService::class)->getBalance($lease->tenant->user_id) : 0;
-        $invoices = $rows->getCollection()->map(function (Invoice $invoice) use ($canInvoice, $canReceipt, $relatedCharges, $originalInvoices, $lease, $walletCents, $canProof) {
+        $invoices = $rows->getCollection()->map(function (Invoice $invoice) use ($canInvoice, $canReceipt, $relatedCharges, $originalInvoices, $lease, $walletCents, $canProof, $canReject) {
             $original = in_array($invoice->type, ['penalty', 'processing_fee'], true)
                 ? $originalInvoices->get($invoice->parent_id) : null;
             return [
