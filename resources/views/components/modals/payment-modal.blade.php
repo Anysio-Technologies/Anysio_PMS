@@ -446,6 +446,48 @@
                                             <span class="block p-6 text-sm font-semibold text-indigo-600">Open PDF</span>
                                         </template>
                                     </button>
+                                    {{-- Turn the proof down with a reason; the tenant sees it and can upload again. --}}
+                                    <template x-if="paymentData.receiptProof.reject_url">
+                                        <div x-data="{ rejecting: false, reason: '', busy: false, error: '',
+                                            async reject() {
+                                                if (this.busy) return;
+                                                if (!this.reason.trim()) { this.error = 'Tell the tenant why the proof is rejected.'; return; }
+                                                this.busy = true; this.error = '';
+                                                try {
+                                                    const token = document.querySelector('meta[name=csrf-token]')?.content || '';
+                                                    const response = await fetch(paymentData.receiptProof.reject_url, { method: 'POST', credentials: 'same-origin',
+                                                        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+                                                        body: JSON.stringify({ reason: this.reason }) });
+                                                    const data = await response.json().catch(() => ({}));
+                                                    if (!response.ok || !data.success) {
+                                                        this.error = data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'The proof could not be rejected. Try again.');
+                                                        return;
+                                                    }
+                                                    openPayment = false;
+                                                    const detail = { ...data, handled: false };
+                                                    window.dispatchEvent(new CustomEvent('payment-recorded', { detail }));
+                                                    if (!detail.handled) { window.location.reload(); return; }
+                                                    window.dispatchEvent(new CustomEvent('session-status', { detail: data.session_status }));
+                                                } catch (error) {
+                                                    this.error = 'The proof could not be rejected. Try again.';
+                                                } finally { this.busy = false; }
+                                            } }" @open-payment.window="rejecting = false; reason = ''; error = ''" class="space-y-2 border-t border-slate-100 pt-2">
+                                            <button type="button" x-show="!rejecting" @click="rejecting = true; $nextTick(() => $refs.reason.focus())"
+                                                class="inline-flex min-h-[44px] items-center text-xs font-bold uppercase tracking-wider text-rose-700 hover:text-rose-800">Reject this proof</button>
+                                            <div x-show="rejecting" x-cloak class="space-y-2">
+                                                <label for="proof-reject-reason" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Reason for the tenant</label>
+                                                <textarea id="proof-reject-reason" x-ref="reason" x-model="reason" rows="2" @input="error = ''" maxlength="500" placeholder="e.g. The receipt shows RM 1,000.00, less than the balance."
+                                                    class="block w-full rounded-lg border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
+                                                <p x-show="error" x-text="error" role="alert" class="text-xs font-semibold text-rose-700"></p>
+                                                <div class="flex flex-wrap justify-end gap-2">
+                                                    <x-form.secondary-button type="button" @click="rejecting = false; error = ''" x-bind:disabled="busy">Cancel</x-form.secondary-button>
+                                                    <x-form.danger-button type="button" @click="reject()" x-bind:disabled="busy">
+                                                        <span x-text="busy ? 'Rejecting…' : 'Reject proof'"></span>
+                                                    </x-form.danger-button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </div>
                             </template>
                           </div>

@@ -626,6 +626,7 @@ class TenantsController extends Controller
             'items.feeType',
             'transactions.documentTemplate',
             'transactions.approver',
+            'payments', // the tenant's uploaded payment proofs
         ])
             ->latest()
             ->paginate(10);

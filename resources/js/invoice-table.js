@@ -66,8 +66,8 @@ export function invoiceTable(config) {
                 totalAmount: invoice.amount_balance, invoiceTotal: invoice.total_amount,
                 previouslyPaid: invoice.amount_paid, invoiceItems: invoice.invoice_items,
                 walletBalance: invoice.wallet_balance,
-                // The tenant's latest payment proof, for Smart Scan to read in the payment window.
-                receiptProof: (invoice.payment_proofs || []).at(-1) || null,
+                // The tenant's latest payment proof that was not rejected, for Smart Scan to read in the payment window.
+                receiptProof: (invoice.payment_proofs || []).filter(proof => proof.status !== 'rejected').at(-1) || null,
                 actionUrl: config.paymentUrl.replace('__INVOICE__', invoice.id)
             });
         },

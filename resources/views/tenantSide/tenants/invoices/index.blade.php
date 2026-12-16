@@ -168,6 +168,18 @@
                                 @endif
 
 
+                                {{-- Payment Proof --}}
+                                <div class="pt-4 border-t border-gray-100">
+
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">
+                                        Payment Proof
+                                    </p>
+
+                                    <x-tenant.payment-proof :invoice="$invoice" />
+
+                                </div>
+
+
                                 {{-- Documents --}}
                                 <div class="pt-4 border-t border-gray-100">
 
@@ -328,7 +340,7 @@
 
                         <div class="overflow-x-auto">
 
-                            <table class="w-full min-w-[1100px] divide-y divide-gray-200 text-left">
+                            <table class="w-full min-w-[1280px] divide-y divide-gray-200 text-left">
 
                                 <thead class="bg-gray-50">
 
@@ -356,6 +368,10 @@
 
                                         <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                                             Remarks
+                                        </th>
+
+                                        <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                            Payment Proof
                                         </th>
 
                                         <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
@@ -580,6 +596,14 @@
                                             </td>
 
 
+                                            {{-- Payment Proof --}}
+                                            <td class="px-6 py-5 min-w-[220px] max-w-[280px]">
+
+                                                <x-tenant.payment-proof :invoice="$invoice" />
+
+                                            </td>
+
+
                                             {{-- Status --}}
                                             <td class="px-6 py-5 whitespace-nowrap">
 
@@ -600,6 +624,9 @@
                     </div>
 
                 </div>
+
+
+                <x-tenant.upload-proof-modal />
 
 
                 {{-- Pagination --}}

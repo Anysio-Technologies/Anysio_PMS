@@ -88,6 +88,8 @@ class InvoiceController extends Controller
                 'invoice' => session('error') ?? 'Payment could not be recorded. Please review the invoice.',
             ]));
         }
+        // The tenant's waiting payment proof, if any, is confirmed by this payment.
+        app(\App\Services\PaymentService::class)->approvePending($invoice, Auth::user());
         if ($request->expectsJson()) {
             session()->forget('error');
             session()->flash('success', 'Payment recorded successfully.');
@@ -105,6 +107,27 @@ class InvoiceController extends Controller
         }
 
         return back()->with('success', 'Payment recorded successfully.')->with('wallet_auto_payment_summary', $walletSummary);
+    }
+
+    /** Turn down the tenant's waiting payment proof, with a reason the tenant will see. */
+    public function rejectPayment(Request $request, Invoice $invoice)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('invoice.record payment')) {
+            return response()->json(['success' => false, 'message' => 'You have no permission.'], 403);
+        }
+        $this->assertInvoiceVisible($invoice);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']],
+            ['reason.required' => 'Tell the tenant why the proof is rejected.']);
+        $payment = $invoice->payments()->where('status', 'pending')->latest()->first();
+        if (!$payment) {
+            return response()->json(['success' => false, 'message' => 'There is no payment proof waiting for review.'], 422);
+        }
+        app(\App\Services\PaymentService::class)->reject($payment, Auth::user(), trim($data['reason']));
+        $message = 'Payment proof rejected. The tenant can upload a new one.';
+        if (!$request->expectsJson()) return back()->with('success', $message);
+        session()->flash('success', $message);
+        return response()->json(['success' => true, 'message' => $message, 'lease_id' => $invoice->lease_id,
+            'session_status' => ['type' => 'success', 'message' => $message]]);
     }
 
     private function assertInvoiceVisible(Invoice $invoice): void
