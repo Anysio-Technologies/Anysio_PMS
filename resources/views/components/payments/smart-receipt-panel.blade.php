@@ -13,7 +13,7 @@
     <p x-show="receipt.state === 'locked'" class="text-xs text-gray-600">Smart Scan is a paid add-on. Ask Anysio to turn it on for your account.</p>
     <p x-show="receipt.state === 'error'" class="text-xs text-amber-800" x-text="receipt.message"></p>
     <ul x-show="receipt.state === 'read'" class="space-y-1">
-        <template x-for="check in receipt.checks" :key="check.text">
+        <template x-for="check in shownChecks" :key="check.text">
             <li class="flex gap-2 text-xs" :class="check.ok ? 'text-emerald-800' : 'text-rose-700 font-semibold'">
                 <span aria-hidden="true" x-text="check.ok ? '✓' : '!'"></span><span x-text="check.text"></span>
             </li>
