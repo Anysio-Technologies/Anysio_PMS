@@ -57,7 +57,7 @@ class PaymentController extends Controller
             @set_time_limit(120);
             $reading ??= $reader->read($contents, pathinfo($payment->receipt_path, PATHINFO_EXTENSION));
             if ($reading === null) return response()->json(['message' => 'This receipt could not be read. Type the details from it.'], 422);
-            $payment->forceFill(['receipt_reading' => $reading, 'receipt_reference' => $reading['reference'] ?? null, 'receipt_sha256' => $sha])->save();
+            $payment->forceFill(['receipt_reading' => $reading, 'receipt_reference' => \App\Services\SmartScan\ReceiptValues::receiptKey($reading), 'receipt_sha256' => $sha])->save();
         }
         $printed = (array) ($payment->receipt_reading['printed'] ?? []);
         return response()->json([

@@ -22,6 +22,9 @@ class ReceiptValuesTest extends TestCase
         $this->assertTrue(ReceiptValues::successful('已扣款'));
         $this->assertTrue(ReceiptValues::successful('Debited'));
         $this->assertTrue(ReceiptValues::successful('Telah Didebit'));
+        $this->assertTrue(ReceiptValues::successful('已付'));
+        $this->assertTrue(ReceiptValues::successful('已付款'));
+        $this->assertFalse(ReceiptValues::successful('Activity Denied'));
         $this->assertFalse(ReceiptValues::successful('Not debited'));
         $this->assertFalse(ReceiptValues::successful('Not sent'));
         $this->assertFalse(ReceiptValues::successful('Payment pending'));

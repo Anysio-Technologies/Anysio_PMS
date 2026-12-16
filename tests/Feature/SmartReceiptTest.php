@@ -46,7 +46,7 @@ class SmartReceiptTest extends TestCase
             'reference' => \App\Services\SmartScan\ReceiptValues::plainReference($printed['reference'])];
         $id = (string) Str::ulid();
         DB::table('payments')->insert($extra + ['id' => $id, 'invoice_id' => $invoice, 'submitted_by' => 'tenant', 'receipt_path' => 'r/'.$id.'.jpg',
-            'status' => 'pending', 'receipt_reading' => json_encode($reading), 'receipt_reference' => $reading['reference'],
+            'status' => 'pending', 'receipt_reading' => json_encode($reading), 'receipt_reference' => \App\Services\SmartScan\ReceiptValues::receiptKey($reading),
             'receipt_sha256' => hash('sha256', $id), 'created_at' => $at, 'updated_at' => $at]);
         usleep(2000); // ULIDs made in the same millisecond do not sort by time.
         return Payment::findOrFail($id);
@@ -100,5 +100,20 @@ class SmartReceiptTest extends TestCase
         $this->assertSame('e-Wallet / Digital Wallet', app(ReceiptCheck::class)->fill($this->payment(['bank' => "Touch 'n Go eWallet"]))['method']);
         $this->assertSame('Digital Bank', app(ReceiptCheck::class)->fill($this->payment(['bank' => 'GXBank']))['method']);
         $this->assertNull(app(ReceiptCheck::class)->fill($this->payment(['reference' => 'DN20[?]1214']))['reference']);
+    }
+
+    public function test_a_wallet_payment_with_only_a_wallet_reference_is_still_checked_for_reuse(): void
+    {
+        // A DuitNow QR payment in Touch 'n Go: the only number is the wallet's long reference, and no app name is read.
+        $qr = ['reference' => '', 'wallet_reference' => '2026121510110000010000TNGOW3MY171327381704896', 'bank' => '', 'payee' => 'KEDAI LEE'];
+        $this->payment($qr, [], 'old', '2026-11-20 10:00:00');
+        $again = $this->payment(['wallet_reference' => '2026121510110000010000TNGOW3MY1713273817 04896'] + $qr);
+        $this->assertContains('! This receipt was already sent for another payment, uploaded 20/11/2026.', $this->texts($again));
+        $other = $this->payment(['wallet_reference' => '2026121610110000010000TNGOW3MY171327381709999'] + $qr);
+        $this->assertContains('✓ This receipt was not used for another payment.', $this->texts($other));
+        $fill = app(ReceiptCheck::class)->fill($other);
+        $this->assertSame('e-Wallet / Digital Wallet', $fill['method']);
+        $this->assertNull($fill['reference']);
+        $this->assertContains('! The reference number could not be read, so reuse could not be checked.', $this->texts($this->payment(['reference' => ''])));
     }
 }

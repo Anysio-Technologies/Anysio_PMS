@@ -48,7 +48,7 @@ class ReceiptCheck
         $used = $this->usedBefore($payment);
         $checks[] = match (true) {
             $used !== null => ['ok' => false, 'text' => $used],
-            ($reading['reference'] ?? null) === null => ['ok' => false, 'text' => 'The reference number could not be read, so reuse could not be checked.'],
+            ReceiptValues::receiptKey($reading) === null => ['ok' => false, 'text' => 'The reference number could not be read, so reuse could not be checked.'],
             default => ['ok' => true, 'text' => 'This receipt was not used for another payment.'],
         };
 
@@ -84,7 +84,9 @@ class ReceiptCheck
         $reading = (array) $payment->receipt_reading;
         $printed = (array) ($reading['printed'] ?? []);
         $source = strtolower(($printed['bank'] ?? '').' '.($printed['payee'] ?? ''));
-        $wallet = preg_match("/touch ?'?n ?go|tng|grab ?pay|boost|shopee ?pay|bigpay|setel/", $source) === 1;
+        // An e-wallet's own reference means an e-wallet, also when the app's name is not printed.
+        $wallet = preg_match("/touch ?'?n ?go|tng|grab ?pay|boost|shopee ?pay|bigpay|setel/", $source) === 1
+            || ReceiptValues::plainReference($printed['wallet_reference'] ?? null) !== null;
         $digitalBank = preg_match('/gx ?bank|aeon bank|boost bank|kaf digital|ryt bank/', $source) === 1;
         return [
             'amount' => isset($reading['amount_sen']) ? number_format($reading['amount_sen'] / 100, 2, '.', '') : null,
