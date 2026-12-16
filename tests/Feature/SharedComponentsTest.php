@@ -29,6 +29,19 @@ class SharedComponentsTest extends TestCase
     public function test_pms_own_components_are_still_used(): void
     {
         $this->assertFileExists(resource_path('views/components/table/search.blade.php'));
-        $this->assertFileExists(resource_path('views/components/modals/confirmation-modal.blade.php'));
+        $this->assertFileExists(resource_path('views/components/modals/error-modal.blade.php'));
+    }
+
+    public function test_dialog_and_date_picker_come_from_the_package(): void
+    {
+        $this->assertFileDoesNotExist(resource_path('views/components/modals/confirmation-modal.blade.php'));
+        $this->assertFileDoesNotExist(resource_path('views/components/form/date-input.blade.php'));
+
+        $html = Blade::render('<x-modals.confirmation-modal id="void-modal" title="Void Invoice">Body</x-modals.confirmation-modal>'
+            .'<x-form.date-input id="due" name="due" value="2026-01-01" />');
+
+        $this->assertStringContainsString('Void Invoice', $html);
+        $this->assertStringContainsString('open-void-modal.window', $html);
+        $this->assertStringContainsString('DD/MM/YYYY', $html);
     }
 }

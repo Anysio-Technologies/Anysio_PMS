@@ -73,15 +73,15 @@
         },
         {
             "name": "anysio/ui",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "dist": {
                 "type": "path",
                 "url": "../anysio-ui",
-                "reference": "14121542f32a41ed8a05af7dd458d232fb2a5c1b"
+                "reference": "4b70b1f129a43ba968be2992fdcd6ad3a594b492"
             },
             "require": {
-                "illuminate/support": "^11.0|^12.0",
-                "illuminate/view": "^11.0|^12.0",
+                "illuminate/support": "^11.0|^12.0|^13.0",
+                "illuminate/view": "^11.0|^12.0|^13.0",
                 "php": "^8.2"
             },
             "type": "library",
