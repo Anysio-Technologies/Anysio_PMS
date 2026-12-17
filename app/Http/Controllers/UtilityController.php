@@ -258,12 +258,7 @@ class UtilityController extends Controller
         $filters = $request->validate(['month' => ['nullable', 'date_format:Y-m'], 'preview_invoices' => ['nullable', 'boolean'],
             'building' => ['nullable', 'ulid']]);
         $month = $filters['month'] ?? now(config('app.timezone'))->format('Y-m');
-        $readingRows = $readingService->rows($manager, $month);
-        foreach ($readingRows as &$row) {
-            $row['editUrl'] = route('admin.utilities.edit', ['utilityService' => $row['id'], 'management_user_id' => $manager->id, 'return_to' => 'readings', 'month' => $month]);
-            $row['deleteUrl'] = route('admin.utilities.destroy', $row['id']);
-        }
-        unset($row);
+        $readingRows = $this->readingRows($readingService, $manager, $month);
         $readingHierarchy = $readingService->hierarchy($manager, $readingRows);
         $readingDate = today(config('app.timezone'))->toDateString();
         $tariffPlan = $readingService->pricingPlan($manager);
@@ -280,6 +275,7 @@ class UtilityController extends Controller
             }
         }
         $smartScan = ['enabled' => SmartScan::enabledFor($manager), 'available' => app(SmartScan::class)->available()];
+        if ($smartScan['enabled']) $readingRows = $this->withPendingScans($readingRows, $manager, $month);
         return view('adminSide.utilities.readings', compact('manager', 'month', 'readingRows', 'readingHierarchy', 'readingDate', 'tariffPlan', 'invoicePreview', 'invoicePreviewToken', 'smartScan'));
     }
 
@@ -314,11 +310,74 @@ class UtilityController extends Controller
         if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
         $context = $request->validate(['building' => ['nullable', 'ulid']]);
         $result = $readingService->save($manager, $request->all());
+        if ($request->expectsJson()) {
+            // Smart Scan Walk Round saves each meter as soon as it is read, and gets the saved rows back so the page
+            // stays in step with the server (new revisions, saved photo) without reloading.
+            $ids = collect(json_decode((string) $request->input('readings'), true))->pluck('id')->all();
+            return response()->json(['count' => $result['count'], 'rows' => array_values(array_filter(
+                $this->readingRows($readingService, $manager, $request->input('month')), fn ($row) => in_array($row['id'], $ids, true)))]);
+        }
         return redirect()->route('admin.utilities.readings', ['management_user_id' => $manager->id, 'month' => $request->input('month'),
             'building' => $context['building'] ?? null])
             ->with('utility_reading_draft_saved', ['scope' => Auth::id().':'.$manager->id.':'.$request->input('month'),
                 'readingDate' => $request->input('reading_date'), 'rows' => json_decode($request->input('readings'), true)])
             ->with('success', "Saved {$result['count']} water reading(s). No invoices were generated.");
+    }
+
+    private function readingRows(UtilityReadingService $readingService, User $manager, string $month): array
+    {
+        $rows = $readingService->rows($manager, $month);
+        foreach ($rows as &$row) {
+            $row['editUrl'] = route('admin.utilities.edit', ['utilityService' => $row['id'], 'management_user_id' => $manager->id, 'return_to' => 'readings', 'month' => $month]);
+            $row['deleteUrl'] = route('admin.utilities.destroy', $row['id']);
+        }
+        unset($row);
+        return $rows;
+    }
+
+    /**
+     * A meter photo that was read but whose reading is not saved yet (for example one marked to check during a Walk
+     * Round), so it is never lost when the phone or page closes: shown again in the meter's row until it is saved.
+     * Photos taken from the start of the month to 10 days after it count, since readings are often taken just after.
+     */
+    private function withPendingScans(array $rows, User $manager, string $month): array
+    {
+        $open = collect($rows)->filter(fn ($row) => !$row['locked'] && $row['current'] === '')->pluck('id');
+        if ($open->isEmpty()) return $rows;
+        $from = \Carbon\Carbon::parse($month.'-01', config('app.timezone'));
+        $scans = MeterScan::where('management_user_id', $manager->id)->whereNull('utility_id')->whereIn('utility_service_id', $open)
+            ->where('created_at', '>=', $from)->where('created_at', '<', $from->copy()->addMonthNoOverflow()->addDays(10))
+            ->orderByDesc('created_at')->get()->unique('utility_service_id')->keyBy('utility_service_id');
+        if ($scans->isEmpty()) return $rows;
+        $smartScan = app(SmartScan::class);
+        $meters = $smartScan->meters($manager);
+        $services = UtilityService::whereIn('id', $scans->keys())->get()->keyBy('id');
+        foreach ($rows as &$row) {
+            $scan = $scans->get($row['id']);
+            if (!$scan || !$services->has($row['id'])) continue;
+            $row['pendingScan'] = $this->scanJson($scan, $manager) + ['wrongMeter' => $this->wrongMeter($scan, $services[$row['id']], $meters),
+                'usedBefore' => $this->usedBefore($scan, $month)];
+        }
+        unset($row);
+        return $rows;
+    }
+
+    /** Smart Scan Walk Round: saves the order a building's meters are walked in, kept for every month. */
+    public function saveRoundOrder(Request $request, SmartScan $smartScan)
+    {
+        if (!$this->canAccess('utilities.enter readings')) return response()->json(['message' => 'You have no permission.'], 403);
+        $manager = $this->managementAccount($request);
+        if (!$manager) return response()->json(['message' => 'Select a management account first.'], 422);
+        if (!SmartScan::enabledFor($manager)) return response()->json(['message' => 'Smart Scan is a paid add-on. Ask Anysio to turn it on for this account.'], 403);
+        $ids = $request->validate(['meters' => ['required', 'array', 'min:1', 'max:2000'], 'meters.*' => ['required', 'ulid', 'distinct']])['meters'];
+        $own = $smartScan->meters($manager)->pluck('id');
+        if (collect($ids)->diff($own)->isNotEmpty()) {
+            return response()->json(['message' => 'A meter in this list is unavailable or outside this management account. Reload the page and try again.'], 422);
+        }
+        DB::transaction(function () use ($ids) {
+            foreach ($ids as $index => $id) UtilityService::whereKey($id)->update(['round_order' => $index + 1]);
+        });
+        return response()->json(['message' => 'Walking order saved.']);
     }
 
     /** Smart Scan: reads one water meter photo, from a meter's row (utility_service_id) or from the bulk upload. */

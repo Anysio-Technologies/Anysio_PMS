@@ -90,3 +90,12 @@ Changes made after Update 4. Not on the server yet.
 - **Page or module:** Document Templates
 - **Show to:** System Admin
 - **Details:** The active **Invoice** and **Receipt** templates of admin@anysio.com are now also used by the Anysio account, so a subscription invoice or receipt looks the same in PMS and in Anysio. When you save or activate one of these templates, Anysio gets the new version by itself. Invoices and receipts already issued keep the layout they were issued with.
+
+### 11. Walk Round: photograph water meters without waiting (Smart Scan)
+- **Category:** Water & Utilities
+- **Type:** New
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** The **Smart Scan** box has a new **Start Walk Round** button for reading meters on foot with your phone. Choose the building, check the **Walking order** (move meters with the up and down arrows; the order is kept for next month) and click **Start Walk**. Each screen shows one meter with its last reading: click **Take Photo** and the next meter opens straight away, while the photo is read in the background. You can also **Type Reading** or **Skip**. Each reading that passes the checks is saved at once, and a meter with no meter number gets the number read from its photo. Photos and typed readings stay on your phone until Anysio has them, so nothing is lost with no signal or if the page closes: click **Continue Walk Round** to carry on. At the end you see only the meters that need a look: click a picture to open it large, correct the reading and click **Save Reading**, or **Retake Photo**. **Save All** saves the rest, and **Finish** closes the walk. A photo that was read but not saved yet now also comes back in its meter's row when you open the page again.
+- **Before picture:** images/update-5/smart-scan-walk-round-before.png
+- **After picture:** images/update-5/smart-scan-walk-round-after.png

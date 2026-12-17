@@ -17,7 +17,8 @@
         $oldSelection = json_decode(old('selected_services', '[]'), true);
 
         $readingConfig = ['rows' => $readingRows, 'hierarchy' => $readingHierarchy, 'readingDate' => old('reading_date', $readingDate), 'oldRows' => $oldRows, 'selectedIds' => is_array($oldSelection) ? array_values($oldSelection) : [], 'tariffPlan' => $tariffPlan ?? null, 'building' => old('building', request('building', '')), 'draftKey' => 'utility-readings:'.auth()->id().':'.$manager->id.':'.$month, 'draftScope' => auth()->id().':'.$manager->id.':'.$month, 'savedDraft' => session('utility_reading_draft_saved'),
-            'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'csrf' => csrf_token(), 'managerId' => $manager->id, 'month' => $month]];
+            'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'csrf' => csrf_token(), 'managerId' => $manager->id, 'month' => $month,
+                'saveUrl' => route('admin.utilities.readings.save'), 'orderUrl' => route('admin.utilities.readings.round-order'), 'scope' => auth()->id().':'.$manager->id.':'.$month]];
 
         $propertyOptions = ['' => 'All properties'] + collect($readingHierarchy)->where('level', 0)->mapWithKeys(fn ($node) => [str_replace('property-', '', $node['key']) => $node['label']])->all();
 
@@ -148,6 +149,9 @@
             @endcanany
 
             <x-utilities.smart-scan-panel :smart-scan="$smartScan" :rows="$readingRows" />
+            @if($smartScan['enabled'] && $smartScan['available'])
+                <x-utilities.meter-walk />
+            @endif
             {{-- Also for photos saved before the add-on was turned off. --}}
             <x-modals.receipt-preview-modal title="Meter Photo" imageAlt="Water meter photo" />
             <x-form.form id="water-readings-form" method="POST" action="{{ route('admin.utilities.readings.save') }}" :autofocus="false" @submit.capture="submitting = true" class="space-y-4">

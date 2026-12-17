@@ -22,7 +22,7 @@ class UtilityService extends Model
         'label', 'meter_number', 'parent_service_id', 'opening_reading', 'opening_reading_date', 'status', 'billing_scope',
     ];
 
-    protected $casts = ['opening_reading' => 'decimal:3', 'opening_reading_date' => 'date'];
+    protected $casts = ['opening_reading' => 'decimal:3', 'opening_reading_date' => 'date', 'round_order' => 'integer'];
 
     public function managementUser(): BelongsTo { return $this->belongsTo(User::class, 'management_user_id'); }
     public function location(): MorphTo { return $this->morphTo(); }

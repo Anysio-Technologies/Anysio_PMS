@@ -78,6 +78,7 @@ class UtilitySetupTest extends TestCase
             $t->string('subscription_status')->nullable(); $t->timestamps(); $t->softDeletes();
         });
         (require database_path('migrations/2026_12_15_000001_add_smart_scan.php'))->up();
+        (require database_path('migrations/2026_12_17_000001_add_round_order_to_utility_services.php'))->up();
         // Explicit landlord-configured test schedules, never verified official tariff claims.
         foreach (['a', 'b'] as $account) {
             $tariffId = (string) Str::ulid();
@@ -2348,6 +2349,54 @@ class UtilitySetupTest extends TestCase
         $reader->read = $this->meterRead(['black_digits' => '00?2']);
         $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('d.jpg', 44, 30)], ['Accept' => 'application/json'])
             ->assertOk()->assertJson(['value' => null, 'black' => '00?2']);
+    }
+
+    public function test_walk_round_keeps_unsaved_photos_saves_each_meter_as_json_and_fills_the_meter_number(): void
+    {
+        $row = $this->enableWaterEntry();
+        $this->smartScan('a', $this->meterRead(['black_digits' => '00?2']));
+        // A photo that needs a look is not saved, but comes back with the meter's row when the page opens again.
+        Carbon::setTestNow('2026-11-20 09:00:00');
+        $scan = $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('walk.jpg', 40, 30), 'utility_service_id' => $row['id'], 'month' => '2026-11'],
+            ['Accept' => 'application/json'])->assertOk()->assertJson(['value' => null])->json();
+        Carbon::setTestNow('2026-12-31 12:00:00');
+        $page = fn (string $month = '2026-11') => collect($this->get(route('admin.utilities.readings', ['month' => $month]))->assertOk()->assertSee('Start Walk Round')
+            ->viewData('readingRows'))->firstWhere('id', $row['id']);
+        $this->assertSame($scan['id'], $page()['pendingScan']['id']);
+        $this->assertSame('00?2', $page()['pendingScan']['black']);
+        $this->assertArrayNotHasKey('pendingScan', $page('2026-09'), 'A photo of another month is not offered.');
+
+        // Saved from the walk as JSON: the saved row comes back, the photo stays with it and the empty meter number is filled.
+        // (Model events off: the audit log table is not part of this test's schema.)
+        $save = fn (array $changes) => Model::withoutEvents(fn () => $this->post(route('admin.utilities.readings.save'),
+            $this->readingInput($row, ['rate' => '', ...$changes]) + ['management_user_id' => $this->ids['a']], ['Accept' => 'application/json']));
+        $saved = $save(['current' => '12.470', 'scanId' => $scan['id']])->assertOk()->assertJson(['count' => 1, 'rows' => [['id' => $row['id'], 'current' => '12.470', 'status' => 'Saved']]])->json();
+        $this->assertNotSame($row['revision'], $saved['rows'][0]['revision']);
+        $this->assertSame($scan['id'], $saved['rows'][0]['savedScan']['id']);
+        $this->assertSame('240600043', $this->service('ra')->meter_number);
+        $this->assertArrayNotHasKey('pendingScan', $page());
+        // Saving again with the old revision is refused with a message the walk can show.
+        $save(['current' => '12.500'])->assertStatus(422)->assertJsonPath('message', fn ($message) => str_contains($message, 'Reload before saving'));
+    }
+
+    public function test_walk_round_order_is_kept_per_meter_only_for_own_metered_meters_with_the_add_on(): void
+    {
+        $row = $this->enableWaterEntry();
+        DB::table('utility_services')->where('id', $this->service('ua')->id)->update(['billing_method' => 'metered', 'status' => 'active']);
+        $order = fn (array $meters) => $this->postJson(route('admin.utilities.readings.round-order'), ['meters' => $meters]);
+        $order([$row['id']])->assertForbidden();
+        $this->smartScan('a', $this->meterRead());
+        $order([$this->service('ua')->id, $row['id']])->assertOk();
+        $this->assertSame(1, $this->service('ua')->round_order);
+        $this->assertSame(2, $this->service('ra')->round_order);
+        $this->assertSame(2, $this->readingRow()['roundOrder']);
+        $this->assertSame('metered', $this->readingRow()['billingMethod']);
+        // Another account's meter, or the same meter twice, changes nothing.
+        $this->initialize('b');
+        $order([$row['id'], $this->service('rb')->id])->assertStatus(422);
+        $order([$row['id'], $row['id']])->assertStatus(422);
+        $this->assertSame(2, $this->service('ra')->round_order);
+        $this->assertNull($this->service('rb')->round_order);
     }
 
     public function test_meter_numbers_match_with_one_character_more_or_less_but_not_one_changed(): void

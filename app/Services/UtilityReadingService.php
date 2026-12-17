@@ -174,6 +174,8 @@ class UtilityReadingService
             'invoiceDocumentUrl' => $invoice?->documentTemplate && Gate::any(['super-admin', 'invoice.view invoice'])
                 ? route('admin.invoices.document-data', $invoice) : null,
             'meter' => $service->meter_number, 'account' => $service->account_number,
+            // Smart Scan Walk Round: only metered meters are photographed, in the order the building is walked.
+            'billingMethod' => $service->billing_method, 'roundOrder' => $service->round_order,
             'locationType' => strtolower(class_basename($location)), 'propertyId' => $property?->id,
             'unitId' => $unit?->id, 'roomId' => $location instanceof Room ? $location->id : null,
             'roomNo' => $location instanceof Room ? $location->room_no : null, 'setupStatus' => $service->status,
