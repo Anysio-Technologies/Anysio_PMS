@@ -501,6 +501,8 @@ class DocumentTemplateService
             'tenant_company_logo',
             'owner_company_logo',
         ], true)) {
+            // No logo uploaded: leave the space empty instead of a broken image.
+            if ($value === 'N/A') return '';
             $logoUrl = e((string) $value);
 
             return '<img src="'.$logoUrl.'" alt="Company Logo" style="max-width: 180px; max-height: 80px; object-fit: contain;">';
