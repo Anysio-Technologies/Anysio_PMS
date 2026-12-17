@@ -1,7 +1,7 @@
 <?php
 namespace App\Services;
 
-use App\Models\{FeeType, Lease, Maintenance, MaintenanceAttachment, MaintenanceEvent, Staff, Ticket, TicketMsg, User};
+use App\Models\{FeeType, Invoice, Lease, Maintenance, MaintenanceAttachment, MaintenanceEvent, Staff, Ticket, TicketMsg, User};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, DB, Gate, Schema, Storage};
 use Illuminate\Support\Str;
@@ -165,35 +165,41 @@ class MaintenanceService
         return ['user' => $error ? null : $owner, 'name' => $owner?->name, 'error' => $error];
     }
 
-    /** Charging needs the invoice permission and an item from the account's own fee types. */
-    private function assertCanInvoice(Maintenance $order): void
+    /** Creating an invoice needs the invoice permission and an item from the account's own fee types. */
+    private function assertCanInvoice(Maintenance $order, string $field = 'charge_amount'): void
     {
         if (!Gate::allows('super-admin') && !Gate::allows('leases.add manual invoice')) {
-            throw ValidationException::withMessages(['charge_amount' => 'You have no permission to create invoices. Enter 0, or ask a manager to complete this job.']);
+            throw ValidationException::withMessages([$field => 'You have no permission to create invoices. Ask a manager to create the invoice.']);
         }
+        $this->assertBillableItem($order, $field);
+    }
+
+    /** Only items from the account's own fee types can be put on an invoice. */
+    private function assertBillableItem(Maintenance $order, string $field = 'charge_amount'): void
+    {
         $manager = $this->managementAccount();
         $billable = $order->fee_type_id && FeeType::whereKey($order->fee_type_id)
             ->where(fn ($query) => $query->where('user_id', $manager->id)->orWhere('is_system', true))->exists();
         if (!$billable) {
-            throw ValidationException::withMessages(['charge_amount' => 'This job has no item from your own Fee Types, so it cannot be invoiced. Enter 0.']);
+            throw ValidationException::withMessages([$field => 'Job '.$order->maintenance_number.' has no item from your own Fee Types, so it cannot be invoiced. Enter 0.']);
         }
     }
 
     /** Checks an owner charge before anything is saved, so a refused charge changes nothing. */
-    private function ownerCharge(Maintenance $order, array $data): array
+    private function ownerCharge(Maintenance $order, array $data, bool $invoicing): array
     {
         $cents = $this->cents((string) ($data['charge_amount'] ?? '0'));
         $info = $this->ownerChargeInfo($order);
         if ($cents > 0) {
             if ($info['error']) throw ValidationException::withMessages(['charge_amount' => $info['error']]);
-            $this->assertCanInvoice($order);
+            $invoicing ? $this->assertCanInvoice($order) : $this->assertBillableItem($order);
         }
 
         return ['payer' => 'owner', 'owner' => $info['user'], 'lease' => null, 'cents' => $cents];
     }
 
     /** Checks a tenant charge before anything is saved, so a refused charge leaves the job maintaining. */
-    private function tenantCharge(Maintenance $order, array $data): array
+    private function tenantCharge(Maintenance $order, array $data, bool $invoicing): array
     {
         $leases = $this->chargeableLeases($order);
         if ($leases->isEmpty()) {
@@ -205,47 +211,115 @@ class MaintenanceService
         if (!$lease) throw ValidationException::withMessages(['charged_lease_id' => 'Select the lease that pays for this job.']);
         $cents = $this->cents((string) $data['charge_amount']);
         if ($cents > 0) {
-            $this->assertCanInvoice($order);
-            if (app(RefundService::class)->hasCompletedRefund($lease) && !Gate::allows('super-admin') && !Gate::allows('leases.create refund adjustment')) {
-                throw ValidationException::withMessages(['charge_amount' => 'This tenant has already checked out. You have no permission to create a post-refund adjustment.']);
-            }
+            $invoicing ? $this->assertCanInvoice($order) : $this->assertBillableItem($order);
+            if ($invoicing) $this->assertCanBillLease($lease);
         }
 
         return ['payer' => 'tenant', 'lease' => $lease, 'cents' => $cents];
     }
 
-    /** Bills the tenant through the normal manual invoice flow, so numbering, wallet use and checkout rules all apply. */
-    private function raiseTenantInvoice(Maintenance $order, Lease $lease): array
+    /** A checked-out tenant can only be billed with a post-refund adjustment, which needs its own permission. */
+    private function assertCanBillLease(Lease $lease, string $field = 'charge_amount'): void
+    {
+        if (app(RefundService::class)->hasCompletedRefund($lease) && !Gate::allows('super-admin') && !Gate::allows('leases.create refund adjustment')) {
+            throw ValidationException::withMessages([$field => 'This tenant has already checked out. You have no permission to create a post-refund adjustment.']);
+        }
+    }
+
+    /**
+     * Bills one or more jobs of the same payer on one invoice, one line per job (each line keeps its job's link).
+     * Tenants get a normal manual lease invoice (numbering, wallet use, checkout rules); owners an owner invoice for the place.
+     */
+    private function raiseInvoice(\Illuminate\Support\Collection $orders, string $payer, ?Lease $lease = null, ?User $owner = null): Invoice
     {
         $manager = $this->managementAccount();
+        $numbers = $orders->pluck('maintenance_number')->implode(', ');
+        $line = fn (Maintenance $order) => ['fee_type_id' => $order->fee_type_id, 'maintenance_id' => $order->id,
+            'description' => $order->maintenance_number.' '.$order->title.' x '.($order->qty ?? 1)];
+        if ($payer === 'owner') {
+            $billing = app(OwnerBillingService::class);
+            $place = $orders->first()->leasable;
+
+            return $billing->createInvoice($manager, $place, $owner,
+                $orders->map(fn (Maintenance $order) => $line($order) + ['amount' => (int) $order->charge_cents])->values()->all(),
+                'maintenance', today(), 'Maintenance '.$numbers.' for '.$billing->placeLabel($place));
+        }
         $afterCheckout = app(RefundService::class)->hasCompletedRefund($lease);
         $dueDays = SettingService::dueDateDays(app(SettingService::class)->getEffectiveSettings($manager));
-        $invoice = app(InvoiceService::class)->createManualInvoice($lease, [
-            'items' => [['fee_type_id' => $order->fee_type_id, 'amount' => $order->charge_cents / 100,
-                'description' => $order->maintenance_number.' '.$order->title.' x '.($order->qty ?? 1)]],
+
+        return app(InvoiceService::class)->createManualInvoice($lease, [
+            'items' => $orders->map(fn (Maintenance $order) => $line($order) + ['amount' => $order->charge_cents / 100])->values()->all(),
             'period' => today()->toDateString(),
             'due_date' => today()->addDays($dueDays)->toDateString(),
             'type' => 'maintenance',
-            'remarks' => 'Maintenance '.$order->maintenance_number,
+            'remarks' => 'Maintenance '.$numbers,
             'post_refund_adjustment' => $afterCheckout,
-            'adjustment_reason' => $afterCheckout ? 'Maintenance '.$order->maintenance_number.' completed after checkout' : null,
+            'adjustment_reason' => $afterCheckout ? 'Maintenance '.$numbers.' completed after checkout' : null,
         ], $manager);
-        $invoice->forceFill(['maintenance_id' => $order->id])->save();
-
-        return ['invoice' => ['from' => null, 'to' => $invoice->invoice_no]];
     }
 
-    /** Bills the place's owner with an owner invoice, like the owner auto invoices (number, due date, owner wallet). */
-    private function raiseOwnerInvoice(Maintenance $order, User $owner): array
+    /**
+     * Create Invoice on the list: one invoice for the ticked completed jobs, which must all bill the same payer
+     * (one tenant lease, or one place's owner). Each job records the invoice in its activity.
+     */
+    public function invoiceJobs(Request $request): Invoice
     {
-        $billing = app(OwnerBillingService::class);
-        $invoice = $billing->createInvoice($this->managementAccount(), $order->leasable, $owner, [[
-            'fee_type_id' => $order->fee_type_id, 'amount' => (int) $order->charge_cents,
-            'description' => $order->maintenance_number.' '.$order->title.' x '.($order->qty ?? 1),
-        ]], 'maintenance', today(), 'Maintenance '.$order->maintenance_number.' for '.$billing->placeLabel($order->leasable),
-            extra: ['maintenance_id' => $order->id]);
+        abort_unless($this->ready(), 503, 'Maintenance database upgrade is required.');
+        Gate::authorize('maintenance.complete');
+        $data = $request->validate([
+            'request_key' => ['required', 'uuid'],
+            'maintenance_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'maintenance_ids.*' => ['required', 'string', 'size:26', 'distinct'],
+        ], ['maintenance_ids.required' => 'Tick at least one job to invoice.', 'maintenance_ids.max' => 'Invoice at most 50 jobs at a time.']);
+        $manager = $this->managementAccount();
+        $ids = array_values($data['maintenance_ids']);
+        $hash = hash('sha256', json_encode(['invoice', collect($ids)->sort()->values()->all()]));
 
-        return ['invoice' => ['from' => null, 'to' => $invoice->invoice_no]];
+        return DB::transaction(function () use ($ids, $data, $hash, $manager) {
+            User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
+            // A retried click returns the invoice it already created.
+            $previous = MaintenanceEvent::where('request_key', $data['request_key'])->where('action', 'invoice')->first();
+            if ($previous) {
+                abort_unless($previous->payload_hash === $hash && $previous->actor_id === Auth::id(), 409, 'This request key was used for different input. Refresh and try again.');
+                return Maintenance::findOrFail($previous->maintenance_id)->invoice;
+            }
+            $orders = $this->visibleOrders()->whereKey($ids)->lockForUpdate()->orderBy('maintenance_number')->get();
+            abort_unless($orders->count() === count($ids), 404, 'Some of the ticked jobs were not found. Refresh the list and try again.');
+            foreach ($orders as $order) {
+                $this->authorize($order, 'complete');
+                if (!$order->canBeInvoiced()) {
+                    throw ValidationException::withMessages(['maintenance_ids' => 'Job '.$order->maintenance_number
+                        .' cannot be invoiced: it must be completed, have a charge more than RM 0 for the tenant or owner, and have no invoice (or only voided ones). Use Create Invoice on the job to set who pays and the amount.']);
+                }
+                $this->assertCanInvoice($order, 'maintenance_ids');
+            }
+            if ($orders->map->billKey()->unique()->count() > 1) {
+                throw ValidationException::withMessages(['maintenance_ids' => 'The ticked jobs are paid by different people. One invoice can only bill one tenant lease, or the owner of one place.']);
+            }
+            $first = $orders->first();
+            $lease = null; $owner = null;
+            if ($first->paid_by === 'tenant') {
+                $lease = Lease::findOrFail($first->charged_lease_id);
+                if (!$this->chargeableLeases($first)->contains('id', $lease->id)) {
+                    throw ValidationException::withMessages(['maintenance_ids' => 'The lease chosen for job '.$first->maintenance_number.' can no longer pay for it. Use Create Invoice on the job to choose again.']);
+                }
+                $this->assertCanBillLease($lease, 'maintenance_ids');
+            } else {
+                $info = $this->ownerChargeInfo($first);
+                if ($info['error']) throw ValidationException::withMessages(['maintenance_ids' => $info['error']]);
+                $owner = $info['user'];
+            }
+            $invoice = $this->raiseInvoice($orders, $first->paid_by, $lease, $owner);
+            foreach ($orders as $order) {
+                $order->version++;
+                $order->save();
+                MaintenanceEvent::create(['maintenance_id' => $order->id, 'ticket_id' => $order->ticket_id,
+                    'request_key' => $data['request_key'], 'payload_hash' => $hash, 'action' => 'invoice', 'actor_id' => Auth::id(),
+                    'changes' => ['invoice' => ['from' => null, 'to' => $invoice->invoice_no]]]);
+            }
+
+            return $invoice;
+        });
     }
 
     /** Invoices a check-out job's cost to the tenant straight away, so the refund deducts it from the deposit. */
@@ -262,7 +336,9 @@ class MaintenanceService
             throw ValidationException::withMessages(['fee_type_id' => 'Only items from your own Fee Types can be charged to the tenant. Choose another item.']);
         }
 
-        return ['charge' => ['from' => null, 'to' => 'RM '.number_format($cents / 100, 2)]] + $this->raiseTenantInvoice($order, $lease);
+        $invoice = $this->raiseInvoice(collect([$order]), 'tenant', $lease);
+
+        return ['charge' => ['from' => null, 'to' => 'RM '.number_format($cents / 100, 2)], 'invoice' => ['from' => null, 'to' => $invoice->invoice_no]];
     }
 
     /** Jobs charged to this lease from the Check Out window, for the refund settlement. */
@@ -427,7 +503,9 @@ class MaintenanceService
         foreach (['title', 'desc', 'location_detail', 'contractor_name', 'customer_name', 'customer_phone', 'customer_address'] as $field) {
             if (isset($data[$field]) && trim($data[$field]) === '') throw ValidationException::withMessages([$field => 'Enter a non-empty value.']);
         }
-        $charge = !$chargesPayer ? null : ($data['paid_by'] === 'owner' ? $this->ownerCharge($order, $data) : $this->tenantCharge($order, $data));
+        // Complete only records who pays and the amount; Create Invoice (one job, or several ticked on the list) bills it.
+        $invoicing = $action === 'recharge';
+        $charge = !$chargesPayer ? null : ($data['paid_by'] === 'owner' ? $this->ownerCharge($order, $data, $invoicing) : $this->tenantCharge($order, $data, $invoicing));
         $items = in_array($action, ['assign', 'recharge'], true) ? [] : $this->chat->validateEvidence($request);
         if (count($items) + count($data['source_message_ids'] ?? []) > config('customer_service.max_files')) {
             throw ValidationException::withMessages(['attachments' => 'Select at most 10 evidence files in total.']);
@@ -437,7 +515,7 @@ class MaintenanceService
         $uploaded = [];
         try {
             // Serialize availability updates for the owning account, including platform-admin actions.
-            return DB::transaction(function () use ($ticket, $order, $action, $ability, $settlesPayer, $data, $hash, $items, $manager, $lockManagerId, $outsider, $charge, $checkoutLease, &$uploaded) {
+            return DB::transaction(function () use ($ticket, $order, $action, $ability, $invoicing, $data, $hash, $items, $manager, $lockManagerId, $outsider, $charge, $checkoutLease, &$uploaded) {
                 User::whereKey($lockManagerId)->lockForUpdate()->firstOrFail();
                 if ($ticket) {
                     $ticket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
@@ -565,8 +643,10 @@ class MaintenanceService
                     if (!in_array($action, ['edit', 'recharge'], true)) $changes['status'] = ['from' => $from, 'to' => $order->status];
                     $order->version++;
                     $order->save();
-                    if ($settlesPayer && ($charge['cents'] ?? 0) > 0) $changes += $charge['payer'] === 'owner'
-                        ? $this->raiseOwnerInvoice($order, $charge['owner']) : $this->raiseTenantInvoice($order, $charge['lease']);
+                    if ($invoicing && ($charge['cents'] ?? 0) > 0) {
+                        $invoice = $this->raiseInvoice(collect([$order]), $charge['payer'], $charge['lease'], $charge['owner'] ?? null);
+                        $changes['invoice'] = ['from' => null, 'to' => $invoice->invoice_no];
+                    }
                 }
                 if (in_array($action, ['create', 'complete'], true) && $order->leasable) {
                     app(MaintenanceLeasableService::class)->sync($order->leasable);

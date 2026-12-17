@@ -80,28 +80,39 @@ Only active staff can be chosen.
    - a job from a **Checkout Refund** is always paid by the tenant, who was already charged when it was added at check-out.
 4. If the **Tenant** pays, check **Tenant's Lease** and the **Charge Amount (RM)**:
    - the lease is the one that was running on this property, unit or room (or the unit or property it is in) on the day the job was reported. If more than one was running, choose the lease that pays. If none was running, choose **Owner** instead;
-   - the amount starts at the job's **Cost** (price × quantity, from the item's sale price). Change it if needed, or enter **0** to not charge;
-   - a tenant invoice needs the **Add Manual Invoice** permission. Without it, enter 0.
+   - the amount starts at the job's **Cost** (price × quantity, from the item's sale price). Change it if needed, or enter **0** to not charge.
 5. If the **Owner** pays, check **Owner** and the **Charge Amount (RM)**:
    - the owner is the owner of the property, unit or room (a room with no owner of its own uses its unit's owner);
    - the amount starts at the job's **Cost**. Change it if needed, or enter **0** to not charge;
-   - if the place has no owner recorded, or it belongs to your own account, there is no one to bill, so enter 0;
-   - an owner invoice also needs the **Add Manual Invoice** permission.
+   - if the place has no owner recorded, or it belongs to your own account, there is no one to bill, so enter 0.
 6. Click **Confirm completed**.
 
-If you charged the tenant, a **Maintenance** invoice is created on their lease for that amount. Use **Record Payment** or **Void** on it straight from **Maintenance Details** (under **Invoice**) or from the Actions column of the Maintenance list. They work the same as on the lease page and need the **Record Payment** or **Void** invoice permission. If it is still unpaid when the tenant checks out, the checkout takes it from the deposit. If the tenant has already checked out, it is created as a post-refund adjustment and must be paid directly.
+Completing a job only records who pays and how much. No invoice is created yet: the job shows **Not invoiced** in the Maintenance list until you create its invoice.
 
-If you charged the owner, a **Maintenance** owner invoice is created for that property, unit or room and billed to the owner. It shows on **Maintenance Details** and on the owner's page, with **Record Payment** and **Void**. If the owner has wallet credit and **Auto-pay Invoices from User Wallet** is on, the wallet pays it straight away.
+### Create one invoice for several jobs
 
-### Create an invoice later
+Bill all the finished jobs of one tenant, or of one owner, on a single invoice:
 
-If a job was completed with no invoice (for example the amount was 0, or it was completed before owner invoices existed), a **Create Invoice** button shows on **Maintenance Details** (and a circular-arrow icon in the Actions column of the list). It opens **Who Pays** and **Charge Amount**, starting from the payer chosen at completion. Click **Create invoice** to bill the tenant or the owner. Outsider jobs and check-out jobs don't have this button.
+1. In the Maintenance list, choose **Completed, not invoiced** in the status filter.
+2. Tick the box at the start of each job to bill. Jobs paid by someone else can't be ticked at the same time: one invoice bills one tenant lease, or the owner of one property, unit or room.
+3. The bar above the list shows how many jobs are ticked, who pays and the total. Click **Clear** to start again.
+4. Click **Create Invoice**, check the jobs and amounts, then click **Create invoice**.
+
+The invoice has one line for each job, and each job records **Invoice created** under **Dates & Activity**. Creating invoices needs the **Complete** maintenance permission and the **Add Manual Invoice** permission; without them the boxes don't show.
+
+If you billed the tenant, a **Maintenance** invoice is created on their lease for the total. Use **Record Payment** or **Void** on it straight from **Maintenance Details** (under **Invoice**) or from the Actions column of the Maintenance list. They work the same as on the lease page and need the **Record Payment** or **Void** invoice permission. If it is still unpaid when the tenant checks out, the checkout takes it from the deposit. If the tenant has already checked out, it is created as a post-refund adjustment and must be paid directly.
+
+If you billed the owner, a **Maintenance** owner invoice is created for that property, unit or room and billed to the owner. It shows on **Maintenance Details** and on the owner's page, with **Record Payment** and **Void**. If the owner has wallet credit and **Auto-pay Invoices from User Wallet** is on, the wallet pays it straight away.
+
+### Invoice one job, or change who pays
+
+A completed job with no invoice also shows a **Create Invoice** button on **Maintenance Details** (and a circular-arrow icon in the Actions column of the list). It opens **Who Pays** and **Charge Amount**, starting from what was chosen at completion. Use it to bill just this job, or to fix who pays or the amount (for example when it was left at 0). Click **Create invoice** to bill the tenant or the owner. Outsider jobs and check-out jobs don't have this button.
 
 ### Fix a wrong charge
 
 If the invoice was wrong (wrong amount, wrong tenant or a payment recorded by mistake), click **Void** on it first. Any money already paid on it goes to the payer's wallet (the tenant's or the owner's). A **Charge Again** button then shows on **Maintenance Details** (and a circular-arrow icon in the Actions column of the list). It opens the same **Who Pays**, **Tenant's Lease** or **Owner**, and **Charge Amount** fields as completing a job, starting from the voided charge. Click **Create invoice** to raise a new invoice. The voided invoice stays in the history, and the change is recorded under **Dates & Activity** as **Charged again**. When you record the payment on the new invoice, tick **Apply Wallet** to use the money from the voided one. You need the **Complete** maintenance permission.
 
-In the Maintenance list, the **Source** column then shows who pays: the tenant and the charged lease, the owner of the place, or the outsider's name, with links. **Maintenance Details** shows **Who Pays**, the **Charge** and the **Invoice** with its status. In the Maintenance list, filter by **Completed, not paid** to follow up unpaid jobs.
+In the Maintenance list, the **Source** column then shows who pays: the tenant and the charged lease, the owner of the place, or the outsider's name, with links. **Maintenance Details** shows **Who Pays**, the **Charge** and the **Invoice** with its status. In the Maintenance list, filter by **Completed, not invoiced** to find jobs still to bill, and by **Completed, not paid** to follow up unpaid jobs. If you void an invoice that billed several jobs, every job on it shows **Not invoiced** again.
 
 A completed work order can't be reopened or edited.
 

@@ -416,6 +416,7 @@ class InvoiceService
                 'fee_type'     => $feeType,
                 'amount_cents' => $amountCents,
                 'description'  => filled($item['description'] ?? null) ? $item['description'] : '',
+                'maintenance_id' => $item['maintenance_id'] ?? null,
             ];
 
             $totalCents += $amountCents;
@@ -594,6 +595,8 @@ class InvoiceService
                 'lease_charge_id' => $item['lease_charge_id'] ?? null,
                 'description' => filled($item['description'] ?? null) ? $item['description'] : '',
                 'amount'      => $item['amount_cents'],
+                // A maintenance line keeps its job, so one invoice can bill several jobs.
+                ...(filled($item['maintenance_id'] ?? null) ? ['maintenance_id' => $item['maintenance_id']] : []),
             ]);
         }
     }

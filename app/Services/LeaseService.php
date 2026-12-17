@@ -855,7 +855,7 @@ class LeaseService
                 'balance_cents' => $balanceCents,
                 'balance_formatted' => number_format($balanceCents / 100, 2),
                 // Maintenance invoices are listed under Maintenance Jobs instead (still deducted).
-                'maintenance_id' => $invoice->maintenance_id,
+                'maintenance_id' => $invoice->items->firstWhere('maintenance_id')?->maintenance_id,
                 // Check-out deductions are listed under Deductions instead (still deducted).
                 'type' => $invoice->type,
             ];

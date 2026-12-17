@@ -50,11 +50,22 @@ class Maintenance extends Model
             ->orWhere('location_snapshot', 'like', '%'.$search.'%')
             ->orWhere('customer_name', 'like', '%'.$search.'%')
             ->orWhere('customer_phone', 'like', '%'.$search.'%')))
-            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $status === 'unpaid'
-                ? $query->where('status', 'completed')->whereHas('invoice', fn (Builder $invoice) => $invoice->whereIn('status', ['unpaid', 'partial', 'overdue']))
-                : $query->where('status', $status))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => match ($status) {
+                'unpaid' => $query->where('status', 'completed')->whereHas('invoice', fn (Builder $invoice) => $invoice->whereIn('status', ['unpaid', 'partial', 'overdue'])),
+                'uninvoiced' => $query->readyToInvoice(),
+                default => $query->where('status', $status),
+            })
             ->when($filters['created_year'] ?? null, fn (Builder $query, $year) => $query->whereYear('created_at', $year))
             ->when($filters['created_month'] ?? null, fn (Builder $query, $month) => $query->whereMonth('created_at', $month));
+    }
+
+    /** Completed jobs with a charge for the tenant or owner and no invoice that still counts (none yet, or all voided). */
+    public function scopeReadyToInvoice(Builder $query): Builder
+    {
+        return $query->where('status', 'completed')->where('source_type', '!=', 'refund')
+            ->where(fn (Builder $query) => $query->whereNull('customer_type')->orWhere('customer_type', '!=', self::CUSTOMER_OUTSIDER))
+            ->whereIn('paid_by', ['tenant', 'owner'])->where('charge_cents', '>', 0)
+            ->whereDoesntHave('invoiceItems.invoice', fn (Builder $invoice) => $invoice->where('status', '!=', Invoice::STATUS_VOID));
     }
 
     public function scopeOngoing(Builder $query): Builder
@@ -95,6 +106,25 @@ class Maintenance extends Model
     {
         return $this->status === 'completed' && $this->source_type !== 'refund' && !$this->isOutsider()
             && (!$this->invoice || $this->invoice->isVoid());
+    }
+
+    /** Ready for Create Invoice on the list: it has a charge and someone to bill (the tenant's lease, or the place for its owner). */
+    public function canBeInvoiced(): bool
+    {
+        return $this->canChargeAgain() && (int) $this->charge_cents > 0 && $this->billKey() !== null;
+    }
+
+    /**
+     * Jobs with the same key are billed to the same payer, so they can share one invoice:
+     * a tenant's lease, or one place for its owner (owner invoices belong to a place).
+     */
+    public function billKey(): ?string
+    {
+        return match ($this->paid_by) {
+            'tenant' => $this->charged_lease_id ? 'tenant:'.$this->charged_lease_id : null,
+            'owner' => $this->leasable_id ? 'owner:'.$this->leasable_type.':'.$this->leasable_id : null,
+            default => null,
+        };
     }
 
     /** Button and window title for invoicing a completed job: a first invoice, or a new one after a void. */
@@ -146,10 +176,15 @@ class Maintenance extends Model
         return $this->belongsTo(Lease::class, 'charged_lease_id');
     }
 
-    /** The invoice raised for the payer when the job was completed. */
-    public function invoice(): \Illuminate\Database\Eloquent\Relations\HasOne
+    /** The job's latest invoice. One invoice can bill several jobs of the same payer, one line each. */
+    public function invoice(): \Illuminate\Database\Eloquent\Relations\HasOneThrough
     {
-        return $this->hasOne(Invoice::class)->latestOfMany();
+        return $this->hasOneThrough(Invoice::class, InvoiceItem::class, 'maintenance_id', 'id', 'id', 'invoice_id')->latestOfMany();
+    }
+
+    public function invoiceItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(InvoiceItem::class);
     }
 
     public function feeType(): BelongsTo

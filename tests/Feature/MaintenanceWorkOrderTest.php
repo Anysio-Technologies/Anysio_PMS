@@ -80,6 +80,19 @@ class MaintenanceWorkOrderTest extends TestCase
         $ticket->update(['lease_id' => $this->lease()->id, 'receive_id' => $this->ownerId]);
         return $ticket->fresh();
     }
+    /** A mocked invoice gets one line per billed job, like the real one, so jobs find their invoice. */
+    private function withLines(\App\Models\Invoice $invoice, array $items): \App\Models\Invoice
+    {
+        foreach ($items as $item) DB::table('invoice_items')->insert(['id' => (string) Str::ulid(), 'invoice_id' => $invoice->id, 'maintenance_id' => $item['maintenance_id'] ?? null]);
+        return $invoice;
+    }
+
+    private function invoiceJobs(array $ids, ?string $key = null)
+    {
+        return $this->from(route('admin.maintenance.work-orders.index'))->post(route('admin.maintenance.work-orders.invoice'),
+            ['request_key' => $key ?? (string) Str::uuid(), 'maintenance_ids' => array_map(fn ($order) => $order->id, $ids)]);
+    }
+
     private function payload(array $extra = []): array
     {
         return array_merge(['request_key' => (string) Str::uuid(), 'title' => 'Broken light', 'desc' => 'Verified with tenant', 'location_detail' => 'Bedroom ceiling'], $extra);
@@ -181,8 +194,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
             $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
                 $calls[] = compact('lease', 'data');
-                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
-                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 5000, 'amount_balance' => 5000]);
+                return $this->withLines(\App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 5000, 'amount_balance' => 5000]), $data['items']);
             });
         });
         $response = $this->checkoutJob($lease)->assertOk();
@@ -194,7 +207,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame('maintenance', $calls[0]['data']['type']);
         $this->assertEquals(50.0, $calls[0]['data']['items'][0]['amount']);
         $this->assertFalse($calls[0]['data']['post_refund_adjustment']);
-        $this->assertSame($order->id, $order->invoice->maintenance_id);
+        $this->assertSame($order->id, $order->invoice->items()->sole()->maintenance_id);
         $this->assertSame([$order->maintenance_number], array_column($response->json('jobs'), 'number'));
         $this->assertSame('INV-1', $response->json('jobs.0.invoice_no'));
         $this->assertSame('50.00', $response->json('jobs.0.deduction'));
@@ -214,8 +227,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $lease = $this->lease();
         $service = $this->checkoutRefundService();
         $this->mock(\App\Services\InvoiceService::class)->shouldReceive('createManualInvoice')->andReturnUsing(fn ($lease, $data, $issuer) =>
-            \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'lease',
-                'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-M1', 'total_amount' => 5000, 'amount_balance' => 5000]));
+            $this->withLines(\App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'lease',
+                'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-M1', 'total_amount' => 5000, 'amount_balance' => 5000]), $data['items']));
         $service->saveAsDraft($lease, [], []);
         $this->checkoutJob($lease)->assertOk();
         // The draft picks the job's invoice up with the other unpaid invoices.
@@ -1677,8 +1690,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
             $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
                 $calls[] = compact('lease', 'data', 'issuer');
-                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
-                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 1250, 'amount_balance' => 1250]);
+                return $this->withLines(\App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 1250, 'amount_balance' => 1250]), $data['items']);
             });
         });
         $create = function (array $extra = []) use ($lease, $item) {
@@ -1703,14 +1716,22 @@ class MaintenanceWorkOrderTest extends TestCase
         $complete($order, ['charge_amount' => '25.00'])->assertOk();
         $order->refresh();
         $this->assertSame(['completed', 'tenant', 2500, $lease->id], [$order->status, $order->paid_by, $order->charge_cents, $order->charged_lease_id]);
+        // Completing only records the charge; Create Invoice on the list bills it.
+        $this->assertSame([], $calls);
+        $this->assertTrue($order->canBeInvoiced());
+        $this->get(route('admin.maintenance.work-orders.index', ['status' => 'uninvoiced']))->assertOk()->assertSee($order->maintenance_number)
+            ->assertSee('Not invoiced')->assertSee('data-invoice-job="'.$order->id.'"', false);
+        $this->invoiceJobs([$order])->assertRedirect()->assertSessionHas('success', 'Invoice INV-1 created for 1 job.');
         $this->assertCount(1, $calls);
+        $order->refresh();
         $this->assertSame($lease->id, $calls[0]['lease']->id);
         $this->assertSame('maintenance', $calls[0]['data']['type']);
         $this->assertEquals(25.0, $calls[0]['data']['items'][0]['amount']);
         $this->assertSame($item, $calls[0]['data']['items'][0]['fee_type_id']);
         $this->assertFalse($calls[0]['data']['post_refund_adjustment']);
-        $this->assertSame($order->id, $order->invoice->maintenance_id);
-        $this->assertSame('INV-1', $order->events()->where('action', 'complete')->sole()->changes['invoice']['to']);
+        $this->assertSame($order->id, $calls[0]['data']['items'][0]['maintenance_id']);
+        $this->assertSame('INV-1', $order->invoice->invoice_no);
+        $this->assertSame('INV-1', $order->events()->where('action', 'invoice')->sole()->changes['invoice']['to']);
         $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('INV-1')->assertSee('RM 25.00')->assertSee('Unpaid');
         $this->get(route('admin.maintenance.work-orders.index', ['status' => 'unpaid']))->assertOk()->assertSee($order->maintenance_number);
         $this->get(route('admin.maintenance.work-orders.show', $order))->assertDontSee('<span>Record Payment</span>', false)->assertDontSee('<span>Void</span>', false);
@@ -1749,6 +1770,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $complete($shared, ['charge_amount' => '10'])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
         $complete($shared, ['charge_amount' => '10', 'charged_lease_id' => $cancelled->id])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
         $complete($shared, ['charge_amount' => '10', 'charged_lease_id' => $second->id])->assertOk();
+        $this->invoiceJobs([$shared])->assertSessionHasNoErrors();
         $this->assertSame($second->id, $calls[1]['lease']->id);
 
         DB::table('leases')->update(['start_date' => today()->addYear()->toDateString(), 'end_date' => today()->addYears(2)->toDateString()]);
@@ -1760,8 +1782,11 @@ class MaintenanceWorkOrderTest extends TestCase
         DB::table('leases')->where('id', $lease->id)->update(['start_date' => today()->subMonth()->toDateString(), 'end_date' => today()->addMonth()->toDateString()]);
         $this->actingAs($manager->fresh());
         $denied = $create();
-        $complete($denied, ['charge_amount' => '10'])->assertUnprocessable()->assertJsonValidationErrors('charge_amount');
-        $complete($denied, ['charge_amount' => '0'])->assertOk();
+        // Staff without the invoice permission can still record the charge; a manager creates the invoice.
+        $complete($denied, ['charge_amount' => '10'])->assertOk();
+        $this->assertSame(1000, $denied->fresh()->charge_cents);
+        $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertDontSee('data-invoice-job="'.$denied->id.'"', false);
+        $this->invoiceJobs([$denied])->assertSessionHasErrors('maintenance_ids');
         $this->assertCount(2, $calls);
     }
 
@@ -1777,8 +1802,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->partialMock(\App\Services\OwnerBillingService::class, function ($mock) use (&$calls) {
             $mock->shouldReceive('createInvoice')->andReturnUsing(function ($manager, $place, $payer, $items, $type, $date, $remarks, $config = null, $extra = []) use (&$calls) {
                 $calls[] = compact('manager', 'place', 'payer', 'items', 'type', 'extra');
-                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $payer->id, 'context' => 'owner', 'status' => 'unpaid',
-                    'invoice_no' => 'OWN-'.count($calls), 'total_amount' => $items[0]['amount'], 'amount_balance' => $items[0]['amount']] + $extra);
+                return $this->withLines(\App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $payer->id, 'context' => 'owner', 'status' => 'unpaid',
+                    'invoice_no' => 'OWN-'.count($calls), 'total_amount' => $items[0]['amount'], 'amount_balance' => $items[0]['amount']] + $extra), $items);
             });
         });
         $create = function () use ($lease, $item) {
@@ -1794,17 +1819,19 @@ class MaintenanceWorkOrderTest extends TestCase
         // The Complete window names the owner and asks for the amount.
         $order = $create();
         $html = $this->getJson(route('admin.maintenance.work-orders.completion', $order))->assertOk()->json('html');
-        $this->assertStringContainsString('An owner invoice is created', $html);
+        $this->assertStringContainsString('No invoice is created yet', $html);
         $this->assertStringContainsString(DB::table('users')->where('id', $this->ownerId)->value('name'), $html);
         $complete($order, ['charge_amount' => '40.00'])->assertOk();
         $order->refresh();
         $this->assertSame(['completed', 'owner', 4000, null], [$order->status, $order->paid_by, $order->charge_cents, $order->charged_lease_id]);
+        $this->assertSame([], $calls);
+        $this->invoiceJobs([$order])->assertSessionHas('success', 'Invoice OWN-1 created for 1 job.');
         $this->assertCount(1, $calls);
         $this->assertSame([$this->ownerId, 'maintenance', 4000, $item, $order->id],
-            [$calls[0]['payer']->id, $calls[0]['type'], $calls[0]['items'][0]['amount'], $calls[0]['items'][0]['fee_type_id'], $calls[0]['extra']['maintenance_id']]);
+            [$calls[0]['payer']->id, $calls[0]['type'], $calls[0]['items'][0]['amount'], $calls[0]['items'][0]['fee_type_id'], $calls[0]['items'][0]['maintenance_id']]);
         $this->assertSame($lease->leasable_id, $calls[0]['place']->id);
         $this->assertSame('OWN-1', $order->invoice->invoice_no);
-        $this->assertSame('OWN-1', $order->events()->where('action', 'complete')->sole()->changes['invoice']['to']);
+        $this->assertSame('OWN-1', $order->events()->where('action', 'invoice')->sole()->changes['invoice']['to']);
         $this->assertFalse($order->canChargeAgain());
 
         // Completed without an invoice: Create Invoice bills the chosen payer later.
@@ -1815,7 +1842,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertTrue($later->canChargeAgain());
         $this->assertSame('Create Invoice', $later->chargeActionLabel());
         $this->get(route('admin.maintenance.work-orders.show', $later))->assertOk()->assertSee('Create Invoice')
-            ->assertSee('No invoice was created when this job was completed');
+            ->assertSee('This job has no invoice yet');
         $html = $this->getJson(route('admin.maintenance.work-orders.charge-again-form', $later))->assertOk()->json('html');
         $this->assertStringContainsString('value="40.00"', $html);
         $this->postJson(route('admin.maintenance.work-orders.charge-again', $later), ['request_key' => (string) Str::uuid(),
@@ -1848,8 +1875,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
             $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
                 $calls[] = compact('lease', 'data');
-                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
-                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 100, 'amount_balance' => 100]);
+                return $this->withLines(\App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 100, 'amount_balance' => 100]), $data['items']);
             });
         });
         $payload = $this->payload(['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id, 'fee_type_id' => $item, 'qty' => 2]);
@@ -1858,6 +1885,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assignOrder($order)->assertOk();
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),
             'version' => $order->fresh()->version, 'paid_by' => 'tenant', 'charge_amount' => '25.00'])->assertOk();
+        $this->invoiceJobs([$order])->assertSessionHasNoErrors();
         $again = fn (array $extra) => $this->postJson(route('admin.maintenance.work-orders.charge-again', $order),
             array_merge(['request_key' => (string) Str::uuid(), 'version' => $order->fresh()->version, 'paid_by' => 'tenant'], $extra));
 
@@ -1882,7 +1910,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $again(['charge_amount' => '20.00'])->assertOk();
         $order->refresh();
         $this->assertSame(['completed', 'tenant', 2000, $lease->id, 'INV-2'], [$order->status, $order->paid_by, $order->charge_cents, $order->charged_lease_id, $order->invoice->invoice_no]);
-        $this->assertSame(2, \App\Models\Invoice::where('maintenance_id', $order->id)->count());
+        $this->assertSame(2, $order->invoiceItems()->count());
         $event = $order->events()->where('action', 'recharge')->sole();
         $this->assertSame(['RM 25.00', 'RM 20.00', 'INV-2'], [$event->changes['charge']['from'], $event->changes['charge']['to'], $event->changes['invoice']['to']]);
         $this->assertArrayNotHasKey('status', $event->changes);
@@ -1912,8 +1940,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
             $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
                 $calls[] = $data;
-                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
-                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-1', 'total_amount' => 1000, 'amount_balance' => 1000]);
+                return $this->withLines(\App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-1', 'total_amount' => 1000, 'amount_balance' => 1000]), $data['items']);
             });
         });
         $payload = $this->payload(['leasable_type' => 'property', 'leasable_id' => $old->leasable_id, 'fee_type_id' => $this->item(['sell_price' => 1000]), 'qty' => 1]);
@@ -1924,6 +1952,78 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame([$old->id], app(\App\Services\MaintenanceService::class)->chargeOptions($order)['checked_out']);
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),
             'version' => $order->fresh()->version, 'paid_by' => 'tenant', 'charge_amount' => '10'])->assertOk();
+        $this->assertSame([], $calls);
+        $this->invoiceJobs([$order])->assertSessionHasNoErrors();
         $this->assertTrue($calls[0]['post_refund_adjustment']);
     }
+
+    public function test_ticked_jobs_of_the_same_payer_share_one_invoice_with_a_line_each(): void
+    {
+        $this->actingAs($this->invoiceManager());
+        $lease = $this->lease(['start_date' => today()->subMonth()->toDateString(), 'end_date' => today()->addMonth()->toDateString()]);
+        $item = $this->item(['sell_price' => 1000]);
+        $calls = [];
+        $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
+            $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
+                $calls[] = $data;
+                return $this->withLines(\App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 3000, 'amount_balance' => 3000]), $data['items']);
+            });
+        });
+        $job = function (string $payer, string $amount) use ($lease, $item) {
+            $payload = $this->payload(['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id, 'fee_type_id' => $item, 'qty' => 1]);
+            unset($payload['title']);
+            $order = Maintenance::findOrFail($this->postJson(route('admin.maintenance.work-orders.store-from-list'), $payload)->assertOk()->json('id'));
+            $this->assignOrder($order)->assertOk();
+            $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),
+                'version' => $order->fresh()->version, 'paid_by' => $payer, 'charge_amount' => $amount])->assertOk();
+            return $order->fresh();
+        };
+        $first = $job('tenant', '10'); $second = $job('tenant', '20.50'); $ownerJob = $job('owner', '15'); $free = $job('tenant', '0');
+        $this->assertSame([], $calls);
+        $this->assertSame($first->billKey(), $second->billKey());
+        $this->assertNotSame($first->billKey(), $ownerJob->billKey());
+
+        $page = $this->get(route('admin.maintenance.work-orders.index', ['status' => 'uninvoiced']))->assertOk()
+            ->assertSee('Create Invoice');
+        foreach ([$first, $second, $ownerJob] as $order) $page->assertSee('data-invoice-job="'.$order->id.'"', false);
+        $page->assertDontSee($free->maintenance_number);
+
+        // Different payers, a job with no charge, or a job of another account are refused and nothing is billed.
+        $this->invoiceJobs([$first, $ownerJob])->assertSessionHasErrors('maintenance_ids');
+        $this->invoiceJobs([$first, $free])->assertSessionHasErrors('maintenance_ids');
+        $this->invoiceJobs([$first, new Maintenance(['id' => (string) Str::ulid()])])->assertSessionHas('error');
+        $this->assertSame([], $calls);
+
+        $key = (string) Str::uuid();
+        $this->invoiceJobs([$second, $first], $key)->assertSessionHas('success', 'Invoice INV-1 created for 2 jobs.');
+        $this->invoiceJobs([$second, $first], $key)->assertSessionHas('success', 'Invoice INV-1 created for 2 jobs.');
+        $this->assertCount(1, $calls);
+        $this->assertSame([[$first->id, 10.0], [$second->id, 20.5]], array_map(fn ($line) => [$line['maintenance_id'], (float) $line['amount']], $calls[0]['items']));
+        $this->assertSame('Maintenance '.$first->maintenance_number.', '.$second->maintenance_number, $calls[0]['remarks']);
+        $invoice = $first->fresh()->invoice;
+        $this->assertSame([$invoice->id, 'INV-1'], [$second->fresh()->invoice->id, $invoice->invoice_no]);
+        foreach ([$first, $second] as $order) {
+            $this->assertFalse($order->fresh()->canBeInvoiced());
+            $this->assertSame('INV-1', $order->events()->where('action', 'invoice')->sole()->changes['invoice']['to']);
+        }
+        $this->invoiceJobs([$first])->assertSessionHasErrors('maintenance_ids');
+        $this->get(route('admin.maintenance.work-orders.show', $first))->assertOk()->assertSee('Invoice created');
+
+        // Voiding the shared invoice frees every job on it to be invoiced again.
+        \App\Models\Invoice::whereKey($invoice->id)->update(['status' => 'void']);
+        $this->assertTrue($first->fresh()->canBeInvoiced());
+        $this->assertTrue($second->fresh()->canBeInvoiced());
+        $this->get(route('admin.maintenance.work-orders.index', ['status' => 'uninvoiced']))->assertSee($first->maintenance_number)->assertSee($second->maintenance_number);
+
+        // Without the invoice permission the boxes are hidden and the request is refused.
+        $this->actingAs($this->manager());
+        $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertDontSee('data-invoice-job', false);
+        $this->invoiceJobs([$first])->assertSessionHasErrors('maintenance_ids');
+        $this->actingAs($this->manager(['tab', 'view']));
+        $this->invoiceJobs([$first])->assertSessionHas('error', 'You have no permission.');
+        $this->assertCount(1, $calls);
+    }
+
+
 }

@@ -3,7 +3,7 @@
 Changes made after Update 4. Not on the server yet.
 
 **Title:** Owner invoices for maintenance
-**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later.
+**Summary:** Maintenance can now be billed to the owner, and several finished jobs of the same tenant or owner can share one invoice.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -24,3 +24,11 @@ Changes made after Update 4. Not on the server yet.
 - **Details:** A completed job that has no invoice now shows a **Create Invoice** button on **Maintenance Details** (and an icon in the list's **Actions** column). Choose **Who Pays** and the **Charge Amount** to bill the tenant or the owner, for example when the amount was left at 0 by mistake. After a void, the same button reads **Charge Again**.
 - **Before picture:** images/update-5/maintenance-create-invoice-before.png
 - **After picture:** images/update-5/maintenance-create-invoice-after.png
+
+### 3. One invoice for several maintenance jobs
+- **Type:** Improved
+- **Page or module:** Maintenance (list and Complete)
+- **Show to:** Management User
+- **Details:** **Confirm completed** now only saves **Who Pays** and the **Charge Amount**; the job shows **Not invoiced** in the list. To bill, choose **Completed, not invoiced** in the status filter, tick the jobs of the same tenant lease (or the same owner's property, unit or room), check the total in the bar above the list, and click **Create Invoice**. One invoice is created with one line per job. Jobs paid by someone else can't be ticked together. If you void that invoice, every job on it shows **Not invoiced** again. You can still invoice a single job with **Create Invoice** on the job.
+- **Before picture:** images/update-5/maintenance-one-invoice-before.png
+- **After picture:** images/update-5/maintenance-one-invoice-after.png
