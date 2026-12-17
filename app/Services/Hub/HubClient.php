@@ -128,7 +128,9 @@ class HubClient
 
     private function http(): PendingRequest
     {
-        return Http::acceptJson()->timeout(config('hub.timeout'));
+        // A named user agent: the server firewall refuses Laravel's default "GuzzleHttp" one.
+        return Http::acceptJson()->timeout(config('hub.timeout'))
+            ->withUserAgent('AnysioPMS/1.0');
     }
 
     private function send(callable $request): Response
