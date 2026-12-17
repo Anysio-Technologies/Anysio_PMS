@@ -32,9 +32,11 @@ class CheckoutChargeController extends Controller
         ]);
     }
 
+    /** Voids any invoice of this lease shown in the Check Out window. */
     public function destroy(Request $request, Lease $lease, Invoice $invoice): JsonResponse
     {
-        $this->authorizeLease($lease);
+        // A deduction is voided with the deduction permissions; any other invoice needs Void Invoice, as on the invoice list.
+        $this->authorizeLease($lease, $invoice->type === Invoice::TYPE_CHECKOUT ? null : 'invoice.void');
         $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']],
             ['reason.required' => 'Enter a reason for voiding the invoice.'])['reason'];
         $this->charges->remove($lease, $invoice, $reason);
@@ -45,11 +47,14 @@ class CheckoutChargeController extends Controller
         ]);
     }
 
-    /** Adding a deduction creates an invoice, so it needs both permissions and a lease of this account. */
-    private function authorizeLease(Lease $lease): void
+    /** Adding a deduction creates an invoice, so it needs both permissions (or $permission instead) and a lease of this account. */
+    private function authorizeLease(Lease $lease, ?string $permission = null): void
     {
         $superAdmin = Gate::allows('super-admin');
-        if (!$superAdmin && (Gate::denies('leases.add deduction item') || Gate::denies('leases.add manual invoice'))) {
+        if (!$superAdmin && $permission && Gate::denies($permission)) {
+            abort(response()->json(['message' => 'You have no permission to void invoices.'], 403));
+        }
+        if (!$superAdmin && !$permission && (Gate::denies('leases.add deduction item') || Gate::denies('leases.add manual invoice'))) {
             abort(response()->json(['message' => 'You have no permission to add or remove deductions. You need "Add Deduction Item" and "Add Manual Invoice".'], 403));
         }
         $issuer = get_effective_user();

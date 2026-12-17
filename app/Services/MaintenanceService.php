@@ -235,6 +235,7 @@ class MaintenanceService
                 'charge' => $this->money((int) ($order->charge_cents ?? $order->cost)),
                 'status' => ucfirst((string) $order->status),
                 'invoice_no' => $order->invoice?->invoice_no,
+                'invoice_id' => $order->invoice?->id,
                 'invoice_status' => $order->invoice ? ucfirst((string) $order->invoice->status) : null,
                 // What the refund still takes from the deposit for this job (its unpaid invoice balance).
                 'deduction' => $this->money($order->invoice && !in_array(strtolower((string) $order->invoice->status), ['paid', 'void'], true)

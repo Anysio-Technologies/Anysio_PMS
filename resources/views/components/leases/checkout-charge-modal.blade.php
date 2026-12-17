@@ -4,7 +4,7 @@
       - Deduction:   a plain charge (TNB, water, lost key...) invoiced to the tenant at once.
     Either way the invoice is taken from the deposit by the refund.
     Open with:   $dispatch('open-checkout-charge', { leaseId, place })
-    Void with:   $dispatch('remove-checkout-charge', { leaseId, charge })   (charge = { id, invoice_no, total }, deductions only);
+    Void with:   $dispatch('remove-checkout-charge', { leaseId, charge })   (charge = { id, invoice_no, total }, any invoice in the settlement);
                  asks for a reason like the shared Void Invoice box, but stays in the Check Out window (no page reload).
     On success it dispatches 'checkout-maintenance-added' { leaseId, jobs, message } or 'checkout-charges-changed' { leaseId, charges, message }.
 --}}
@@ -12,8 +12,10 @@
     $canAddMaintenance = Gate::allows('super-admin') || Gate::allows('maintenance.create');
     $canAddDeduction = Gate::allows('super-admin') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice'));
     $chargeKinds = array_filter(['maintenance' => $canAddMaintenance ? 'Maintenance' : null, 'deduction' => $canAddDeduction ? 'Deduction' : null]);
+    // Any invoice in the settlement can be voided with Void Invoice; deductions also with the deduction permissions.
+    $canVoidInvoices = Gate::allows('super-admin') || Gate::allows('invoice.void');
 @endphp
-@if($chargeKinds)
+@if($chargeKinds || $canVoidInvoices)
 @php
     // Maintenance uses Item fee types (with a sale price); deductions use Invoice fee types, the same list as Add Manual Invoice.
     $chargeItemOptions = $canAddMaintenance && app(\App\Services\MaintenanceService::class)->ready() ? app(\App\Services\MaintenanceService::class)->itemOptions() : [];
@@ -24,7 +26,7 @@
 {{-- z-[60]: opens on top of the Check Out window, which is also a z-50 overlay. --}}
 <div class="relative z-[60]" x-data="{
         kinds: @js(array_keys($chargeKinds)),
-        kind: [@js(array_key_first($chargeKinds))],
+        kind: [@js(array_key_first($chargeKinds) ?? 'deduction')],
         leaseId: '',
         place: '',
         removing: null,
@@ -128,6 +130,7 @@
             }
         },
     }" x-on:open-checkout-charge.window="open($event.detail)" x-on:remove-checkout-charge.window="confirmRemove($event.detail)" x-on:fee-type-added.window="addDeductionFee($event.detail)">
+    @if($chargeKinds)
     <x-modal name="checkout-charge" :shake-on-backdrop="true">
         <x-form.form :async="true" id="checkout-charge-form" class="max-h-[calc(100dvh-3rem)] space-y-4 overflow-y-auto p-6" x-on:submit.prevent="submit($el)">
             <input type="hidden" name="request_key">
@@ -198,8 +201,9 @@
             </div>
         </x-form.form>
     </x-modal>
+    @endif
 
-    @if($canAddDeduction)
+    @if($canAddDeduction || $canVoidInvoices)
     {{-- Same look as the shared Void Invoice box (x-modals.void-invoice-modal), sent in the background. --}}
     <x-modals.confirmation-modal id="remove-checkout-charge" title="Void Invoice" maxWidth="sm:max-w-lg" zIndex="z-[130]">
         <form x-on:submit.prevent="remove()">

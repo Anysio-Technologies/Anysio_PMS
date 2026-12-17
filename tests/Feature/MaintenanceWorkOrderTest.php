@@ -309,7 +309,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->addDeduction($this->lease())->assertForbidden();
     }
 
-    public function test_removing_a_checkout_deduction_voids_only_its_own_invoice(): void
+    public function test_removing_a_checkout_deduction_voids_its_invoice_and_other_invoices_need_void_permission(): void
     {
         $this->actingAs($this->deductionManager());
         $lease = $this->lease();
@@ -317,13 +317,22 @@ class MaintenanceWorkOrderTest extends TestCase
             'type' => $type, 'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.$type, 'total_amount' => 500, 'amount_balance' => 500]);
         $deduction = $invoice('checkout');
         $rent = $invoice('rent');
-        $this->mock(\App\Services\InvoiceService::class)->shouldReceive('voidInvoice')->once()
-            ->withArgs(fn ($voided, $reason) => $voided->id === $deduction->id && $reason === 'Bill was wrong')
-            ->andReturnUsing(fn ($voided) => $voided->forceFill(['status' => 'void'])->save());
+        $voided = [];
+        $this->mock(\App\Services\InvoiceService::class)->shouldReceive('voidInvoice')->twice()
+            ->andReturnUsing(function ($invoice, $reason) use (&$voided) { $voided[] = [$invoice->id, $reason]; $invoice->forceFill(['status' => 'void'])->save(); });
 
-        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $rent]), ['reason' => 'Wrong'])->assertNotFound();
+        // A rent invoice in the settlement needs the Void Invoice permission.
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $rent]), ['reason' => 'Wrong'])->assertForbidden();
+        $other = $this->lease();
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$other, $deduction]), ['reason' => 'Wrong'])->assertNotFound();
         $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $deduction]))->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $deduction]), ['reason' => 'Bill was wrong'])->assertOk()->assertJsonPath('charges', []);
+        $manager = $this->deductionManager();
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_merge(
+            json_decode($manager->getRawOriginal('account_permissions'), true), ['invoice.void']))]);
+        $this->actingAs($manager->fresh());
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $rent]), ['reason' => 'Rent waived'])->assertOk();
+        $this->assertSame([[$deduction->id, 'Bill was wrong'], [$rent->id, 'Rent waived']], $voided);
     }
 
     public function test_manual_and_conversation_creation_share_account_sequence_and_retries_do_not_advance_it(): void
