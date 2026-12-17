@@ -94,8 +94,8 @@ Completing a job only records who pays and how much. No invoice is created yet: 
 Bill all the finished jobs of one tenant, or of one owner, on a single invoice:
 
 1. In the Maintenance list, choose **Completed, not invoiced** in the status filter.
-2. Tick the box at the start of each job to bill. Jobs paid by someone else can't be ticked at the same time: one invoice bills one tenant lease, or the owner of one property, unit or room.
-3. The bar above the list shows how many jobs are ticked, who pays and the total. Click **Clear** to start again.
+2. Tick the box in the **Actions** column of each job to bill. Jobs paid by someone else can't be ticked at the same time: one invoice bills one tenant lease, or the owner of one property, unit or room.
+3. A bar appears above the list showing how many jobs are ticked, who pays and the total. It stays at the top of the screen while you scroll. Click **Clear** to start again.
 4. Click **Create Invoice**, check the jobs and amounts, then click **Create invoice**.
 
 The invoice has one line for each job, and each job records **Invoice created** under **Dates & Activity**. Creating invoices needs the **Complete** maintenance permission and the **Add Manual Invoice** permission; without them the boxes don't show.

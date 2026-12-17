@@ -27,7 +27,7 @@
         clear() { this.picked = []; this.key = null; this.label = ''; },
     }">
 @if($invoiceable->isNotEmpty())
-    <div x-show="picked.length" x-cloak class="mb-4 flex flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
+    <div x-show="picked.length" x-cloak class="sticky top-0 z-30 mb-4 flex shadow-md flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
         <div class="text-sm text-indigo-900">
             <p class="font-semibold"><span x-text="picked.length"></span> <span x-text="picked.length === 1 ? 'job' : 'jobs'"></span> ticked · Total <span x-text="money(total)"></span></p>
             <p class="mt-1" x-text="label"></p>
@@ -73,7 +73,7 @@
         </x-form.form>
     </x-modal>
 @endif
-<x-data-table :collection="$orders" :columns="['', 'Work order / item', 'Property / Unit / Room', 'Location', 'Source', 'Assigned Staff', 'Status', 'Created']" :overflowVisible="true">
+<x-data-table :collection="$orders" :columns="['Work order / item', 'Property / Unit / Room', 'Location', 'Source', 'Assigned Staff', 'Status', 'Created']" :overflowVisible="true">
     <x-slot name="header">
         <div class="flex justify-end">
             <x-form.form method="GET" :action="route('admin.maintenance.work-orders.index')" class="flex flex-wrap items-center gap-4">
@@ -93,18 +93,6 @@
             };
         @endphp
         <tr class="cursor-pointer transition-colors hover:!bg-indigo-50" onclick="if (!event.target.closest('a, button, input')) window.location.href = @js(route('admin.maintenance.work-orders.show', $order))">
-            <td class="w-10 py-4 pl-6 pr-0" onclick="event.stopPropagation()">
-                @if($canInvoice && $order->canBeInvoiced())
-                    @php
-                        $job = ['id' => $order->id, 'key' => $order->billKey(), 'label' => $billLabel($order), 'number' => $order->maintenance_number, 'title' => $order->title, 'cents' => (int) $order->charge_cents];
-                    @endphp
-                    <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Tick {{ $order->maintenance_number }} to invoice" data-invoice-job="{{ $order->id }}"
-                        :checked="isPicked(@js($order->id))" :disabled="key !== null && key !== @js($job['key'])"
-                        :title="key !== null && key !== @js($job['key']) ? 'Paid by someone else. One invoice bills one payer.' : 'Tick to add to one invoice'"
-                        x-on:change="toggle(@js($job))">
-                @endif
-            </td>
             <td class="px-6 py-4 text-sm"><span class="block break-all text-xs text-gray-500">{{ $order->maintenance_number }}</span><a href="{{ route('admin.maintenance.work-orders.show', $order) }}" class="font-medium text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">{{ $order->title }}</a><span class="block text-gray-500">Qty: {{ $order->qty ?? 1 }}</span></td>
             <td class="px-6 py-4 text-sm">
                 @if($order->leasable && $leasableRoute)
@@ -127,7 +115,21 @@
             <td class="px-6 py-4"><x-maintenance.status :status="$order->status" />@if($order->invoice && !$order->invoice->isVoid())<x-maintenance.payment-badge :invoice="$order->invoice" class="mt-1" />@elseif($order->canBeInvoiced())<span class="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold uppercase text-amber-700 ring-1 ring-inset ring-amber-200">Not invoiced</span>@elseif($order->invoice)<x-maintenance.payment-badge :invoice="$order->invoice" class="mt-1" />@endif</td>
             <td class="px-6 py-4 text-sm text-gray-500">{{ $order->created_at?->timezone('Asia/Kuala_Lumpur')->format('d/m/Y') }}</td>
             <td class="px-6 py-4 text-center text-sm" onclick="event.stopPropagation()">
-                <x-maintenance.row-actions :order="$order" />
+                <div class="flex items-center justify-center gap-2">
+                @if($canInvoice && $order->canBeInvoiced())
+                    @php
+                        $job = ['id' => $order->id, 'key' => $order->billKey(), 'label' => $billLabel($order), 'number' => $order->maintenance_number, 'title' => $order->title, 'cents' => (int) $order->charge_cents];
+                    @endphp
+                    <label class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-indigo-50 hover:bg-indigo-100" :class="key !== null && key !== @js($job['key']) ? 'cursor-not-allowed opacity-40' : ''">
+                    <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+                        aria-label="Tick {{ $order->maintenance_number }} to invoice" data-invoice-job="{{ $order->id }}"
+                        :checked="isPicked(@js($order->id))" :disabled="key !== null && key !== @js($job['key'])"
+                        :title="key !== null && key !== @js($job['key']) ? 'Paid by someone else. One invoice bills one payer.' : 'Tick to add to one invoice'"
+                        x-on:change="toggle(@js($job))">
+                    </label>
+                @endif
+                    <x-maintenance.row-actions :order="$order" />
+                </div>
             </td>
         </tr>
     @endforeach
