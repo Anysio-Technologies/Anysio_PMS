@@ -1,4 +1,5 @@
 import { smartScan } from './meter-scan.js';
+import { meterWalk } from './meter-walk.js';
 import { tariffCalculation, scaledDecimal } from './utility-decimal.js';
 
 const draftFields = ['previous', 'previousDate', 'current', 'rate', 'revision', 'eventId', 'reprice', 'billAmount', 'billReference', 'scanId'];
@@ -63,6 +64,11 @@ export function calculateWaterReading(row) {
 }
 
 export function utilityReadings(config = {}) {
+    // Walk Round has getters: copy them as getters (a spread would read each one once and keep a fixed value).
+    return Object.defineProperties(readingsState(config), Object.getOwnPropertyDescriptors(meterWalk(config.smartScan || {})));
+}
+
+function readingsState(config) {
     return {
         ...smartScan(config.smartScan || {}),
         rows: [], rowsById: {}, hierarchy: config.hierarchy || [], previousDate: '', selectedIds: [],
@@ -80,6 +86,7 @@ export function utilityReadings(config = {}) {
             this.restoreDraft();
             this.restoreRows(config.oldRows);
             if (config.draftKey) this.persistDraft();
+            this.walkInit();
         },
         restoreRows(entries) {
             if (!Array.isArray(entries)) return;

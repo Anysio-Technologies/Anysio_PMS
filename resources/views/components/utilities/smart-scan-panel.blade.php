@@ -31,6 +31,14 @@
         @if(!$smartScan['available'])
             <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Smart Scan cannot read photos right now. Type the readings as usual.</p>
         @else
+            <div class="flex flex-wrap items-center gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+                <div class="min-w-0 flex-1 basis-72 space-y-1">
+                    <h3 class="text-sm font-semibold text-gray-900">Walking the building? Use Walk Round</h3>
+                    <p class="text-sm text-gray-700">Choose the building, then take one photo per meter: the next meter opens straight away. Photos are kept on your phone, read in the background and each reading is saved as soon as it is read.</p>
+                    <p class="text-sm font-semibold text-indigo-700" x-show="walkOrder.length" x-cloak x-text="'Walk Round in progress: ' + walkCount('saved') + ' of ' + walkOrder.length + ' saved' + (walkCheckRows.length ? ', ' + walkCheckRows.length + ' to check' : '') + '.'"></p>
+                </div>
+                <x-form.primary-button type="button" @click="openWalk()"><span x-text="walkOrder.length ? 'Continue Walk Round' : 'Start Walk Round'">Start Walk Round</span></x-form.primary-button>
+            </div>
             <div class="grid gap-4 md:grid-cols-2">
                 <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition focus-within:ring-2 focus-within:ring-indigo-500"
                     :class="scanDragging ? 'border-indigo-500 bg-indigo-50' : 'border-indigo-300 bg-indigo-50/40'"
@@ -69,7 +77,7 @@
                 </div>
             </template>
             @if($noNumber->isNotEmpty())
-                <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>{{ $noNumber->count() }} meter(s) have no meter number</strong> ({{ $noNumber->take(5)->pluck('location')->implode(', ') }}{{ $noNumber->count() > 5 ? ', …' : '' }}), so their photos can't be matched. Take their photo with the camera button in the row: Smart Scan saves the number it reads when you save the reading.</p>
+                <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>{{ $noNumber->count() }} meter(s) have no meter number</strong> ({{ $noNumber->take(5)->pluck('location')->implode(', ') }}{{ $noNumber->count() > 5 ? ', …' : '' }}), so their photos can't be matched. Take their photo with Walk Round or the camera button in the row: Smart Scan saves the number it reads when you save the reading.</p>
             @endif
             @foreach($sameNumber as $group)
                 <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>{{ $group->pluck('location')->implode(' and ') }}</strong> have the same meter number ({{ $group->first()['meter'] }}), so a photo can't tell them apart. Correct the number under Manage meters.</p>
