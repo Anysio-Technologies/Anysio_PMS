@@ -494,9 +494,9 @@ class AccountPermissionTest extends TestCase
     {
         foreach (['abc', 'ghi', 'staff-a'] as $name) {
             $this->actingAs($this->user($name))->putJson(route('admin.settings.account-permissions.update', $this->user('def')), ['permissions' => []])->assertForbidden();
-            // Account types must also remain under system-admin control, otherwise
+            // Account types are set on the Anysio Hub only, otherwise
             // an account could change itself to admin and bypass its grants.
-            $this->putJson(route('admin.userManagement.update', 'workspace'), ['role_type' => 'admin'])->assertForbidden();
+            $this->putJson('/admin/userManagement/workspace', ['role_type' => 'admin'])->assertNotFound();
         }
         $this->assertNotEmpty($this->user('def')->account_permissions);
     }
@@ -555,6 +555,18 @@ class AccountPermissionTest extends TestCase
         });
         Schema::create('utility_services', function (Blueprint $table) {
             $table->string('id')->primary(); $table->string('management_user_id'); $table->string('type'); $table->softDeletes();
+        });
+        // Settings -> Lease lists the account's unit floors and types for Use of Premises.
+        Schema::create('properties', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('created_by')->nullable(); $table->string('owner_id')->nullable();
+        });
+        Schema::create('units', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('property_id'); $table->string('owner_id')->nullable();
+            $table->string('floor')->nullable(); $table->string('type')->nullable(); $table->string('address')->nullable();
+        });
+        Schema::create('document_templates', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('parent_id')->nullable();
+            $table->string('title')->nullable(); $table->integer('version')->default(1); $table->string('category'); $table->string('status');
         });
         $this->mock(\App\Services\UtilityTariffManagementService::class)->shouldReceive('catalog')->andReturn([]);
         $this->mock(\App\Services\UtilitySetupService::class)->shouldReceive('managedLocations')->andReturn(collect());

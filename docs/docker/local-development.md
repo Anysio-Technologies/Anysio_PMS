@@ -222,9 +222,9 @@ Run these in the project folder (`Anysio` or `AnysioHub`).
 |---|---|
 | Start | `docker compose up -d` (Docker Desktop must be open) |
 | Stop | `docker compose stop` |
-| Artisan | `docker compose exec app php artisan ...` |
+| Artisan | `docker compose exec -u www-data app php artisan ...` |
 | Composer | `docker compose exec app composer ...` |
-| Tests | `docker compose exec app php artisan test` |
+| Tests | `docker compose exec -u www-data app php artisan test` |
 | Shell inside PHP | `docker compose exec app bash` |
 | Logs | `docker compose logs -f app` (Laravel log: `storage\logs\laravel.log`) |
 | Background jobs and scheduler (PMS) | `docker compose --profile workers up -d` |
@@ -233,6 +233,14 @@ Run these in the project folder (`Anysio` or `AnysioHub`).
 | npm | on Windows, as before |
 
 Start order: PMS first, then the hub.
+
+**Run artisan and tests as `www-data`** (`-u www-data`, as above). Apache runs PHP as `www-data`, but
+`docker compose exec` runs as `root`. Folders that a root command creates in `storage/` (for example the
+file cache) cannot be written by the website afterwards: pages and the hub webhook then fail with
+"Failed to open stream", and add-ons switched on in the hub (such as Smart Scan) never reach PMS. The
+`app` container gives `storage/` and `bootstrap/cache` back to `www-data` each time it starts
+(`docker/app/entrypoint.sh`), and the `queue` and `scheduler` containers already run as `www-data`. If it
+happens anyway, run `docker compose restart app`. Composer stays as root, because it writes the `vendor` volume.
 
 **Never run `docker compose down -v`**: `-v` deletes the database volume. `docker compose down`
 without `-v` is safe.

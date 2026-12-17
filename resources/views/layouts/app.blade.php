@@ -317,6 +317,10 @@
                 });
 
 
+            // Company logo images (user/tenant/owner_company_logo).
+            window.fillDocumentTemplateImages?.(tempDiv, finalVariables);
+
+
             // -----------------------------------------------------
             // 4. 动态生成 Invoice / Receipt Items
             // -----------------------------------------------------

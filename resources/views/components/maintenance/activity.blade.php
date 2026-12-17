@@ -12,7 +12,7 @@
     @forelse($maintenance->events as $event)
         <li class="py-4 first:pt-0 last:pb-0">
             <div class="flex flex-col justify-between gap-1 sm:flex-row sm:gap-4">
-                <p class="text-sm font-semibold text-slate-900">{{ match ($event->action) { 'create' => 'Maintenance created', 'edit' => 'Maintenance updated', 'assign' => 'Staff assigned', 'complete' => 'Maintenance completed', 'recharge' => 'Charged again', default => ucfirst($event->action) } }}</p>
+                <p class="text-sm font-semibold text-slate-900">{{ match ($event->action) { 'create' => 'Maintenance created', 'edit' => 'Maintenance updated', 'assign' => 'Staff assigned', 'complete' => 'Maintenance completed', 'recharge' => 'Charged again', 'invoice' => 'Invoice created', default => ucfirst($event->action) } }}</p>
                 <p class="shrink-0 text-xs text-gray-500">{{ $event->created_at?->timezone('Asia/Kuala_Lumpur')->format('d/m/Y, H:i:s') }}</p>
             </div>
             <p class="mt-1 break-words text-xs text-gray-500">{{ $event->actor?->name ?? 'Unknown user' }}</p>

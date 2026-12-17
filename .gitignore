@@ -30,3 +30,7 @@ Thumbs.db
 /.tmp
 /.claude/settings.local.json
 /vendor.zip
+
+# Local backups and deploy bundles
+.env.bak*
+/public/build.zip

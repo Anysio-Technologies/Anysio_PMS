@@ -41,6 +41,10 @@ class HubAccountSync
             if (! $user && $subscription && in_array($subscription['account_role'] ?? null, self::ACCOUNT_HOLDER_ROLES, true)) {
                 $user = $this->createAccountHolder($me['user'], $subscription['account_role']);
             }
+            // A platform admin opened on the hub (Users > Add user) becomes the PMS super admin on first sign-in.
+            if (! $user && ! empty($me['user']['is_platform_admin'])) {
+                $user = $this->createPlatformAdmin($me['user']);
+            }
             if (! $user) {
                 return null;
             }
@@ -116,7 +120,12 @@ class HubAccountSync
                 'extra_lease' => (int) ($subscription['extra_quantity'] ?? 0),
                 'discount_rate' => (int) ($subscription['discount_rate'] ?? 0),
                 'tot_price' => $package?->price ?? $management->tot_price,
-            ])->save();
+            ]);
+            // Add-ons switched on in the hub. Without a list (older hub, or never set there) leave the flag alone.
+            if (is_array($subscription['features'] ?? null)) {
+                $management->smart_scan = in_array('smart_scan', (array) $subscription['features'], true);
+            }
+            $management->save();
         });
     }
 
@@ -238,6 +247,23 @@ class HubAccountSync
             ?? ($hubUser['email_verified_at']
                 ? User::where('email', $hubUser['email'])->whereNull('hub_user_id')->first()
                 : null);
+    }
+
+    private function createPlatformAdmin(array $hubUser): User
+    {
+        $user = new User;
+        $user->forceFill([
+            'id' => $hubUser['id'],
+            'hub_user_id' => $hubUser['id'],
+            'name' => $hubUser['name'],
+            'email' => $hubUser['email'],
+            'email_verified_at' => $hubUser['email_verified_at'] ? Carbon::parse($hubUser['email_verified_at']) : null,
+            'password' => Hash::make(Str::random(40)),
+            'role' => User::ROLE_ADMIN,
+            'status' => 'active',
+        ])->save();
+
+        return $user;
     }
 
     private function createAccountHolder(array $hubUser, string $role): User

@@ -227,7 +227,8 @@ class TenantDashboardTest extends TestCase
         $checks = array_fill_keys(['tenant', 'owner', 'property', 'asset', 'template'], false);
         $admin = Blade::render($matches[0], compact('checks'));
         $this->assertStringContainsString('Getting Started:', $admin);
-        $this->assertSame(5, substr_count($admin, '<li>'));
+        // Tenant, owner, property and agreement template: the asset step was dropped from Getting Started.
+        $this->assertSame(4, substr_count($admin, '<li>'));
         $this->assertStringContainsString(route('admin.tenants.create'), $admin);
         $this->assertStringNotContainsString('View Invoices', $admin);
     }

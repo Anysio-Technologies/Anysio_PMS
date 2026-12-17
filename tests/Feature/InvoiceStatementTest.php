@@ -26,6 +26,8 @@ class InvoiceStatementTest extends TestCase
             'document_templates' => ['user_id'],
             'transactions' => ['invoice_id', 'receipt_no', 'payment_method', 'transaction_ref', 'payment_date', 'remarks'],
             'wallets' => ['user_id'], 'wallet_transactions' => ['wallet_id', 'reference_id', 'type', 'remarks'],
+            // New invoices take their payment terms from the account that manages the lease (owner -> agent).
+            'owners' => ['user_id', 'agent_id'],
         ] as $table => $columns) {
             Schema::create($table, function (Blueprint $t) use ($table, $columns) {
                 $t->string('id')->primary(); $t->timestamps();
@@ -77,7 +79,8 @@ class InvoiceStatementTest extends TestCase
         $this->assertStringContainsString('<svg', $html);
         $this->assertStringContainsString('Loading statement', $html);
         $this->assertStringContainsString('shake = true; setTimeout', $html);
-        $this->assertStringContainsString('x-on:keydown.escape.window="show = false"', $html);
+        // A shaking modal closes only with X or Cancel, so Escape does not close it either.
+        $this->assertStringNotContainsString('x-on:keydown.escape.window="show = false"', $html);
         foreach (['<form', 'statement_from', 'statement_to', 'Search History', 'Record Type', 'Clear'] as $filter) {
             $this->assertStringNotContainsString($filter, $html);
         }
@@ -489,11 +492,24 @@ class InvoiceStatementTest extends TestCase
         $sequence->shouldReceive('generateInvoiceNumber')->andReturnUsing(fn () => 'TEST-'.\Illuminate\Support\Str::ulid());
         $settings = \Mockery::mock(\App\Services\SettingService::class);
         $settings->shouldReceive('getEffectiveSettings')->andReturn([]);
+        $settings->shouldReceive('isFeeTypeActive')->andReturn(true);
+        $settings->shouldReceive('allowsAutomaticWalletPayment')->andReturn(false);
         $this->app->instance(\App\Services\DocumentSequenceService::class, $sequence);
         $this->app->instance(\App\Services\SettingService::class, $settings);
         $service = app(InvoiceService::class);
+        // Recurring generation re-reads the lease row and bills the period containing today, so store the
+        // lease's state and fix the date inside the second period.
+        Schema::table('leases', function (Blueprint $t) {
+            $t->date('start_date')->nullable(); $t->date('end_date')->nullable(); $t->boolean('is_current')->default(false);
+            $t->string('status')->nullable();
+            foreach (['cancelled_at', 'checked_out_at', 'agreement_ended_at'] as $column) $t->date($column)->nullable();
+        });
+        DB::table('leases')->where('id', 'la')->update(['start_date' => '2026-10-01', 'end_date' => '2027-12-31', 'is_current' => true, 'status' => 'New']);
+        Schema::create('refunds', function (Blueprint $t) {
+            $t->string('id')->primary(); $t->string('lease_id'); $t->string('status'); $t->timestamps();
+        });
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-15 09:00:00', config('app.timezone')));
         $lease = \App\Models\Lease::findOrFail('la');
-        $lease->start_date = '2026-10-01'; $lease->end_date = '2027-12-31'; $lease->is_current = true;
         $descriptions = [[], ['description' => null], ['description' => ''], ['description' => " \t "], ['description' => ' Meter 123 ']];
         $charges = array_map(fn ($description) => $description + ['fee_type_id' => 'rent', 'amount' => 12.34, 'frequency' => 'monthly'], $descriptions);
         // Disable observers only inside the isolated persistence test; no real database is used.

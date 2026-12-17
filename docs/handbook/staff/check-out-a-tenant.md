@@ -59,7 +59,7 @@ Charging the tenant needs the **Add Manual Invoice** permission. Without it, ent
 
 An invoice is created for the tenant at once and listed under **Deductions**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. The invoice also shows on the lease's invoices, so it is part of your income records.
 
-To take a deduction off, click the **x** beside it, enter the **Reason for Voiding** and click **Confirm Void**. Its invoice is voided; anything already paid on it goes back to the tenant's wallet.
+To void any invoice in the settlement (an unpaid invoice, a maintenance job's invoice or a deduction), click the **x** beside it, enter the **Reason for Voiding** and click **Confirm Void**. The invoice is voided and no longer taken from the deposit; anything already paid on it goes back to the tenant's wallet. Voiding a deduction needs the deduction permissions or **Void Invoice**; voiding any other invoice needs **Void Invoice**. The **x** only shows while the refund is a draft.
 
 Adding or removing deductions needs both the **Add Deduction Item** and **Add Manual Invoice** permissions.
 

@@ -692,10 +692,17 @@
                                                         <span class="text-gray-700" x-text="job.title + ' x ' + job.qty"></span>
                                                         <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" x-text="job.status"></span>
                                                     </div>
-                                                    <div class="text-right text-gray-600">
+                                                    <div class="flex items-center gap-2 text-right text-gray-600">
                                                         <span x-show="job.invoice_no" x-text="job.invoice_no + ' (' + job.invoice_status + ') · '"></span>
                                                         <span x-show="Number(job.deduction) > 0" class="font-semibold text-red-600" x-text="'RM ' + job.deduction"></span>
                                                         <span x-show="!(Number(job.deduction) > 0)" class="font-semibold text-gray-900" x-text="'RM ' + job.charge"></span>
+                                                        @canany(['super-admin', 'invoice.void'])
+                                                        <button type="button" x-show="job.invoice_id && job.invoice_status !== 'Void' && ['none', 'draft'].includes(refundStatus)"
+                                                                @click="$dispatch('remove-checkout-charge', { leaseId: formLeaseId, charge: { id: job.invoice_id, invoice_no: job.invoice_no, total: job.charge } })"
+                                                                class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="Void invoice" aria-label="Void invoice">
+                                                            <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                                        </button>
+                                                        @endcanany
                                                     </div>
                                                 </div>
                                             </template>
@@ -714,7 +721,7 @@
                                                     <div class="flex items-center gap-2 text-right">
                                                         <span x-show="Number(charge.deduction) > 0" class="font-semibold text-red-600" x-text="'RM ' + charge.deduction"></span>
                                                         <span x-show="!(Number(charge.deduction) > 0)" class="font-semibold text-gray-900" x-text="'RM ' + charge.total"></span>
-                                                        @if(Gate::allows('super-admin') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
+                                                        @if(Gate::allows('super-admin') || Gate::allows('invoice.void') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
                                                         <button type="button" x-show="['none', 'draft'].includes(refundStatus)"
                                                                 @click="$dispatch('remove-checkout-charge', { leaseId: formLeaseId, charge })"
                                                                 class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="Void invoice" aria-label="Void invoice">
@@ -1756,17 +1763,30 @@
                 if (unpaidInvoices.length > 0) {
                     autoDeductionsContainer.classList.remove('hidden');
                     let htmlContent = '';
+                    // Each invoice gets an x that opens the Void Invoice box (with a reason) while the refund is a draft.
+                    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+                    const refundState = String(leaseData.active_refund?.status?.value ?? leaseData.active_refund?.status ?? 'none').toLowerCase();
+                    const canVoid = @js(Gate::allows('super-admin') || Gate::allows('invoice.void')) && ['none', 'draft'].includes(refundState);
                     unpaidInvoices.forEach((inv, idx) => {
+                        const voidButton = canVoid ? `<button type="button" data-void-invoice="${esc(inv.id)}" data-invoice-no="${esc(inv.invoice_no)}" data-total="${esc(inv.balance_formatted)}"
+                                    class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="Void invoice" aria-label="Void invoice"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>` : '';
                         htmlContent += `
-                            <div class="flex justify-between items-center bg-white p-2 rounded border border-gray-200">
-                                <span>${inv.invoice_no} (${inv.description})</span>
-                                <span class="font-semibold text-red-600">RM ${inv.balance_formatted}</span>
+                            <div class="flex justify-between items-center gap-2 bg-white p-2 rounded border border-gray-200">
+                                <span>${esc(inv.invoice_no)} (${esc(inv.description)})</span>
+                                <span class="ml-auto font-semibold text-red-600">RM ${esc(inv.balance_formatted)}</span>
+                                ${voidButton}
                                 <input type="hidden" name="auto_deductions[${idx}][invoice_id]" value="${inv.id}">
                                 <input type="hidden" name="auto_deductions[${idx}][amount]" value="${inv.balance_formatted}">
                             </div>
                         `;
                     });
                     autoDeductionsList.innerHTML = htmlContent;
+                    autoDeductionsList.onclick = (event) => {
+                        const button = event.target.closest('[data-void-invoice]');
+                        if (!button) return;
+                        window.dispatchEvent(new CustomEvent('remove-checkout-charge', { detail: { leaseId: leaseData.id,
+                            charge: { id: button.dataset.voidInvoice, invoice_no: button.dataset.invoiceNo, total: button.dataset.total } } }));
+                    };
                 } else {
                     autoDeductionsContainer.classList.add('hidden');
                 }

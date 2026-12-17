@@ -91,6 +91,12 @@ class HubClient
         return (array) $this->send(fn () => $this->server()->put(config('hub.url').'/api/v1/document-templates', $payload))->json('active');
     }
 
+    /** The account and the Anysio products it can open. */
+    public function account(string $hubUserId): array
+    {
+        return $this->send(fn () => $this->server()->get(config('hub.url').'/api/v1/accounts/'.$hubUserId))->json();
+    }
+
     public function subscription(string $hubUserId): ?array
     {
         return $this->send(fn () => $this->server()->get(config('hub.url').'/api/v1/accounts/'.$hubUserId.'/subscription'))->json('subscription');

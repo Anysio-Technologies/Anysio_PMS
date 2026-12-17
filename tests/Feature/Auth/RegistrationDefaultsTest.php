@@ -166,7 +166,8 @@ class RegistrationDefaultsTest extends TestCase
         $this->assertSame($expectedRole, $user->role);
         $this->assertSame(AccountPermissionService::names(), $user->account_permissions);
         foreach (AccountPermissionService::names() as $permission) {
-            $this->assertTrue(Gate::forUser($user)->allows($permission), $permission);
+            // The System tab holds platform controls: only the super admin may open it.
+            $this->assertSame($permission !== 'settings.system tab', Gate::forUser($user)->allows($permission), $permission);
         }
         $this->assertFalse(Gate::forUser($user)->allows('super-admin'));
         $templates = DocumentTemplate::where('user_id', $user->id)->get()->keyBy('category');

@@ -16,7 +16,7 @@ class LeaseAgreementRegressionTest extends TestCase
     {
         $lease = new Lease(['status' => 'Check Out']);
         $this->expectException(\Exception::class);
-        $this->expectExceptionMessage('Cannot cancel a lease that has already checked out.');
+        $this->expectExceptionMessage('This lease is checked out and cannot be cancelled.');
         app(LeaseService::class)->cancelLease($lease, 'Created by mistake');
     }
 
@@ -82,7 +82,8 @@ class LeaseAgreementRegressionTest extends TestCase
         $this->assertSame('A-12-08', $vars['unit_number']);
         $this->assertSame('Long Street, 50000 KL', $vars['property_address']);
         $this->assertSame('1,234.56', $vars['rent_price']);
-        $this->assertSame('2,969.12', $vars['security_deposit']);
+        // Security Deposit adds up only deposits named "security" (What's New update 4).
+        $this->assertSame('2,469.12', $vars['security_deposit']);
         $this->assertSame('500.00', $vars['utilities_deposit']);
         $this->assertSame('Master Room', $vars['leasable_type']);
         $this->assertSame('Master Room', $vars['leasalable_type']);
@@ -243,7 +244,7 @@ class LeaseAgreementRegressionTest extends TestCase
         $this->assertSame('300.00', $vars['total_deposit']);
     }
 
-    public function test_security_deposit_totals_all_deposit_categories_regardless_of_name(): void
+    public function test_security_and_utilities_deposits_follow_the_name_and_total_counts_every_deposit(): void
     {
         $security = $this->charge('Security Deposit', FeeTypeCategory::DEPOSIT, 246912);
         $security->description = 'Two months refundable deposit';
@@ -253,7 +254,7 @@ class LeaseAgreementRegressionTest extends TestCase
         $rent = $this->charge('Rental', FeeTypeCategory::RENT, 123456);
         $lease = $this->lease()->setRelation('charges', collect([$security, $utilities, $otherDeposit, $rent]));
         $variables = app(LeaseService::class)->getAgreementVariables($lease);
-        $this->assertSame('3,069.12', $variables['security_deposit']);
+        $this->assertSame('2,469.12', $variables['security_deposit']);
         $this->assertSame('3,069.12', $variables['deposit_amount']);
         $this->assertSame('500.00', $variables['utilities_deposit']);
         $this->assertSame('3,069.12', $variables['total_deposit']);

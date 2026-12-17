@@ -1,5 +1,5 @@
 {{-- Record Payment / Void for one invoice outside the invoice table. Needs <x-invoices.action-modals /> once on the page. --}}
-@props(['invoice', 'stacked' => false])
+@props(['invoice', 'stacked' => false, 'fill' => false])
 @php
     $status = strtolower((string) $invoice->status);
     $canPay = in_array($status, ['unpaid', 'partial', 'overdue'], true) && $invoice->amount_balance > 0;
@@ -20,7 +20,7 @@
 @endphp
 @if($showPay || $showVoid)
 {{-- A grid as wide as its widest button, so both buttons are always the same size. --}}
-<div {{ $attributes->merge(['class' => 'grid w-max gap-1.5 '.($stacked || !($showPay && $showVoid) ? 'grid-cols-1' : 'grid-cols-2')]) }}>
+<div {{ $attributes->merge(['class' => 'grid gap-1.5 '.($fill ? 'w-full ' : 'w-max ').($stacked || !($showPay && $showVoid) ? 'grid-cols-1' : 'grid-cols-2')]) }}>
     @if($showPay)
         <button type="button" x-data x-on:click.stop="$dispatch('open-payment', @js($payment))"
             class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200/60 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-sm transition-all hover:bg-emerald-100">

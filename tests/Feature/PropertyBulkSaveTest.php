@@ -43,6 +43,8 @@ class PropertyBulkSaveTest extends TestCase
             'rooms' => ['unit_id', 'room_no', 'room_type', 'created_by', 'status'],
             'asset_room' => ['room_id', 'unit_id', 'asset_id', 'status'],
             'audit_logs' => ['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'],
+            // Smart Scan (paid add-on) checks the customer's switch when a water meter is saved.
+            'user_management' => ['user_id', 'smart_scan'],
         ] as $name => $fields) {
             Schema::create($name, function (Blueprint $table) use ($name, $fields) {
                 $table->string('id')->primary();
@@ -56,6 +58,9 @@ class PropertyBulkSaveTest extends TestCase
                     }
                 }
                 $table->timestamps();
+                if ($name === 'user_management') {
+                    $table->softDeletes();
+                }
             });
         }
         (require database_path('migrations/2026_12_04_000001_add_address_fields_to_units_table.php'))->up();

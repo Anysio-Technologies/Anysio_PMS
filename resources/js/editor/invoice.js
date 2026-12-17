@@ -3,8 +3,35 @@
 // 🌟 魔法函數：讓發票的變數也統一穿上漂亮的藍色 UI 標籤外衣
 const varStyle = `background-color: #e0f2fe !important; color: #0284c7 !important; padding: 2px 6px !important; border-radius: 4px !important; font-family: monospace !important; font-size: 14px !important; margin: 0 2px !important; display: inline-block !important; vertical-align: middle !important; line-height: normal !important;`;
 const makeVar = (name) => `<span class="gjs-variable-tag" contenteditable="false" data-variable="${name}" style="${varStyle}">{{ ${name} }}</span>`;
+// Variable without the editor colours, so it takes the surrounding text style when printed.
+const plainVar = (name) => `<span class="gjs-variable-tag" contenteditable="false" data-variable="${name}">{{ ${name} }}</span>`;
 
 const invoiceBlocks = [
+    // Company letterhead: logo on the left, company details on the right.
+    // Filled from the managing company's profile (Profile > Company Information).
+    {
+        id: 'invoice-company-letterhead',
+        label: 'Company Letterhead',
+        category: 'Invoice Elements',
+        content: `
+            <table class="company-letterhead" style="width: 100%; border-collapse: collapse; margin: 0 0 20px 0;">
+                <tbody>
+                    <tr>
+                        <td style="width: 45%; vertical-align: middle; text-align: center; padding: 10px;">
+                            <img class="gjs-variable-tag" data-variable="user_company_logo" alt="Company logo" src="/image/anysio_logo.png" style="max-width: 200px; max-height: 120px; object-fit: contain;"/>
+                        </td>
+                        <td style="width: 55%; vertical-align: middle; padding: 10px; font-family: Calibri, Arial, sans-serif; font-size: 13px; line-height: 1.5; color: #000000;">
+                            <div style="text-transform: uppercase;" data-gjs-type="text">${plainVar('user_company_name')} (${plainVar('user_old_ssm_number')})</div>
+                            <div style="text-transform: uppercase; white-space: pre-line;" data-gjs-type="text">${plainVar('user_company_address')}</div>
+                            <div data-gjs-type="text">TEL: ${plainVar('user_company_phone_number')}</div>
+                            <div data-gjs-type="text">EMAIL: ${plainVar('user_company_email')}</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        `
+    },
+
     // 1. 发票顶部 (带 Logo 和大标题)
     {
         id: 'invoice-header',

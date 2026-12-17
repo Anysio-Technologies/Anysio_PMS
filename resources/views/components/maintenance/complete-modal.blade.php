@@ -19,10 +19,10 @@
             @if($maintenance->invoice)
                 <p class="text-sm text-gray-600">Invoice {{ $maintenance->invoice->invoice_no }} was voided. Choose who pays and the amount again to create a new invoice. The voided invoice stays in the history, and any money paid on it is in the payer's wallet, so tick Apply Wallet when you record the payment.</p>
             @else
-                <p class="text-sm text-gray-600">No invoice was created when this job was completed. Choose who pays and the amount to create one now.</p>
+                <p class="text-sm text-gray-600">This job has no invoice yet. Choose who pays and the amount to create an invoice for this job only. To bill several jobs of the same tenant or owner on one invoice, tick them on the Maintenance list and click Create Invoice instead.</p>
             @endif
         @else
-            <p class="text-sm text-gray-600">Evidence is optional, then choose who pays for this job. @if($maintenance->ticket_id)Saved completion evidence will be visible to the tenant in the original conversation.@else Evidence is saved with this maintenance record.@endif Completion cannot be reopened or edited.</p>
+            <p class="text-sm text-gray-600">Evidence is optional, then choose who pays for this job and how much. @if($maintenance->ticket_id)Saved completion evidence will be visible to the tenant in the original conversation.@else Evidence is saved with this maintenance record.@endif Completion cannot be reopened or edited.</p>
             <x-maintenance.files />
         @endif
         @php
@@ -84,9 +84,14 @@
                 <div x-show="@js($invoicedPayers).includes(paidBy[0])" x-cloak>
                     <x-form.input-label for="maintenance-charge-amount" value="Charge Amount (RM)" :required="true" />
                     <x-form.text-input id="maintenance-charge-amount" name="charge_amount" type="text" inputmode="decimal" pattern="\d{1,8}(\.\d{1,2})?"
-                        :value="$charge['can_invoice'] ? $charge['amount'] : '0'" required placeholder="0.00" title="Enter an amount like 25 or 25.50" x-bind:disabled="loading || !@js($invoicedPayers).includes(paidBy[0])" />
+                        :value="$charge['can_invoice'] || !$chargeAgain ? $charge['amount'] : '0'" required placeholder="0.00" title="Enter an amount like 25 or 25.50" x-bind:disabled="loading || !@js($invoicedPayers).includes(paidBy[0])" />
                     <p class="mt-1 text-xs text-gray-500">
-                        @if($charge['can_invoice'])
+                        @if(!$chargeAgain)
+                            Starts at the job's cost (price × quantity). Change it if needed, or enter 0 to not charge.
+                            No invoice is created yet. To bill it, tick it with other jobs for the same
+                            <span x-show="paidBy[0] !== 'owner'">tenant</span><span x-show="paidBy[0] === 'owner'">owner</span>
+                            on the Maintenance list and click Create Invoice, so they share one invoice.
+                        @elseif($charge['can_invoice'])
                             {{ $chargeAgain && (int) $maintenance->charge_cents > 0 ? 'Starts at the earlier charge.' : "Starts at the job's cost (price × quantity)." }} Change it if needed, or enter 0 to not charge.
                             <span x-show="paidBy[0] === 'tenant'">A tenant invoice is created on the lease. Record the payment or void it here or on the lease page. If it is still unpaid at checkout, it is taken from the deposit.</span>
                             <span x-show="paidBy[0] === 'owner'">An owner invoice is created for this place. Record the payment or void it here or on the owner's page. The owner's wallet pays it if auto-pay is on.</span>

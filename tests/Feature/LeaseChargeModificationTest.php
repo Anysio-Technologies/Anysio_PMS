@@ -84,6 +84,8 @@ class LeaseChargeModificationTest extends TestCase
         });
 
         DB::table('users')->insert(['id' => 'manager', 'role' => 'ownerAdmin', 'name' => 'Manager']);
+        // Fee type categories are checked with Gate, which refuses a guest even with Gate::before.
+        $this->actingAs(User::findOrFail('manager'));
         DB::table('leases')->insert([
             ['id' => 'old', 'start_date' => '2025-01-15', 'end_date' => '2026-01-14', 'status' => 'cancelled', 'is_current' => false, 'parent_lease_id' => null],
             ['id' => 'lease', 'start_date' => '2026-01-15', 'end_date' => '2027-01-14', 'status' => 'Renew', 'is_current' => true, 'parent_lease_id' => 'old'],

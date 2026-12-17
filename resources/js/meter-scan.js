@@ -62,7 +62,7 @@ export function smartScan(options = {}) {
             if (options.month) body.append('month', options.month);
             const response = await fetch(options.url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': options.csrf } });
             const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.message || 'This photo could not be read. Type the reading, or try again.');
+            if (!response.ok) throw Object.assign(new Error(data.message || 'This photo could not be read. Type the reading, or try again.'), { status: response.status });
             return data;
         },
         /** Bulk upload: each photo is matched to its meter by the meter number read from it. One photo at a time. */

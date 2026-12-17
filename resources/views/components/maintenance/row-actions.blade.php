@@ -21,7 +21,10 @@
     @endif
 @endcanany
 @if(!$dashboard && $order->invoice)
-    <x-invoices.action-buttons :invoice="$order->invoice" :stacked="true" />
+    <div class="grid w-max gap-1.5">
+        <x-invoices.document-buttons :invoice="$order->invoice" :stacked="true" :fill="true" />
+        <x-invoices.action-buttons :invoice="$order->invoice" :stacked="true" :fill="true" />
+    </div>
 @endif
 @canany(['super-admin', 'maintenance.complete'])
     @if(!$dashboard && $order->canChargeAgain())

@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement('SET foreign_key_checks = 0;');
+        $this->foreignKeyChecks(false);
 
         // 1. Drop old messy tables completely
         Schema::dropIfExists('role_has_permissions');
@@ -18,7 +18,7 @@ return new class extends Migration
         Schema::dropIfExists('roles');
         Schema::dropIfExists('permissions');
 
-        DB::statement('SET foreign_key_checks = 1;');
+        $this->foreignKeyChecks(true);
 
         // 2. Create permissions table
         Schema::create('permissions', function (Blueprint $table) {
@@ -103,12 +103,23 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('SET foreign_key_checks = 0;');
+        $this->foreignKeyChecks(false);
         Schema::dropIfExists('role_has_permissions');
         Schema::dropIfExists('model_has_roles');
         Schema::dropIfExists('model_has_permissions');
         Schema::dropIfExists('roles');
         Schema::dropIfExists('permissions');
-        DB::statement('SET foreign_key_checks = 1;');
+        $this->foreignKeyChecks(true);
+    }
+
+    /** MySQL keeps its original statement; SQLite test databases use Laravel's own switch. */
+    private function foreignKeyChecks(bool $on): void
+    {
+        if (DB::getDriverName() === 'sqlite') {
+            $on ? Schema::enableForeignKeyConstraints() : Schema::disableForeignKeyConstraints();
+
+            return;
+        }
+        DB::statement('SET foreign_key_checks = '.($on ? '1' : '0').';');
     }
 };

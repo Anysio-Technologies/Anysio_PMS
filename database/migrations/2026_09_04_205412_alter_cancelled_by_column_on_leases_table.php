@@ -9,11 +9,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Execute immediately and catch error 1091 if it doesn't exist
-        try {
-            DB::statement('ALTER TABLE leases DROP FOREIGN KEY leases_cancelled_by_foreign');
-        } catch (\Exception $e) {
-            // Foreign key doesn't exist, safe to ignore
+        if (DB::getDriverName() === 'sqlite') {
+            $this->dropForeignKeyOnSqlite();
+        } else {
+            // Execute immediately and catch error 1091 if it doesn't exist
+            try {
+                DB::statement('ALTER TABLE leases DROP FOREIGN KEY leases_cancelled_by_foreign');
+            } catch (\Exception $e) {
+                // Foreign key doesn't exist, safe to ignore
+            }
         }
 
         Schema::table('leases', function (Blueprint $table) {
@@ -29,9 +33,13 @@ return new class extends Migration
 
     public function down(): void
     {
-        try {
-            DB::statement('ALTER TABLE leases DROP FOREIGN KEY leases_cancelled_by_foreign');
-        } catch (\Exception $e) {}
+        if (DB::getDriverName() === 'sqlite') {
+            $this->dropForeignKeyOnSqlite();
+        } else {
+            try {
+                DB::statement('ALTER TABLE leases DROP FOREIGN KEY leases_cancelled_by_foreign');
+            } catch (\Exception $e) {}
+        }
 
         Schema::table('leases', function (Blueprint $table) {
             if (Schema::hasColumn('leases', 'cancelled_by')) {
@@ -42,5 +50,20 @@ return new class extends Migration
         Schema::table('leases', function (Blueprint $table) {
             $table->foreignId('cancelled_by')->nullable()->after('cancelled_at')->constrained('users')->nullOnDelete();
         });
+    }
+
+    /**
+     * Test databases only. SQLite has no ALTER TABLE ... DROP FOREIGN KEY and refuses to drop a column that a
+     * foreign key still names, so Laravel rebuilds the table without the key. MySQL keeps the statement above.
+     */
+    private function dropForeignKeyOnSqlite(): void
+    {
+        if (!Schema::hasColumn('leases', 'cancelled_by')) {
+            return;
+        }
+        $hasKey = collect(Schema::getForeignKeys('leases'))->contains(fn (array $key) => $key['columns'] === ['cancelled_by']);
+        if ($hasKey) {
+            Schema::table('leases', fn (Blueprint $table) => $table->dropForeign(['cancelled_by']));
+        }
     }
 };

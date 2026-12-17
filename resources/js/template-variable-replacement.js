@@ -10,3 +10,26 @@ export function replaceTemplateVariables(content, variables) {
     }
     return content;
 }
+
+const LOGO_VARIABLES = ['user_company_logo', 'tenant_company_logo', 'owner_company_logo'];
+
+// Only same-site paths or http(s) links may become an image source.
+const isSafeImageUrl = url => /^(https?:\/\/|\/(?!\/))/i.test(url);
+
+/**
+ * Show the company logo in <img data-variable="..._company_logo"> tags.
+ * When the company has no logo the image is removed, so no broken picture shows.
+ */
+export function fillTemplateImages(root, variables) {
+    root.querySelectorAll('img[data-variable]').forEach(image => {
+        const name = (image.getAttribute('data-variable') || '').trim().toLowerCase();
+        if (!LOGO_VARIABLES.includes(name)) return;
+
+        const url = String(variables?.[name] ?? '').trim();
+        if (isSafeImageUrl(url)) {
+            image.setAttribute('src', url);
+        } else {
+            image.remove();
+        }
+    });
+}

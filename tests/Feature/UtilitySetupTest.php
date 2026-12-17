@@ -78,6 +78,7 @@ class UtilitySetupTest extends TestCase
             $t->string('subscription_status')->nullable(); $t->timestamps(); $t->softDeletes();
         });
         (require database_path('migrations/2026_12_15_000001_add_smart_scan.php'))->up();
+        (require database_path('migrations/2026_12_17_000001_add_round_order_to_utility_services.php'))->up();
         // Explicit landlord-configured test schedules, never verified official tariff claims.
         foreach (['a', 'b'] as $account) {
             $tariffId = (string) Str::ulid();
@@ -146,13 +147,35 @@ class UtilitySetupTest extends TestCase
             'contract_confirmed' => true, 'definition' => ['calculation' => 'flat', 'minimum_policy' => 'none',
                 'minimum_charge' => '0', 'tiers' => [['limit' => null, 'rate' => '1']]],
         ]]))->assertRedirect($destination)->assertSessionHas('success')->assertSessionHasNoErrors();
-        $response = $this->get(route('admin.settings.index', ['tab' => 'utility', 'management_user_id' => $this->ids['b']]));
-        $response->assertOk();
-        $this->assertSame($this->ids['a'], $response->viewData('tariffManager')->id, 'Staff and account users cannot select another management account');
+        // Staff and account users cannot select another management account: the page refuses it.
+        $this->get(route('admin.settings.index', ['tab' => 'utility', 'management_user_id' => $this->ids['b']]))
+            ->assertForbidden()->assertViewIs('errors.403');
         Gate::define('super-admin', fn () => true);
+        // The super admin sees the selected account's full settings page, with its fee types and staff roles.
+        Gate::define('fee types.view', fn () => true);
+        // Settings -> Lease lists the account's unit floors and types for Use of Premises.
+        foreach (['floor', 'type'] as $column) {
+            if (!Schema::hasColumn('units', $column)) Schema::table('units', fn (Blueprint $t) => $t->string($column)->nullable());
+        }
+        foreach (\App\Services\FeeTypeService::REFERENCE_TABLES as $name) {
+            if (!Schema::hasTable($name)) {
+                Schema::create($name, function (Blueprint $t) {
+                    $t->id(); $t->string('fee_type_id')->nullable();
+                });
+            }
+        }
+        Schema::create('roles', function (Blueprint $t) {
+            $t->increments('id'); $t->string('team_id')->nullable(); $t->string('name'); $t->string('guard_name'); $t->timestamps();
+        });
+        Schema::create('permissions', function (Blueprint $t) {
+            $t->increments('id'); $t->string('name'); $t->string('guard_name'); $t->timestamps();
+        });
+        Schema::create('role_has_permissions', function (Blueprint $t) {
+            $t->unsignedInteger('permission_id'); $t->unsignedInteger('role_id');
+        });
         $response = $this->get(route('admin.settings.index', ['tab' => 'utility', 'management_user_id' => $this->ids['b']]));
-        $response->assertOk()->assertViewIs('adminSide.setting.index');
-        $this->assertSame($this->ids['b'], $response->viewData('tariffManager')->id);
+        // Since account-scoped settings (ff8577f) the super admin gets the selected account's full settings page.
+        $response->assertOk()->assertViewIs('adminSide.setting.index')->assertViewHas('settingsAccountId', $this->ids['b']);
         Gate::define('super-admin', fn () => false);
         Gate::define('utilities.tariff tab', fn () => false);
         Gate::define('settings.edit utility meter prices', fn () => false);
@@ -2350,6 +2373,54 @@ class UtilitySetupTest extends TestCase
             ->assertOk()->assertJson(['value' => null, 'black' => '00?2']);
     }
 
+    public function test_walk_round_keeps_unsaved_photos_saves_each_meter_as_json_and_fills_the_meter_number(): void
+    {
+        $row = $this->enableWaterEntry();
+        $this->smartScan('a', $this->meterRead(['black_digits' => '00?2']));
+        // A photo that needs a look is not saved, but comes back with the meter's row when the page opens again.
+        Carbon::setTestNow('2026-11-20 09:00:00');
+        $scan = $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('walk.jpg', 40, 30), 'utility_service_id' => $row['id'], 'month' => '2026-11'],
+            ['Accept' => 'application/json'])->assertOk()->assertJson(['value' => null])->json();
+        Carbon::setTestNow('2026-12-31 12:00:00');
+        $page = fn (string $month = '2026-11') => collect($this->get(route('admin.utilities.readings', ['month' => $month]))->assertOk()->assertSee('Start Walk Round')
+            ->viewData('readingRows'))->firstWhere('id', $row['id']);
+        $this->assertSame($scan['id'], $page()['pendingScan']['id']);
+        $this->assertSame('00?2', $page()['pendingScan']['black']);
+        $this->assertArrayNotHasKey('pendingScan', $page('2026-09'), 'A photo of another month is not offered.');
+
+        // Saved from the walk as JSON: the saved row comes back, the photo stays with it and the empty meter number is filled.
+        // (Model events off: the audit log table is not part of this test's schema.)
+        $save = fn (array $changes) => Model::withoutEvents(fn () => $this->post(route('admin.utilities.readings.save'),
+            $this->readingInput($row, ['rate' => '', ...$changes]) + ['management_user_id' => $this->ids['a']], ['Accept' => 'application/json']));
+        $saved = $save(['current' => '12.470', 'scanId' => $scan['id']])->assertOk()->assertJson(['count' => 1, 'rows' => [['id' => $row['id'], 'current' => '12.470', 'status' => 'Saved']]])->json();
+        $this->assertNotSame($row['revision'], $saved['rows'][0]['revision']);
+        $this->assertSame($scan['id'], $saved['rows'][0]['savedScan']['id']);
+        $this->assertSame('240600043', $this->service('ra')->meter_number);
+        $this->assertArrayNotHasKey('pendingScan', $page());
+        // Saving again with the old revision is refused with a message the walk can show.
+        $save(['current' => '12.500'])->assertStatus(422)->assertJsonPath('message', fn ($message) => str_contains($message, 'Reload before saving'));
+    }
+
+    public function test_walk_round_order_is_kept_per_meter_only_for_own_metered_meters_with_the_add_on(): void
+    {
+        $row = $this->enableWaterEntry();
+        DB::table('utility_services')->where('id', $this->service('ua')->id)->update(['billing_method' => 'metered', 'status' => 'active']);
+        $order = fn (array $meters) => $this->postJson(route('admin.utilities.readings.round-order'), ['meters' => $meters]);
+        $order([$row['id']])->assertForbidden();
+        $this->smartScan('a', $this->meterRead());
+        $order([$this->service('ua')->id, $row['id']])->assertOk();
+        $this->assertSame(1, $this->service('ua')->round_order);
+        $this->assertSame(2, $this->service('ra')->round_order);
+        $this->assertSame(2, $this->readingRow()['roundOrder']);
+        $this->assertSame('metered', $this->readingRow()['billingMethod']);
+        // Another account's meter, or the same meter twice, changes nothing.
+        $this->initialize('b');
+        $order([$row['id'], $this->service('rb')->id])->assertStatus(422);
+        $order([$row['id'], $row['id']])->assertStatus(422);
+        $this->assertSame(2, $this->service('ra')->round_order);
+        $this->assertNull($this->service('rb')->round_order);
+    }
+
     public function test_meter_numbers_match_with_one_character_more_or_less_but_not_one_changed(): void
     {
         $meters = collect([(object) ['id' => 'a', 'meter_number' => '240600263'], (object) ['id' => 'b', 'meter_number' => 'WM-24067']]);
@@ -2365,29 +2436,14 @@ class UtilitySetupTest extends TestCase
         $this->assertNull($match('WM-24068'));
     }
 
-    public function test_only_the_system_admin_turns_smart_scan_on_and_off(): void
+    public function test_smart_scan_cannot_be_switched_on_inside_pms(): void
     {
-        Schema::table('users', fn (Blueprint $t) => $t->string('email')->nullable());
-        (require database_path('migrations/2026_06_21_233437_create_audit_logs_table.php'))->up();
+        // Smart Scan is an add-on on the Anysio Hub subscription (HubIntegrationTest covers the sync).
         $id = (string) Str::ulid();
         DB::table('user_management')->insert(['id' => $id, 'user_id' => $this->ids['a'], 'smart_scan' => false]);
-        $form = fn (array $extra = []) => ['name' => 'Manager a', 'email' => 'manager-a@demo.test', 'role_type' => User::ROLE_OWNER_ADMIN,
-            'pms_role' => User::ROLE_OWNER_ADMIN, 'subscription_status' => 'active', 'email_verification_status' => 'verified',
-            'start_date' => '2026-01-01', 'end_date' => '2026-12-31'] + $extra;
-
-        // This file fakes the gates: the real super-admin gate is the system admin role.
-        Gate::define('super-admin', fn (User $user) => $user->role === User::ROLE_ADMIN);
-        $this->actingAs(User::findOrFail($this->ids['a']))->put(route('admin.userManagement.update', $id), $form(['smart_scan' => '1']))->assertForbidden();
-        $this->assertFalse((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
-
         $this->insert('users', 'system', ['name' => 'System Admin', 'role' => User::ROLE_ADMIN, 'email_verified_at' => now()]);
-        $this->actingAs(User::findOrFail($this->ids['system']));
-        $this->put(route('admin.userManagement.update', $id), $form(['smart_scan' => '1']))->assertRedirect(route('admin.userManagement.index'));
-        $this->assertTrue((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
-        // A save that does not send the setting leaves it as it was.
-        $this->put(route('admin.userManagement.update', $id), $form())->assertRedirect();
-        $this->assertTrue((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
-        $this->put(route('admin.userManagement.update', $id), $form(['smart_scan' => '0']))->assertRedirect();
+
+        $this->actingAs(User::findOrFail($this->ids['system']))->put('/admin/userManagement/'.$id, ['smart_scan' => '1'])->assertNotFound();
         $this->assertFalse((bool) DB::table('user_management')->where('id', $id)->value('smart_scan'));
     }
 

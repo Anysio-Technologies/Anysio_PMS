@@ -9,8 +9,9 @@
                         $dashboardRoute = route(app(\App\Services\LandingPageService::class)->routeFor(Auth::user()));
                     @endphp
 
-                    <a href="{{ $dashboardRoute }}">
+                    <a href="{{ $dashboardRoute }}" class="flex items-center gap-2">
                         <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
+                        <span class="text-[10px] font-semibold uppercase tracking-widest text-indigo-600">PMS</span>
                     </a>
                 </div>
 
@@ -71,6 +72,29 @@
                     <x-slot name="content">
                         <x-dropdown-link :href="route('profile.edit')">{{ __('Profile') }}</x-dropdown-link>
                         <x-dropdown-link :href="route('admin.settings.index')">{{ __('Settings') }}</x-dropdown-link>
+                        @if (\App\Services\Hub\HubProducts::canChange())
+                            <div x-data="{ openProducts: false }">
+                                <button type="button" @click.stop="openProducts = !openProducts" :aria-expanded="openProducts"
+                                    class="flex items-center justify-between w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer">
+                                    <span>{{ __('Change Product') }}</span>
+                                    <svg class="w-4 h-4 ml-1 text-gray-400 transition-transform duration-200" :class="openProducts ? 'rotate-90' : ''" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+                                    </svg>
+                                </button>
+                                <div x-show="openProducts" x-cloak x-transition class="bg-gray-50 border-l-4 border-indigo-400">
+                                    @foreach (\App\Services\Hub\HubProducts::all() as $product)
+                                        @if ($product['current'])
+                                            <span class="flex items-center justify-between pl-8 pr-4 py-2 text-xs font-semibold text-indigo-600" aria-current="true">
+                                                {{ $product['name'] }}
+                                                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.5 7.5a1 1 0 01-1.414 0l-3.5-3.5a1 1 0 111.414-1.42l2.793 2.795 6.793-6.795a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
+                                            </span>
+                                        @else
+                                            <x-dropdown-link :href="$product['url']" class="pl-8 py-2 text-xs">{{ $product['name'] }}</x-dropdown-link>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
 
                         @canany(['super-admin', 'profile menu.boost limit', 'profile menu.view package', 'document template.create', 'profile menu.setting'])
                             <div class="border-t border-gray-100"></div>

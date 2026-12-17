@@ -10,6 +10,7 @@ Changes made after Update 3. Not on the server yet.
 ---
 
 ### 1. Maintenance for outsiders
+- **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance (Add New Maintenance)
 - **Show to:** Management User
@@ -18,6 +19,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-outsider-after.png
 
 ### 2. Staff role shown when assigning a contractor
+- **Category:** Maintenance
 - **Type:** Improved
 - **Page or module:** Maintenance (Assign Contractor)
 - **Show to:** Management User
@@ -26,6 +28,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-assign-staff-role-after.png
 
 ### 3. Choose who pays when completing maintenance
+- **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance (Confirm completion)
 - **Show to:** Management User
@@ -34,6 +37,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-who-pays-after.png
 
 ### 4. Charge the tenant for maintenance
+- **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance (Confirm completion)
 - **Show to:** Management User
@@ -42,6 +46,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-tenant-invoice-after.png
 
 ### 5. Price for each maintenance item
+- **Category:** Maintenance
 - **Type:** Improved
 - **Page or module:** Maintenance (Create Maintenance, Edit Maintenance)
 - **Show to:** Management User
@@ -50,6 +55,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-item-price-after.png
 
 ### 6. Tidier Create Maintenance window
+- **Category:** Maintenance
 - **Type:** Design change
 - **Page or module:** Maintenance (Create Maintenance)
 - **Show to:** Management User
@@ -58,6 +64,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-for-tooltip-after.png
 
 ### 7. Record payment or void from Maintenance
+- **Category:** Maintenance
 - **Type:** Improved
 - **Page or module:** Maintenance (list and Maintenance Details)
 - **Show to:** Management User
@@ -66,6 +73,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-record-payment-after.png
 
 ### 8. See who paid in the Maintenance list
+- **Category:** Maintenance
 - **Type:** Improved
 - **Page or module:** Maintenance (list)
 - **Show to:** Management User
@@ -74,6 +82,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-source-payer-after.png
 
 ### 9. Choose which invoices must be paid oldest first
+- **Category:** Invoice
 - **Type:** New
 - **Page or module:** Settings (Invoice tab)
 - **Show to:** Management User
@@ -82,6 +91,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/pay-older-invoices-first-after.png
 
 ### 10. Charge a maintenance job again after a mistake
+- **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance (list and Maintenance Details)
 - **Show to:** Management User
@@ -90,6 +100,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/maintenance-charge-again-after.png
 
 ### 11. See a tenant's invoices on Tenant Details
+- **Category:** Tenant
 - **Type:** Improved
 - **Page or module:** Tenants (Tenant Details)
 - **Show to:** Management User
@@ -98,6 +109,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/tenant-invoices-after.png
 
 ### 12. Keep many agreement templates active
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Document Templates (Agreement Templates)
 - **Show to:** Management User
@@ -106,6 +118,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/multiple-active-agreements-after.png
 
 ### 13. Tenant address
+- **Category:** Tenant
 - **Type:** New
 - **Page or module:** Tenants (Create Tenant, Edit Tenant, Tenant Details)
 - **Show to:** Management User
@@ -114,6 +127,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/tenant-address-after.png
 
 ### 14. Use of premises on a lease
+- **Category:** Lease
 - **Type:** New
 - **Page or module:** Leases (Create Lease, Renew Lease, lease page)
 - **Show to:** Management User
@@ -122,6 +136,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/lease-use-of-premises-after.png
 
 ### 15. More details for agreement templates
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Document Templates (agreement editor, Insert Variable)
 - **Show to:** Management User
@@ -130,6 +145,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/agreement-variables-after.png
 
 ### 16. Open the tenant and owner from the lease page
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases → lease page (Tenant Details, Owner & Compliance)
 - **Show to:** Management User
@@ -137,6 +153,7 @@ Changes made after Update 3. Not on the server yet.
 - **Pictures:** none
 
 ### 17. Easier agreement template choice on Create Lease
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases → Create Lease
 - **Show to:** Management User
@@ -144,6 +161,7 @@ Changes made after Update 3. Not on the server yet.
 - **Pictures:** none
 
 ### 18. Document previews show separate pages
+- **Category:** Lease
 - **Type:** Design change
 - **Page or module:** Document previews (Leases, Document Templates)
 - **Show to:** Management User
@@ -152,6 +170,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/preview-page-breaks-after.png
 
 ### 19. Add maintenance from the check-out window
+- **Category:** Lease Check Out
 - **Type:** Improved
 - **Page or module:** Leases → Check Out Lease, Maintenance
 - **Show to:** Management User
@@ -160,6 +179,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/checkout-charge-after.png
 
 ### 20. Check-out deductions are now invoices
+- **Category:** Lease Check Out
 - **Type:** Improved
 - **Page or module:** Leases → Check Out Lease
 - **Show to:** Management User
@@ -168,6 +188,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/checkout-charge-after.png
 
 ### 21. One place to view a paid refund
+- **Category:** Refund
 - **Type:** Design change
 - **Page or module:** Leases → lease page (Lease Progression)
 - **Show to:** Management User
@@ -175,6 +196,7 @@ Changes made after Update 3. Not on the server yet.
 - **Pictures:** none
 
 ### 22. Modify Lease from the Leases list
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases list, tenant page and room page (ACTIONS menu)
 - **Show to:** Management User
@@ -182,6 +204,7 @@ Changes made after Update 3. Not on the server yet.
 - **Pictures:** none
 
 ### 23. Renewing a lease fills in more for you
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases → Renew Lease
 - **Show to:** Management User
@@ -190,6 +213,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/renew-lease-prefill-after.png
 
 ### 24. Use of Premises only for the units that need it
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Settings → Lease, Create Lease and Renew Lease
 - **Show to:** Management User
@@ -198,6 +222,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/premises-use-setting-after.png
 
 ### 25. Cancel a lease that has unpaid invoices
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases → Cancel Lease
 - **Show to:** Management User
@@ -206,6 +231,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/cancel-lease-unpaid-after.png
 
 ### 26. See your cancelled leases
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases list
 - **Show to:** Management User
@@ -214,6 +240,7 @@ Changes made after Update 3. Not on the server yet.
 - **After picture:** images/update-4/cancelled-leases-link-after.png
 
 ### 27. Lease filters match the status you see
+- **Category:** Lease
 - **Type:** Improved
 - **Page or module:** Leases list → Filters
 - **Show to:** Management User

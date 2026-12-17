@@ -41,7 +41,8 @@ final class MaintenanceSchema
         Schema::create('model_has_roles', function (Blueprint $t) { $t->unsignedBigInteger('role_id'); $t->string('model_type'); $t->string('model_id'); $t->string('team_id'); });
         Schema::create('model_has_permissions', function (Blueprint $t) { $t->unsignedBigInteger('permission_id'); $t->string('model_type'); $t->string('model_id'); $t->string('team_id'); });
         Schema::create('user_management', function (Blueprint $t) { $t->string('id'); $t->string('user_id'); $t->softDeletes(); });
-        Schema::create('invoices', function (Blueprint $t) { $t->string('id')->primary(); $t->string('user_id'); $t->string('context'); $t->string('type')->default('rent'); $t->string('status'); $t->string('lease_id')->nullable(); $t->string('invoice_no')->nullable(); $t->bigInteger('amount_balance')->default(0); $t->bigInteger('total_amount')->default(0); $t->timestamps(); $t->softDeletes(); });
+        Schema::create('invoices', function (Blueprint $t) { $t->string('id')->primary(); $t->string('user_id'); $t->string('context'); $t->string('type')->default('rent'); $t->string('status'); $t->string('lease_id')->nullable(); $t->string('invoice_no')->nullable(); $t->bigInteger('amount_balance')->default(0); $t->bigInteger('total_amount')->default(0); $t->string('document_template_id')->nullable(); $t->timestamps(); $t->softDeletes(); });
+        Schema::create('transactions', function (Blueprint $t) { $t->string('id')->primary(); $t->string('invoice_id'); $t->string('receipt_no')->nullable(); $t->string('document_template_id')->nullable(); $t->bigInteger('amount_paid')->default(0); $t->timestamps(); $t->softDeletes(); });
         Schema::create('invoice_items', function (Blueprint $t) { $t->string('id')->primary(); $t->string('invoice_id'); });
         Schema::create('refunds', function (Blueprint $t) {
             $t->ulid('id')->primary(); $t->string('refund_number')->unique(); $t->string('lease_id'); $t->string('tenant_id');
@@ -86,5 +87,6 @@ final class MaintenanceSchema
         (require database_path('migrations/2026_11_19_000003_link_maintenance_to_leasables.php'))->up();
         (require database_path('migrations/2026_12_09_000002_add_outsider_customer_to_maintenance.php'))->up();
         (require database_path('migrations/2026_12_10_000001_add_maintenance_charges.php'))->up();
+        (require database_path('migrations/2026_12_17_000001_link_maintenance_to_invoice_items.php'))->up();
     }
 }

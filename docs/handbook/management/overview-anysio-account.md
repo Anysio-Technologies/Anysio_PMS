@@ -18,6 +18,7 @@ Anysio is the home of all Anysio products. Your **Anysio account** holds your si
 - **Forgot password** and passkeys are handled on the Anysio sign-in page.
 - **Register** stays in PMS. Agents and owners who manage by themselves create a new account there. Tenants, and owners with an agent, cannot register there: you send them an invite link from their page (see [Invite a tenant or owner to log in](handbook:staff/invite-to-log-in)).
 - **Log Out** in PMS also signs you out of your Anysio account on this device.
+- If your Anysio account can open more than one Anysio product, click your name at the top right and click **Change Product**. It lists your Anysio products, with a tick on the one you are in. Click another product to open it without signing in again. People with only Anysio PMS do not see this item.
 
 ## What you change in your Anysio account
 

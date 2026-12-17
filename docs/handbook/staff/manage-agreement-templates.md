@@ -55,6 +55,14 @@ In the editor, select some text and use **+ Insert Variable...** to add a detail
 
 **Security Deposit** adds up the deposit charges whose name has "security" in it, and **Utilities Deposit** those with "utilities". **Total Deposit** adds up every deposit on the lease. A detail that is missing prints **Not recorded** or **N/A**.
 
+## Invoice letterhead
+
+To print your company's logo and details at the top of an invoice, drag the **Company Letterhead** block (under **Invoice Elements**) to the top of the invoice template. It shows the logo on the left and, on the right, the **Company Name** with its old SSM number, the **Company Address**, **TEL** and **EMAIL**.
+
+The details come from the **Company Information** of the account that manages the lease (for an owner invoice, the account that manages the property, unit or room). Each new line you type in the **Company Address** prints as a new line. If no logo is uploaded, the logo space stays empty. If there is no company yet, the account's own name, phone and email are used.
+
+You can also add these details one by one with **+ Insert Variable...**: **User Company Logo**, **User Company Name**, **User Old SSM Number**, **User New SSM Number**, **User Company Address**, **User Company Phone Number** and **User Company Email**.
+
 ## Change a template
 
 Editing never changes a template that is already in use. It saves a new version.

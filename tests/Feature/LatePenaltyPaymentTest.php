@@ -982,6 +982,7 @@ class LatePenaltyPaymentTest extends TestCase
             'html_template' => '<table><tbody id="dynamic-refund-tbody"></tbody></table><p>Deductions: {{total_deductions}}</p><p>Net: {{nett_refund_amount}}</p>',
         ]);
         \Illuminate\Support\Facades\Gate::shouldReceive('denies')->with('super-admin')->andReturn(false);
+        \Illuminate\Support\Facades\Gate::shouldReceive('allows')->with('super-admin')->andReturn(true);
         $request = Request::create('/preview', 'POST', [
             'template_id' => 'refund-template', 'category' => 'refund',
             'refund_context' => [
@@ -1490,6 +1491,8 @@ class LatePenaltyPaymentTest extends TestCase
         Schema::create('lease_charges', function (Blueprint $t) {
             $t->string('id')->primary(); $t->string('lease_id'); $t->string('fee_type_id');
             $t->string('invoice_id')->nullable(); $t->string('charge_type'); $t->bigInteger('amount');
+            // Modify Lease columns: only an active charge from the lease start has a first invoice.
+            $t->boolean('is_active')->default(true); $t->date('effective_from')->nullable();
             $t->timestamps(); $t->softDeletes();
         });
         Schema::create('transaction_allocations', function (Blueprint $t) {

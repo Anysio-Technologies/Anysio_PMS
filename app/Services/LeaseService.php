@@ -584,7 +584,8 @@ class LeaseService
     public function cancelLease(Lease $lease, ?string $reason = null, bool $voidUnpaid = false): void
     {
         if (!$lease->canBeCancelled()) {
-            throw new Exception('This lease is ' . strtolower((string) $lease->status) . ' and cannot be cancelled.');
+            $state = strtolower(trim((string) $lease->status)) === 'check out' ? 'checked out' : strtolower((string) $lease->status);
+            throw new Exception('This lease is ' . $state . ' and cannot be cancelled.');
         }
 
         // Guardrail: Check for outstanding unpaid invoices
@@ -855,7 +856,7 @@ class LeaseService
                 'balance_cents' => $balanceCents,
                 'balance_formatted' => number_format($balanceCents / 100, 2),
                 // Maintenance invoices are listed under Maintenance Jobs instead (still deducted).
-                'maintenance_id' => $invoice->maintenance_id,
+                'maintenance_id' => $invoice->items->firstWhere('maintenance_id')?->maintenance_id,
                 // Check-out deductions are listed under Deductions instead (still deducted).
                 'type' => $invoice->type,
             ];

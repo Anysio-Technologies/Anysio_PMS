@@ -297,7 +297,11 @@ class LeaseController extends Controller
         $ownerId = $this->resolvePreviewOwnerId($request, $lease);
 
         $variables = $needsUserVariables
-            ? $documentTemplateService->userVariables($effectiveUser, 'user', $requiredVariables)
+            // The company that manages the lease issues its documents (logo, name, bank), as on its invoices,
+            // so a super admin or another viewer still sees the right company.
+            ? $documentTemplateService->userVariables(
+                ($lease ? app(\App\Services\LeaseManagementResolver::class)->resolve($lease) : null) ?? $effectiveUser,
+                'user', $requiredVariables)
             : [];
         $tenant = $needsTenantVariables
             ? ($lease?->tenant ?? Tenants::with('user')->find($tenantId))

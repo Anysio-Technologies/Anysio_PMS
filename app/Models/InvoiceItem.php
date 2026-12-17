@@ -15,6 +15,7 @@ class InvoiceItem extends Model
     protected $fillable = [
         'invoice_id',
         'lease_charge_id',
+        'maintenance_id',
         'fee_type_id',
         'description',
         'amount',
@@ -26,6 +27,12 @@ class InvoiceItem extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /** The maintenance job this line bills, when it is a maintenance charge. */
+    public function maintenance(): BelongsTo
+    {
+        return $this->belongsTo(Maintenance::class);
     }
 
     /**
@@ -45,4 +52,4 @@ class InvoiceItem extends Model
     {
         return number_format($this->amount / 100, 2);
     }
-}
+}

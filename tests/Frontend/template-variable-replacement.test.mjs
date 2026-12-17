@@ -64,3 +64,30 @@ test('lease invoice and receipt previews populate dynamic items before opening o
         assert.match(events[0].detail.content, /Monthly Rental/);
     }
 });
+
+test('company logo images show the company logo or are removed when there is none', async () => {
+    const { fillTemplateImages } = await import('../../resources/js/template-variable-replacement.js');
+    const image = (variable) => {
+        const attributes = { 'data-variable': variable, src: '/image/anysio_logo.png' };
+        return {
+            attributes, removed: false,
+            getAttribute: (name) => attributes[name] ?? null,
+            setAttribute: (name, value) => { attributes[name] = value; },
+            remove() { this.removed = true; },
+        };
+    };
+    const render = (variable, value) => {
+        const img = image(variable);
+        fillTemplateImages({ querySelectorAll: () => [img] }, { [variable]: value });
+        return img;
+    };
+
+    assert.equal(render('user_company_logo', 'https://pms.example.com/storage/logo.png').attributes.src, 'https://pms.example.com/storage/logo.png');
+    assert.equal(render('owner_company_logo', '/storage/logo.png').attributes.src, '/storage/logo.png');
+    for (const missing of ['N/A', '', null, undefined, 'javascript:alert(1)', '//evil.example/x.png']) {
+        assert.equal(render('user_company_logo', missing).removed, true);
+    }
+    const other = render('tenant_name', 'x');
+    assert.equal(other.removed, false);
+    assert.equal(other.attributes.src, '/image/anysio_logo.png');
+});

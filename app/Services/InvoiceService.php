@@ -424,6 +424,7 @@ class InvoiceService
                 'fee_type'     => $feeType,
                 'amount_cents' => $amountCents,
                 'description'  => filled($item['description'] ?? null) ? $item['description'] : '',
+                'maintenance_id' => $item['maintenance_id'] ?? null,
             ];
 
             $totalCents += $amountCents;
@@ -602,6 +603,8 @@ class InvoiceService
                 'lease_charge_id' => $item['lease_charge_id'] ?? null,
                 'description' => filled($item['description'] ?? null) ? $item['description'] : '',
                 'amount'      => $item['amount_cents'],
+                // A maintenance line keeps its job, so one invoice can bill several jobs.
+                ...(filled($item['maintenance_id'] ?? null) ? ['maintenance_id' => $item['maintenance_id']] : []),
             ]);
         }
     }
@@ -750,7 +753,51 @@ class InvoiceService
             'owner_email'             => $ownerEmail,
             'company_email'           => $ownerEmail,
             'company_registration_no' => $companyNo, 
+        ] + $this->letterheadVariables($invoice, $manager ?? null, $getPhone, $getEmail);
+    }
+
+    /** Company letterhead fields (user_company_*) of the account that issues the invoice. */
+    private const LETTERHEAD_VARIABLES = [
+        'user_company_logo',
+        'user_company_name',
+        'user_old_ssm_number',
+        'user_new_ssm_number',
+        'user_company_address',
+        'user_company_phone_number',
+        'user_company_email',
+    ];
+
+    /**
+     * Lease invoices use the management account of the lease, owner invoices the
+     * account that manages the place. Platform invoices have no letterhead.
+     */
+    private function letterheadVariables(Invoice $invoice, ?User $ownerInvoiceManager, callable $getPhone, callable $getEmail): array
+    {
+        $issuer = match (true) {
+            $invoice->lease !== null => app(LeaseManagementResolver::class)->resolve($invoice->lease),
+            $invoice->isOwnerInvoice() => $ownerInvoiceManager,
+            default => null,
+        };
+
+        if (!$issuer) {
+            return array_fill_keys(self::LETTERHEAD_VARIABLES, 'N/A');
+        }
+
+        $letterhead = app(DocumentTemplateService::class)->userVariables($issuer, 'user', self::LETTERHEAD_VARIABLES);
+
+        // No company profile yet: show the account's own name and contact details.
+        $fallbacks = [
+            'user_company_name' => $issuer->name,
+            'user_company_phone_number' => $getPhone($issuer),
+            'user_company_email' => $getEmail($issuer),
         ];
+        foreach ($fallbacks as $variable => $fallback) {
+            if (($letterhead[$variable] ?? 'N/A') === 'N/A' && filled($fallback)) {
+                $letterhead[$variable] = $fallback;
+            }
+        }
+
+        return $letterhead;
     }
 
     public function transformInvoice($invoice)

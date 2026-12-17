@@ -176,6 +176,8 @@ class SyncableStatusTest extends TestCase
                 $table->string($column)->nullable();
             }
         });
+        // Units have their own address since 2026-12-04, and the property search looks in it.
+        (require database_path('migrations/2026_12_04_000001_add_address_fields_to_units_table.php'))->up();
         Schema::table('rooms', function (Blueprint $table) {
             $table->string('room_no')->nullable();
         });

@@ -7,6 +7,7 @@ use App\Services\Hub\HubAccountSync;
 use App\Services\Hub\HubClient;
 use App\Services\Hub\HubException;
 use App\Services\Hub\HubMode;
+use App\Services\Hub\HubProducts;
 use App\Services\LoginSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,6 +63,8 @@ class HubLoginController extends Controller
         }
 
         Auth::guard('web')->login($user, true);
+        // Lets the user menu offer "Change Product" when this person can open more than one Anysio product.
+        HubProducts::remember($me['products'] ?? []);
 
         return $loginSession->complete($request);
     }

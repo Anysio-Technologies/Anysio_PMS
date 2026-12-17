@@ -39,8 +39,6 @@
             $link('Maintenance', 'admin.maintenance.work-orders.index', $can('maintenance.tab') && $can('maintenance.view'), request()->routeIs('admin.maintenance.work-orders.*')),
         ]),
         $group('Administration', [
-            $link('Users', 'admin.userManagement.index', $can('super-admin'), request()->routeIs('admin.userManagement.*')),
-            $link('Packages', 'admin.packages.index', $can('super-admin'), request()->routeIs('admin.packages.*')),
             $link('Audit Log', 'admin.audit.index', $can('super-admin'), request()->routeIs('admin.audit.*')),
             $link('Handbook Chapters', 'admin.handbook-chapters.index', $can('super-admin'), request()->routeIs('admin.handbook-chapters.*')),
             $link('Release Notes', 'admin.releases.index', $can('super-admin'), request()->routeIs('admin.releases.*')),

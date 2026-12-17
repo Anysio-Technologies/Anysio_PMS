@@ -4,12 +4,10 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Middleware\ManagedByHub;
 
-Route::resource('userManagement', UserManagementController::class)->middleware(['can:super-admin', ManagedByHub::class]);
+// Users and Packages are managed on the Anysio Hub (Admin > Users, Products & plans); only these PMS actions remain.
 Route::get('display-receipt/{filename}', [UserManagementController::class, 'displayReceipt'])
     ->name('receipt.display')
     ->where('filename', '.*');
 Route::middleware(ManagedByHub::class)->group(function () {
-    Route::patch('payments/{payment}/approve', [UserManagementController::class, 'approve'])->name('payments.approve');
-    Route::patch('payments/{payment}/reject', [UserManagementController::class, 'reject'])->name('payments.reject');
     Route::post('boost-lease', [UserManagementController::class, 'boostLease'])->name('boost.lease');
 });

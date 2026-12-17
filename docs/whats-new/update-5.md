@@ -10,6 +10,7 @@ Changes made after Update 4. Not on the server yet.
 ---
 
 ### 1. Owner invoices for maintenance
+- **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance (Complete)
 - **Show to:** Management User
@@ -18,6 +19,7 @@ Changes made after Update 4. Not on the server yet.
 - **After picture:** images/update-5/maintenance-owner-invoice-after.png
 
 ### 2. Create an invoice for a completed job
+- **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance (list and Maintenance Details)
 - **Show to:** Management User
@@ -90,3 +92,84 @@ Changes made after Update 4. Not on the server yet.
 - **Page or module:** Document Templates
 - **Show to:** System Admin
 - **Details:** The active **Invoice** and **Receipt** templates of admin@anysio.com are now also used by the Anysio account, so a subscription invoice or receipt looks the same in PMS and in Anysio. When you save or activate one of these templates, Anysio gets the new version by itself. Invoices and receipts already issued keep the layout they were issued with.
+
+### 11. Clearer message when cancelling a checked-out lease
+- **Category:** Lease
+- **Type:** Fixed
+- **Page or module:** Leases → Cancel Lease
+- **Show to:** Management User
+- **Details:** If you try to cancel a lease that has already been checked out, the message now reads "This lease is checked out and cannot be cancelled." instead of "This lease is check out and cannot be cancelled."
+- **Before picture:** images/update-5/cancel-checked-out-lease-message-before.png
+- **After picture:** images/update-5/cancel-checked-out-lease-message-after.png
+
+### 12. Change Product in the user menu
+- **Category:** Account
+- **Type:** New
+- **Page or module:** User menu (your name at the top right)
+- **Show to:** Management User, Tenant, Owner
+- **Details:** If your Anysio account can open more than one Anysio product, the menu under your name now has **Change Product**. Click it to see your Anysio products, with a tick on the one you are in, and click another product to open it without signing in again. A product you are given later shows in the list within a few minutes. If you only use Anysio PMS, the menu stays the same.
+- **Before picture:** images/update-5/change-product-menu-before.png
+- **After picture:** images/update-5/change-product-menu-after.png
+
+### 13. PMS label beside the Anysio logo
+- **Category:** General
+- **Type:** Design change
+- **Page or module:** Top menu
+- **Show to:** Management User, Tenant, Owner
+- **Details:** The top menu now shows **PMS** beside the Anysio logo, so you can tell at a glance which Anysio product you are in.
+- **Before picture:** images/update-5/pms-logo-label-before.png
+- **After picture:** images/update-5/pms-logo-label-after.png
+
+### 14. Users and Packages moved to your Anysio account
+- **Category:** Account
+- **Type:** Improved
+- **Page or module:** Administration → Users and Packages
+- **Show to:** System Admin
+- **Details:** **Users** and **Packages** are no longer in the PMS **Administration** menu. Manage them in Anysio instead: **Admin → Users** has **Add user** (with a plan, account type, an optional made-up email and a temporary password shown once), plus **Email verified**, **Status** and **Email password link** on each person. **Admin → Products & plans** replaces Packages, and each subscription now has an **Add-ons** box where you switch **Smart Scan** on or off. Changes reach PMS by themselves, and a new Anysio admin becomes a PMS system admin the first time they sign in.
+- **Before picture:** images/update-5/remove-users-packages-menu-before.png
+- **After picture:** images/update-5/remove-users-packages-menu-after.png
+
+### 15. Walk Round: photograph water meters without waiting (Smart Scan)
+- **Category:** Water & Utilities
+- **Type:** New
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** The **Smart Scan** box has a new **Start Walk Round** button for reading meters on foot with your phone. Choose the building, check the **Walking order** (hold a meter's handle and drag it up or down with your finger or the mouse, or use the arrows; the order is kept for next month) and click **Start Walk**. Each screen shows one meter with its last reading: click **Take Photo** and the next meter opens straight away, while the photo is read in the background. You can also **Type Reading** or **Skip**. Each reading that passes the checks is saved at once, and a meter with no meter number gets the number read from its photo. Photos and typed readings stay on your phone until Anysio has them, so nothing is lost with no signal or if the page closes: click **Continue Walk Round** to carry on. At the end you see only the meters that need a look: click a picture to open it large, correct the reading and click **Save Reading**, or **Retake Photo**. **Save All** saves the rest, and **Finish** closes the walk. A photo that was read but not saved yet now also comes back in its meter's row when you open the page again.
+- **Before picture:** images/update-5/smart-scan-walk-round-before.png
+- **After picture:** images/update-5/smart-scan-walk-round-after.png
+
+### 16. One invoice for several maintenance jobs
+- **Category:** Maintenance
+- **Type:** Improved
+- **Page or module:** Maintenance (list and Complete)
+- **Show to:** Management User
+- **Details:** **Confirm completed** now only saves **Who Pays** and the **Charge Amount**; the job shows **Not invoiced** in the list. To bill, choose **Completed, not invoiced** in the status filter and tick the box in the **Actions** column of each job of the same tenant lease (or the same owner's property, unit or room). A bar with the total and a **Create Invoice** button appears and stays at the top of the screen while you scroll; click **Create Invoice**. One invoice is created with one line per job. Jobs paid by someone else can't be ticked together. If you void that invoice, every job on it shows **Not invoiced** again. You can still invoice a single job with **Create Invoice** on the job.
+- **Before picture:** images/update-5/maintenance-one-invoice-before.png
+- **After picture:** images/update-5/maintenance-one-invoice-after.png
+
+### 17. Void any invoice from the check-out window
+- **Category:** Lease
+- **Type:** Improved
+- **Page or module:** Leases → Check Out Lease
+- **Show to:** Management User
+- **Details:** Every invoice in the refund settlement now has an **x**: the **Auto-Detected Unpaid Invoices**, the invoices of **Maintenance Jobs**, and **Deductions**. Click it, enter the **Reason for Voiding** and click **Confirm Void**. The invoice is voided, is no longer taken from the deposit, and the totals update straight away. Anything already paid on it goes back to the tenant's wallet. The **x** shows only while the refund is a draft, and needs the **Void Invoice** permission (deductions can also be voided with the deduction permissions).
+- **Before picture:** images/update-5/checkout-void-invoices-before.png
+- **After picture:** images/update-5/checkout-void-invoices-after.png
+
+### 18. Company letterhead on invoices
+- **Category:** Invoice
+- **Type:** New
+- **Page or module:** Document Templates → Invoice
+- **Show to:** Management User
+- **Details:** Invoices can now show your company letterhead at the top: your logo on the left and your company name, SSM number, address, phone and email on the right. In the invoice template editor, drag the new **Company Letterhead** block to the top and click **Save New Version**. The details come from your **Company Information** in your profile, so update your logo and address there. New invoices use the new version; invoices created before keep their old look.
+- **Before picture:** images/update-5/invoice-letterhead-before.png
+- **After picture:** images/update-5/invoice-letterhead-after.png
+
+### 19. View the invoice and receipt from the Maintenance list
+- **Category:** Maintenance
+- **Type:** Improved
+- **Page or module:** Maintenance list
+- **Show to:** Management User
+- **Details:** Jobs that have been invoiced now show an **Invoice** button in the **Actions** column. Click it to open the invoice in the preview window, the same as on the lease page, and print it if you need to. Once a payment is recorded, a **Receipt** button shows too (**Receipt 1**, **Receipt 2** and so on when the invoice was paid in parts). You need the **View Invoice** and **View Receipt** permissions.
+- **Before picture:** images/update-5/maintenance-invoice-receipt-before.png
+- **After picture:** images/update-5/maintenance-invoice-receipt-after.png

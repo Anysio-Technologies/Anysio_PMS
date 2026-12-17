@@ -44,6 +44,8 @@ class DashboardRefundTest extends TestCase
         Gate::shouldReceive('allows')->with('super-admin')->andReturn(false);
         Gate::shouldReceive('allows')->with('dashboard.ongoing maintenance list')->andReturn(true)->byDefault();
         Gate::shouldReceive('allows')->with('maintenance.tab')->andReturn(false)->byDefault();
+        // Widgets these tests do not cover (such as the Lease Activity chart) stay hidden.
+        Gate::shouldReceive('any')->andReturn(false)->byDefault();
         DB::table('tenants')->insert([
             ['id' => 'mine', 'created_by' => 'manager'],
             ['id' => 'other', 'created_by' => 'someone-else'],

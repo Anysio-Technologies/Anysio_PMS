@@ -11,6 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Test databases only: SQLite cannot run these MySQL statements, and
+        // 2026_09_27_223739 drops and rebuilds these tables right after anyway.
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         // Temporarily disable foreign key checks to prevent MySQL lock errors
         DB::statement('SET foreign_key_checks = 0;');
 

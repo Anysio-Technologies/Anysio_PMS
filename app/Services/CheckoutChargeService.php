@@ -45,10 +45,13 @@ class CheckoutChargeService
         }, 3);
     }
 
-    /** Removing a deduction voids its invoice; anything already paid on it goes back to the tenant's wallet. */
+    /**
+     * Voids an invoice listed in the Check Out window (unpaid invoice, maintenance job or deduction);
+     * anything already paid on it goes back to the tenant's wallet and the refund drops it.
+     */
     public function remove(Lease $lease, Invoice $invoice, string $reason): void
     {
-        if ((string) $invoice->lease_id !== (string) $lease->id || $invoice->type !== Invoice::TYPE_CHECKOUT) {
+        if ((string) $invoice->lease_id !== (string) $lease->id) {
             abort(404);
         }
         $this->refunds->assertCheckoutOpen($lease, self::WHAT, self::AFTER_CHECKOUT);

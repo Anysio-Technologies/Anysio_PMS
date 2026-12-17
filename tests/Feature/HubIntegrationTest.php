@@ -95,6 +95,20 @@ class HubIntegrationTest extends TestCase
         $this->assertSame('Lee Realty', Company::findOrFail('01ORG')->name);
     }
 
+    public function test_sign_in_remembers_the_products_the_person_can_open(): void
+    {
+        $me = $this->me('01NEWAGENT', 'agent@mail.test', subscription: true);
+        $this->fakeHub($me + ['products' => [['key' => 'pms', 'name' => 'Anysio PMS', 'url' => 'https://pms.test/auth/hub/redirect', 'current' => true]]]);
+        $this->signIn();
+        $this->assertCount(1, session('hub.products.list'));
+
+        auth()->logout();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        $this->fakeHub($me + ['products' => [['key' => 'pms', 'name' => 'Anysio PMS', 'url' => 'https://pms.test/auth/hub/redirect', 'current' => true], ['key' => 'social', 'name' => 'Anysio Social', 'url' => 'https://smm.test/auth/hub/redirect']]]);
+        $this->signIn();
+        $this->assertSame('Anysio Social', session('hub.products.list')[1]['name']);
+    }
+
     public function test_imported_user_signs_in_to_their_existing_account(): void
     {
         $user = $this->user('01TENANT', 'tenant@mail.test', 'tenant');
@@ -378,11 +392,51 @@ class HubIntegrationTest extends TestCase
 
     public function test_hub_owned_edits_are_blocked(): void
     {
+        $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin');
+        UserManagement::create(['user_id' => $agent->id, 'role' => 'agentAdmin', 'subscription_status' => 'active', 'extra_lease' => 0]);
+
+        $this->actingAs($agent)->from('/dashboard')->post(route('admin.boost.lease'), ['lease_count' => 1])
+            ->assertRedirect('/dashboard')->assertSessionHas('error', 'This is now managed in your Anysio account.');
+        $this->assertSame(0, UserManagement::where('user_id', $agent->id)->value('extra_lease'));
+    }
+
+    public function test_users_and_packages_pages_are_gone_from_pms(): void
+    {
         $admin = $this->user('01ADMIN', 'admin@mail.test', 'admin');
 
-        $this->actingAs($admin)->from('/admin/packages')->post('/admin/packages', ['name' => 'X'])
-            ->assertRedirect('/admin/packages')->assertSessionHas('error', 'This is now managed in your Anysio account.');
-        $this->assertSame(0, RefCodePackage::count());
+        $this->actingAs($admin)->get('/admin/userManagement')->assertNotFound();
+        $this->get('/admin/packages')->assertNotFound();
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.userManagement.index'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.packages.index'));
+    }
+
+    public function test_smart_scan_follows_the_hub_subscription(): void
+    {
+        $user = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin', hubId: '01AGENT');
+        $sync = app(HubAccountSync::class);
+
+        $sync->syncSubscription($this->subscription('01AGENT') + ['features' => ['smart_scan']]);
+        $this->assertTrue(UserManagement::where('user_id', $user->id)->value('smart_scan'));
+
+        $sync->syncSubscription($this->subscription('01AGENT') + ['features' => null]);
+        $this->assertTrue(UserManagement::where('user_id', $user->id)->value('smart_scan'), 'An older hub without features leaves the flag alone.');
+
+        $sync->syncSubscription($this->subscription('01AGENT') + ['features' => []]);
+        $this->assertFalse(UserManagement::where('user_id', $user->id)->value('smart_scan'));
+    }
+
+    public function test_platform_admin_added_on_the_hub_becomes_the_pms_super_admin(): void
+    {
+        $me = $this->me('01HUBADMIN', 'boss@mail.test');
+        $me['user']['is_platform_admin'] = true;
+        $this->fakeHub($me);
+
+        $this->signIn()->assertRedirect('/dashboard');
+
+        $user = User::findOrFail('01HUBADMIN');
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(['admin', '01HUBADMIN'], [$user->role, $user->hub_user_id]);
+        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($user)->allows('super-admin'));
     }
 
     public function test_logout_also_ends_the_hub_session(): void
@@ -509,7 +563,7 @@ class HubIntegrationTest extends TestCase
             $t->ulid('id')->primary(); $t->ulid('user_id'); $t->ulid('package_id')->nullable(); $t->string('subscription_status');
             $t->date('start_date')->nullable(); $t->date('end_date')->nullable();
             foreach (['extra_lease', 'tot_price', 'discount_rate', 'usage_count'] as $c) { $t->integer($c)->nullable(); }
-            $t->string('role'); $t->softDeletes(); $t->timestamps();
+            $t->boolean('smart_scan')->default(false); $t->string('role'); $t->softDeletes(); $t->timestamps();
         });
         Schema::create('companies', function (Blueprint $t) {
             $t->ulid('id')->primary(); $t->string('name'); foreach (['logo_path', 'ssm_old_number', 'ssm_new_number', 'ssm_cert_path', 'address', 'phone', 'email'] as $c) { $t->string($c)->nullable(); } $t->timestamps();

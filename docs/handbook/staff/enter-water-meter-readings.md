@@ -56,6 +56,7 @@ A reading lower than the previous one can still be saved. Anysio leaves its usag
 
 - **All photos at once:** drop this month's photos on **Drop this month's meter photos here**, or click **choose photos**. Smart Scan reads each photo's meter number and fills the reading into that meter's row.
 - **One meter at a time:** click the camera button beside a meter's **Enter reading**. On a phone this opens the camera. The reading goes into that row.
+- **Walking the building:** click **Start Walk Round** to photograph meters one after another on your phone, without waiting for uploads. Each reading is saved as soon as it is read. See [Walk a building and photograph water meters](handbook:staff/walk-round-water-meters).
 
 Readings from photos have a blue box and **✦ From photo**. Check every reading before you save:
 
@@ -65,4 +66,4 @@ Readings from photos have a blue box and **✦ From photo**. Check every reading
 - **! Wrong meter?**: a photo taken from a row shows another meter's number. Nothing is filled in. If that number belongs to another of your meters, the message names it: click **Fill (that meter) instead** to put the reading in its row. If no meter in your list has that number, check that you photographed the right meter. If you did, the row's meter number may be typed wrong: click **It is this meter, fill it in**, and correct the number under **Manage Meters**.
 - A photo whose number matches none of your meters is listed under the box. Choose the meter in **Choose meter…** and click **Use for this meter**.
 
-Nothing is saved until you click **Save Readings**. The photo is kept with the saved reading: click **Meter photo** in the row to see it. Photos open in a window on the same page; close it to go back to the readings. A meter with no number gets the number read from a photo taken in its own row when you save.
+Photos from the drop box or a row's camera button are not saved until you click **Save Readings** (Walk Round saves each reading as it goes). A photo that was read but not saved yet comes back in its row when you open the page again. The photo is kept with the saved reading: click **Meter photo** in the row to see it. Photos open in a window on the same page; close it to go back to the readings. A meter with no number gets the number read from a photo taken in its own row when you save.

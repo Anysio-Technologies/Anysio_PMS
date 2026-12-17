@@ -112,13 +112,13 @@ class LeaseDisplaySettingsTest extends TestCase
     {
         $this->actingAs(User::findOrFail('agent'));
         Gate::swap(new \Illuminate\Auth\Access\Gate($this->app, fn () => auth()->user()));
-        Gate::define('settings.edit lease configuration', fn () => false);
+        Gate::define('settings.edit place names', fn () => false);
 
         $response = $this->update(['show_road_no' => 1, 'apply_to' => ['unit']]);
         $this->assertSame('You have no permission.', $response->getSession()?->get('error') ?? session('error'));
         $this->assertSame(0, Setting::count());
 
-        Gate::define('settings.edit lease configuration', fn () => true);
+        Gate::define('settings.edit place names', fn () => true);
         $this->update(['show_road_no' => 1, 'apply_to' => ['unit', 'room']]);
         $saved = app(SettingService::class)->getEffectiveSettings('agent')[LeasableDisplayService::SETTING_KEY]['value'];
         $this->assertSame(['show_road_no' => true, 'apply_to' => ['unit', 'room']], $saved);

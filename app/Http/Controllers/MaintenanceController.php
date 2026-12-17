@@ -30,8 +30,8 @@ class MaintenanceController extends Controller
     {
         Gate::authorize('maintenance.view');
         $ready = $service->ready();
-        $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed,unpaid']]);
-        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice.items.feeType', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
+        $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed,uninvoiced,unpaid']]);
+        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice.items.feeType', 'invoice.transactions', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user', 'chargedLease.leasable'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
         $canCreate = $ready && Gate::allows('maintenance.create');
         $leasableOptions = $canCreate ? $service->manualLeasables() : [];
         $itemOptions = $canCreate ? $service->itemOptions() : [];
@@ -137,6 +137,20 @@ class MaintenanceController extends Controller
         $order = $service->execute($request, $maintenance->ticket, 'recharge', $maintenance);
         $request->session()->flash('success', $order->invoice?->isVoid() === false ? 'New invoice '.$order->invoice->invoice_no.' created.' : 'Who pays was updated. No invoice was created.');
         return response()->json(['message' => 'Charged again.', 'version' => $order->version]);
+    }
+
+    /** Create Invoice on the list: one invoice for the ticked jobs of the same payer. */
+    public function invoice(Request $request, MaintenanceService $service)
+    {
+        try {
+            $invoice = $service->invoiceJobs($request);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            if ($e->getStatusCode() === 403) return redirect()->back()->with('error', 'You have no permission.');
+            return redirect()->back()->with('error', $e->getMessage() ?: 'The invoice could not be created. Refresh the list and try again.');
+        }
+        $count = $invoice->items()->whereNotNull('maintenance_id')->count();
+
+        return redirect()->back()->with('success', 'Invoice '.$invoice->invoice_no.' created for '.$count.' '.str('job')->plural($count).'.');
     }
 
     public function edit(Request $request, Maintenance $maintenance, MaintenanceService $service)
