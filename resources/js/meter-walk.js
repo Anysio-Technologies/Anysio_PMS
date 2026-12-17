@@ -30,6 +30,21 @@ export function moveItem(list, index, delta) {
     return copy;
 }
 
+/** The list with one item taken out of one place and put in another (a drag). */
+export function moveTo(list, from, to) {
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+    const copy = list.slice();
+    copy.splice(to, 0, ...copy.splice(from, 1));
+    return copy;
+}
+
+/** Where a dragged meter lands: the number of other meters whose middle is above the finger. */
+export function dropIndex(middles, y) {
+    let index = 0;
+    while (index < middles.length && y > middles[index]) index++;
+    return index;
+}
+
 /** No signal, a busy server or Smart Scan briefly unavailable: try again later. Other refusals will not change. */
 export function retryable(error) {
     return !error?.status || error.status === 408 || error.status === 429 || error.status >= 500;
@@ -102,7 +117,7 @@ export function meterWalk(options = {}) {
     return {
         walkOpen: false, walkStep: 'setup', walkBuilding: '', walkOrder: [], walkIndex: 0, walkOrderChanged: false,
         walkStatus: {}, walkTyping: false, walkTyped: '', walkOnline: true, walkActive: 0, walkQueue: [], walkTokens: {},
-        walkReviewId: '', walkNotice: '', walkPhotosKept: true, walkPendingTyped: {}, walkReviewOriginal: '', walkOrderSaving: false,
+        walkReviewId: '', walkNotice: '', walkPhotosKept: true, walkPendingTyped: {}, walkReviewOriginal: '', walkDragId: '', walkOrderSaving: false,
 
         walkInit() {
             if (!options.enabled || !options.available) return;
@@ -207,6 +222,45 @@ export function meterWalk(options = {}) {
         moveWalkMeter(index, delta) {
             const moved = moveItem(this.walkOrder, index, delta);
             if (moved !== this.walkOrder) { this.walkOrder = moved; this.walkOrderChanged = true; }
+        },
+        /**
+         * Drag a meter by its handle, with a finger or the mouse. The list follows the finger, and scrolls by itself
+         * near the top or bottom edge, so a meter can go from the top to the bottom of a long list in one move.
+         */
+        startWalkDrag(event, id) {
+            if (event.button > 0 || this.walkDragId) return;
+            event.preventDefault();
+            const list = event.currentTarget.closest('ol');
+            const scroller = list?.closest('main');
+            if (!list || !scroller) return;
+            this.walkDragId = id;
+            let pointerY = event.clientY;
+            let frame = 0;
+            const reorder = () => {
+                const others = [...list.querySelectorAll('[data-walk-meter]')].filter(item => item.dataset.walkMeter !== id);
+                const to = dropIndex(others.map(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2; }), pointerY);
+                const moved = moveTo(this.walkOrder, this.walkOrder.indexOf(id), to);
+                if (moved !== this.walkOrder) { this.walkOrder = moved; this.walkOrderChanged = true; }
+            };
+            const edgeScroll = () => {
+                const box = scroller.getBoundingClientRect();
+                const edge = 64;
+                const speed = pointerY < box.top + edge ? -(box.top + edge - pointerY) / 4 : (pointerY > box.bottom - edge ? (pointerY - box.bottom + edge) / 4 : 0);
+                if (speed) { scroller.scrollTop += speed; reorder(); }
+                frame = requestAnimationFrame(edgeScroll);
+            };
+            const move = moveEvent => { pointerY = moveEvent.clientY; reorder(); };
+            const end = () => {
+                cancelAnimationFrame(frame);
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', end);
+                window.removeEventListener('pointercancel', end);
+                this.walkDragId = '';
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', end);
+            window.addEventListener('pointercancel', end);
+            frame = requestAnimationFrame(edgeScroll);
         },
         async startWalk() {
             if (!this.walkOrder.length) return;

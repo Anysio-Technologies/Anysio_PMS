@@ -19,10 +19,10 @@ sections:
 1. On your phone, open **Billing → Utilities** and click **Enter Readings**.
 2. In the **Smart Scan** box, click **Start Walk Round**.
 3. Choose the building you are walking. If you manage only one, it is chosen for you.
-4. Check the **Walking order**. Put the meters in the order you walk past them: use the up and down arrows beside a meter to move it. The order is kept for next month.
+4. Check the **Walking order**. Put the meters in the order you walk past them: hold the handle (the six dots on the left of a meter) and drag the meter up or down with your finger or the mouse. Drag near the top or bottom of the screen and the list scrolls, so a meter can go from the first place to the last in one move. You can also use the up and down arrows beside a meter. The order is kept for next month.
 5. Click **Start Walk**.
 
-![Choosing the walking order before the walk](walk-setup.png)
+![Dragging a meter by its handle to set the walking order](walk-setup.png)
 
 ## Take the photos
 

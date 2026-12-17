@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { walkOrder, moveItem, retryable, validReading } from '../../resources/js/meter-walk.js';
+import { walkOrder, moveItem, moveTo, dropIndex, retryable, validReading } from '../../resources/js/meter-walk.js';
 
 const memoryStorage = () => {
     const items = new Map();
@@ -28,6 +28,18 @@ test('moving a meter swaps it with its neighbour and stops at the ends', () => {
     const list = ['a', 'b'];
     assert.equal(moveItem(list, 0, -1), list);
     assert.equal(moveItem(list, 1, 1), list);
+});
+
+test('dragging moves a meter straight to its new place, even from the top to the bottom', () => {
+    assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 0, 3), ['b', 'c', 'd', 'a']);
+    assert.deepEqual(moveTo(['a', 'b', 'c', 'd'], 3, 1), ['a', 'd', 'b', 'c']);
+    const list = ['a', 'b'];
+    assert.equal(moveTo(list, 1, 1), list);
+    assert.equal(moveTo(list, 0, 5), list);
+    // Middles of the other meters at 20, 60 and 100: the finger at 70 lands after the second one.
+    assert.equal(dropIndex([20, 60, 100], 10), 0);
+    assert.equal(dropIndex([20, 60, 100], 70), 2);
+    assert.equal(dropIndex([20, 60, 100], 500), 3);
 });
 
 test('only no signal, busy or unavailable servers are tried again', () => {

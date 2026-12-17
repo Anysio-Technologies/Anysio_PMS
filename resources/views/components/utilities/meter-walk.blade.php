@@ -56,14 +56,20 @@
                 <div class="flex flex-wrap items-end justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-semibold text-gray-900">Walking order</h3>
-                        <p class="text-sm text-gray-600">Put the meters in the order you walk past them. Use the arrows to move a meter. The order is kept for next month.</p>
+                        <p class="text-sm text-gray-600">Put the meters in the order you walk past them: hold the handle <span aria-hidden="true">⠿</span> and drag a meter up or down, or use the arrows. The order is kept for next month.</p>
                     </div>
                     <button type="button" class="text-sm font-semibold text-indigo-600 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="chooseWalkBuilding('')">Change building</button>
                 </div>
-                <ol class="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white">
+                <ol class="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white" :class="walkDragId ? 'select-none' : ''">
                     <template x-for="(row, index) in walkRows" :key="row.id">
-                        <li class="flex items-center gap-3 px-3 py-2">
-                            <span class="w-7 shrink-0 text-right text-sm font-semibold text-gray-500" x-text="index + 1"></span>
+                        <li class="relative flex items-center gap-2 px-2 py-2 transition-shadow" :data-walk-meter="row.id"
+                            :class="walkDragId === row.id ? 'z-10 bg-indigo-50 shadow-lg ring-2 ring-indigo-500' : 'bg-white'">
+                            {{-- Drag handle: only the handle starts a drag, so the list still scrolls with a finger elsewhere. --}}
+                            <span class="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-600 active:cursor-grabbing"
+                                :class="walkDragId === row.id ? 'cursor-grabbing text-indigo-600' : ''" title="Drag to move" aria-hidden="true" @pointerdown="startWalkDrag($event, row.id)">
+                                <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20"><circle cx="7" cy="5" r="1.5"/><circle cx="13" cy="5" r="1.5"/><circle cx="7" cy="10" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="7" cy="15" r="1.5"/><circle cx="13" cy="15" r="1.5"/></svg>
+                            </span>
+                            <span class="w-6 shrink-0 text-right text-sm font-semibold text-gray-500" x-text="index + 1"></span>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-gray-900" x-text="row.location"></p>
                                 <p class="truncate text-xs text-gray-600" x-text="row.meter ? 'Meter ' + row.meter : 'No meter number yet'"></p>
