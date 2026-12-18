@@ -121,7 +121,7 @@
                                 <x-form.file-input name="company_logo" id="company_logo" accept="image/jpeg,image/png,image/webp" class="w-full" />
                                 <x-form.input-error :messages="$errors->get('company_logo')" class="mt-1" />
                                 @if($tenant->user->companies->first()?->logo_path)
-                                    <img src="{{ asset('storage/' . $tenant->user->companies->first()->logo_path) }}" alt="Current company logo" class="mt-2 h-20 w-20 object-contain" />
+                                    <img src="{{ $tenant->user->companies->first()->logo_url }}" alt="Current company logo" class="mt-2 h-20 w-20 object-contain" />
                                 @endif
                             </div>
                             @if($tenant->tenant_type === 'corporate')

@@ -38,12 +38,12 @@ class CompanyService
                 }
 
                 if ($logo) {
-                    $newLogoPath = $logo->store('companies/logos', 'public');
+                    $newLogoPath = app(FileService::class)->upload($logo, $user->id, 'company_logo');
                     if (!$newLogoPath) {
                         throw new \RuntimeException('Unable to upload the company logo.');
                     }
                     $company->logo_path = $newLogoPath;
-                    if ($onUpload) $onUpload('public', $newLogoPath);
+                    if ($onUpload) $onUpload('local', $newLogoPath);
                 }
 
                 if ($certificate) {
@@ -63,13 +63,13 @@ class CompanyService
                 }
 
                 if ($newLogoPath && $oldLogoPath) {
-                    DB::afterCommit(fn () => Storage::disk('public')->delete($oldLogoPath));
+                    DB::afterCommit(fn () => $this->deleteLogo($oldLogoPath));
                 }
 
                 return $company;
             } catch (\Throwable $exception) {
                 if ($newLogoPath) {
-                    Storage::disk('public')->delete($newLogoPath);
+                    $this->deleteLogo($newLogoPath);
                 }
                 if ($newPath) {
                     app(FileService::class)->delete($newPath);
@@ -112,16 +112,24 @@ class CompanyService
             ]);
 
             if ($logo) {
-                $company->logo_path = $logo->store('companies/logos', 'public');
+                $company->logo_path = app(FileService::class)->upload($logo, $user->id, 'company_logo')
+                    ?: throw new \RuntimeException('Unable to upload the company logo.');
             }
 
             $company->save();
 
             if ($logo && $oldLogoPath) {
-                Storage::disk('public')->delete($oldLogoPath);
+                DB::afterCommit(fn () => $this->deleteLogo($oldLogoPath));
             }
 
             return $company;
         });
+    }
+
+    /** Remove a logo, including one still on the public disk from before logos went private. */
+    private function deleteLogo(string $path): void
+    {
+        app(FileService::class)->delete($path);
+        Storage::disk('public')->delete($path);
     }
 }

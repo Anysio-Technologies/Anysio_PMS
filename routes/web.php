@@ -26,6 +26,10 @@ Route::middleware('throttle:20,1')->group(function () {
     Route::post('invite/{token}', [\App\Http\Controllers\AccountInviteLinkController::class, 'accept'])->name('invite.accept');
 });
 
+// Company logos are private files; the signed link lets documents, PDFs and emails load them.
+Route::get('company-logos/{company}', \App\Http\Controllers\CompanyLogoController::class)
+    ->middleware(['signed', 'throttle:120,1'])->name('companies.logo');
+
 // 2. 登录后的基础路由
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('tenants/{tenant}/invite-link', [\App\Http\Controllers\AccountInviteLinkController::class, 'tenant'])->middleware('throttle:10,1')->name('invite-link.tenant');

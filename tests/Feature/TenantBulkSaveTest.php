@@ -425,7 +425,7 @@ class TenantBulkSaveTest extends TestCase
         app(\App\Services\TenantBulkOperationService::class)->process($operation->id);
         $this->assertSame('succeeded', $operation->fresh()->status, json_encode($operation->fresh()->errors));
         $company = $this->existing()->user->companies->first();
-        Storage::disk('public')->assertExists($company->logo_path);
+        Storage::disk('local')->assertExists($company->logo_path);
         Storage::disk('local')->assertExists($company->ssm_cert_path);
     }
 
@@ -448,10 +448,10 @@ class TenantBulkSaveTest extends TestCase
         } catch (\RuntimeException $exception) {
             $this->assertSame('Simulated bank failure', $exception->getMessage());
         }
-        Storage::disk('public')->assertExists($company->logo_path);
+        Storage::disk('local')->assertExists($company->logo_path);
         Storage::disk('local')->assertExists($company->ssm_cert_path);
-        $this->assertCount(1, Storage::disk('public')->allFiles());
-        $this->assertCount(1, Storage::disk('local')->allFiles());
+        $this->assertCount(0, Storage::disk('public')->allFiles());
+        $this->assertCount(2, Storage::disk('local')->allFiles());
         $this->assertSame($company->logo_path, $company->fresh()->logo_path);
     }
 

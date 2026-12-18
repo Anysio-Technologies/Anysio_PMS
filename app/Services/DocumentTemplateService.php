@@ -324,9 +324,7 @@ class DocumentTemplateService
         $company = $user->companies->first();
 
         return [
-            'logo' => $company?->logo_path
-                ? asset('storage/'.ltrim($company->logo_path, '/'))
-                : null,
+            'logo' => $company?->logo_url,
             'name' => $company?->name,
             'old_ssm_number' => $company?->ssm_old_number,
             'new_ssm_number' => $company?->ssm_new_number,

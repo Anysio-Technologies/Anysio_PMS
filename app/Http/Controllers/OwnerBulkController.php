@@ -143,9 +143,7 @@ class OwnerBulkController extends Controller
         };
         abort_unless($path, 404);
         if ($field === 'companyLogo') {
-            abort_unless(Storage::disk('public')->exists($path), 404);
-
-            return Storage::disk('public')->response($path, basename($path), ['X-Content-Type-Options' => 'nosniff']);
+            return $files->getImageResponse($path);
         }
         $response = $files->getStreamResponse($path);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
