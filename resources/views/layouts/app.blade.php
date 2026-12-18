@@ -58,6 +58,7 @@
         @php
         $mustPay = false;
         $earlyPaymentAvailable = false;
+        $demoEnded = false;
         // Viewing another account's settings must not run its subscription lifecycle.
         // With the Anysio hub, invoices are copies of the hub's; receipts uploaded here go to the hub for review.
         if (Gate::denies('super-admin')) {
@@ -78,6 +79,9 @@
                 && $subscriptionService->requiresPayment($userMgmt, $latestSubscriptionInvoice);
             $earlyPaymentAvailable = !$mustPay && $latestSubscriptionInvoice !== null
                 && optional($effectiveUser)->role !== 'admin';
+            // A free demo that has run out has no invoice to pay: the holder chooses a paid plan instead.
+            $demoEnded = optional($effectiveUser)->role !== 'admin'
+                && app(\App\Services\Hub\DemoPlanService::class)->hasEnded($effectiveUser, $userMgmt, $latestSubscriptionInvoice);
         }
         @endphp
         @endauth
@@ -95,6 +99,9 @@
         @include('components.preview-agreement-modal')
         <x-modals.wallet-payment-summary />
         <x-modals.error-modal />
+        @if($demoEnded ?? false)
+            @include('components.modals.choose-plan', ['account' => $effectiveUser])
+        @endif
 
         @auth
         <div class="fixed bottom-4 left-4 right-4 z-[60] max-h-[calc(100dvh-2rem)] space-y-3 overflow-y-auto sm:left-auto sm:w-[26rem]">

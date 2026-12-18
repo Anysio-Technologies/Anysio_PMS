@@ -32,6 +32,7 @@ Route::get('company-logos/{company}', \App\Http\Controllers\CompanyLogoControlle
 
 // 2. 登录后的基础路由
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('subscription/plan', [\App\Http\Controllers\Hub\HubPlanController::class, 'store'])->middleware('throttle:10,1')->name('subscription.plan.store');
     Route::post('tenants/{tenant}/invite-link', [\App\Http\Controllers\AccountInviteLinkController::class, 'tenant'])->middleware('throttle:10,1')->name('invite-link.tenant');
     Route::post('owners/{owner}/invite-link', [\App\Http\Controllers\AccountInviteLinkController::class, 'owner'])->middleware('throttle:10,1')->name('invite-link.owner');
     
