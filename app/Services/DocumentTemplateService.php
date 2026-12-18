@@ -147,8 +147,10 @@ class DocumentTemplateService
                     'value' => $value,
                     'found' => array_key_exists($variable, $data),
                 ];
-                if ($value === null || $value === '') {
-                    return $matches[0];
+                // No logo for this company: drop the image so the editor's Anysio
+                // placeholder logo is never printed on another company's document.
+                if (!is_string($value) || !preg_match('#^(https?://|/(?!/))#i', $value)) {
+                    return '';
                 }
 
                 $escapedValue = e((string) $value);

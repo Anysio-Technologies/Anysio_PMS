@@ -774,7 +774,7 @@ class InvoiceService
     private function letterheadVariables(Invoice $invoice, ?User $ownerInvoiceManager, callable $getPhone, callable $getEmail): array
     {
         $issuer = match (true) {
-            $invoice->lease !== null => app(LeaseManagementResolver::class)->resolve($invoice->lease),
+            $invoice->lease !== null => app(LeaseManagementResolver::class)->letterheadIssuer($invoice->lease),
             $invoice->isOwnerInvoice() => $ownerInvoiceManager,
             default => null,
         };

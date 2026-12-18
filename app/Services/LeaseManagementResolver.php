@@ -19,6 +19,24 @@ class LeaseManagementResolver
         return $this->uniqueManager(User::whereIn('id', array_filter([$creatorId, $agentId, $ownerId]))->get());
     }
 
+    /**
+     * The management account whose company letterhead (logo, name, address) goes on the
+     * lease's documents. Uses the management rule first; when that is ambiguous, prefers
+     * the owner's agent, then the place's creator, then the owner. Never the viewer.
+     */
+    public function letterheadIssuer(Lease $lease): ?User
+    {
+        if ($manager = $this->resolve($lease)) return $manager;
+        [$creatorId, $ownerId] = $this->participantIds($lease);
+        $agentId = $ownerId ? Owners::where('user_id', $ownerId)->value('agent_id') : null;
+        $users = User::whereIn('id', array_filter([$creatorId, $agentId, $ownerId]))
+            ->whereIn('role', [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN])->get()->keyBy('id');
+        foreach ([$agentId, $creatorId, $ownerId] as $id) {
+            if ($id && $users->has($id)) return $users->get($id);
+        }
+        return null;
+    }
+
     /** Bulk database inputs, using exactly the single-lease resolution rule. */
     public function resolveMany(\Illuminate\Database\Eloquent\Collection $leases): array
     {

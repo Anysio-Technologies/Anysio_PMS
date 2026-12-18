@@ -296,13 +296,14 @@ class LeaseController extends Controller
         $tenantId = $request->input('tenant_id') ?: $lease?->tenant_id;
         $ownerId = $this->resolvePreviewOwnerId($request, $lease);
 
-        $variables = $needsUserVariables
-            // The company that manages the lease issues its documents (logo, name, bank), as on its invoices,
-            // so a super admin or another viewer still sees the right company.
-            ? $documentTemplateService->userVariables(
-                ($lease ? app(\App\Services\LeaseManagementResolver::class)->resolve($lease) : null) ?? $effectiveUser,
-                'user', $requiredVariables)
-            : [];
+        // The company that manages the lease issues its documents (logo, name, bank), as on its invoices.
+        // With a lease, never fall back to the viewer: a super admin would print the Anysio logo instead.
+        $issuer = $lease ? app(\App\Services\LeaseManagementResolver::class)->letterheadIssuer($lease) : $effectiveUser;
+        $variables = match (true) {
+            !$needsUserVariables => [],
+            $issuer !== null => $documentTemplateService->userVariables($issuer, 'user', $requiredVariables),
+            default => array_fill_keys(array_filter($requiredVariables, fn ($v) => str_starts_with($v, 'user_')), 'N/A'),
+        };
         $tenant = $needsTenantVariables
             ? ($lease?->tenant ?? Tenants::with('user')->find($tenantId))
             : null;
