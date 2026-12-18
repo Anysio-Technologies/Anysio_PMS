@@ -314,6 +314,25 @@ class WhatsNewTest extends TestCase
         array_map('unlink', glob($dir.'/update-*.md'));
     }
 
+    public function test_missing_pictures_are_restored_from_docs_without_editing_the_notes(): void
+    {
+        Storage::fake(WhatsNewService::DISK);
+        (new \Database\Seeders\WhatsNewSeeder())->run();
+        Release::query()->update(['status' => 'published', 'published_at' => now()]);
+        $change = ReleaseChange::whereNotNull('after_image')->firstOrFail();
+        $before = $change->only(['before_image', 'after_image', 'updated_at']);
+        $disk = Storage::disk(WhatsNewService::DISK);
+        $bytes = $disk->get($change->after_image);
+        $disk->delete($change->after_image);
+
+        $this->artisan('whats-new:restore-images', ['--dry-run' => true])->assertSuccessful();
+        $disk->assertMissing($change->after_image);
+
+        $this->artisan('whats-new:restore-images')->assertSuccessful();
+        $this->assertSame($bytes, $disk->get($change->after_image));
+        $this->assertEquals($before, $change->fresh()->only(['before_image', 'after_image', 'updated_at']));
+    }
+
     public function test_system_admin_changes_are_for_the_super_admin_only(): void
     {
         $this->release(['version' => '1', 'title' => 'Platform'], [
