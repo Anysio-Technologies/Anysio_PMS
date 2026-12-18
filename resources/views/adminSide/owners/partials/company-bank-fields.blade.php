@@ -43,7 +43,7 @@
             <p class="mt-1 text-xs text-gray-500">JPEG, PNG or WebP, up to 2 MB. Leave empty to keep the current logo.</p>
             <x-form.input-error :messages="$errors->get('company_logo')" class="mt-1" />
             @if($company?->logo_path)
-                <img src="{{ asset('storage/'.$company->logo_path) }}" alt="Current company logo" class="mt-2 h-20 w-20 object-contain" />
+                <img src="{{ $company->logo_url }}" alt="Current company logo" class="mt-2 h-20 w-20 object-contain" />
             @endif
         </div>
         <div>

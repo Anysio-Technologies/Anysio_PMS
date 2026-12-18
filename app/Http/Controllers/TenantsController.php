@@ -217,9 +217,7 @@ class TenantsController extends Controller
         };
         if (!$path) abort(404);
         if ($field === 'companyLogo') {
-            $disk = \Illuminate\Support\Facades\Storage::disk('public');
-            if (!$disk->exists($path)) abort(404);
-            return $disk->response($path, basename($path), ['X-Content-Type-Options' => 'nosniff']);
+            return $files->getImageResponse($path);
         }
         $response = $files->getStreamResponse($path);
         $response->headers->set('X-Content-Type-Options', 'nosniff');

@@ -146,7 +146,7 @@
                                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 rounded-xl border border-gray-200 bg-slate-50 p-5">
                                         @if(filled($company->logo_path))
                                             <div class="md:col-span-2 lg:col-span-3">
-                                                <img src="{{ asset('storage/' . $company->logo_path) }}" alt="{{ $company->name }} logo" class="h-20 w-20 object-contain" />
+                                                <img src="{{ $company->logo_url }}" alt="{{ $company->name }} logo" class="h-20 w-20 object-contain" />
                                             </div>
                                         @endif
                                         @foreach(['name' => 'Company Name', 'ssm_old_number' => 'SSM Old Number', 'ssm_new_number' => 'SSM New Number', 'phone' => 'Company Phone', 'email' => 'Company Email', 'address' => 'Company Address'] as $field => $label)

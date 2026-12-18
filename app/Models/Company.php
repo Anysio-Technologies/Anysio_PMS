@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Database\Eloquent\Relations\{BelongsToMany, HasMany};
 
 class Company extends Model
@@ -24,6 +26,17 @@ class Company extends Model
         'phone',
         'email',
     ];
+
+    /**
+     * Signed link to the private logo. It needs no login, so document previews, PDFs
+     * and emails can load it; `v` changes when a new logo is uploaded.
+     */
+    protected function logoUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => filled($this->logo_path)
+            ? URL::signedRoute('companies.logo', ['company' => $this->getKey(), 'v' => substr(sha1($this->logo_path), 0, 12)])
+            : null);
+    }
 
     public function users(): BelongsToMany
     {

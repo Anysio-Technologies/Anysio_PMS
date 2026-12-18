@@ -16,7 +16,11 @@ class FileService
         'lease_stamping' => 'leases/stamping_certs',
         'user_receipt'   => 'users/receipts',
         'user_invoice'   => 'users/invoices',
+        'company_logo'   => 'companies/logos',
     ];
+
+    /** Image uploads are named by their real (sniffed) type, not the client's file name. */
+    protected const SNIFFED_EXTENSION = ['tenant_ic', 'company_logo'];
 
     public function getPath(string $category, string $userId): string
     {
@@ -27,7 +31,7 @@ class FileService
     public function upload($file, string $userId, string $category)
     {
         $directory = $this->getPath($category, $userId);
-        $filename = Str::uuid() . '.' . ($category === 'tenant_ic' ? $file->extension() : $file->getClientOriginalExtension());
+        $filename = Str::uuid() . '.' . (in_array($category, self::SNIFFED_EXTENSION, true) ? $file->extension() : $file->getClientOriginalExtension());
 
         try {
             $fullPath = $file->storeAs($directory, $filename, $this->disk);
@@ -69,6 +73,27 @@ class FileService
         }, 200, [
             'Content-Type' => $mimeType,
             'Content-Disposition' => 'inline',
+        ]);
+    }
+
+    /**
+     * Stream a company logo. Logos uploaded before they moved to private storage
+     * may still sit on the public disk until `companies:move-logos-private` runs.
+     */
+    public function getImageResponse(string $path)
+    {
+        $disk = collect([$this->disk, 'public'])->first(fn (string $name) => Storage::disk($name)->exists($path));
+        if (!$disk) {
+            abort(404, 'File not found on server.');
+        }
+
+        $mimeType = Storage::disk($disk)->mimeType($path) ?: 'application/octet-stream';
+        abort_unless(str_starts_with($mimeType, 'image/'), 404);
+
+        return Storage::disk($disk)->response($path, basename($path), [
+            'Content-Type' => $mimeType,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=86400',
         ]);
     }
 

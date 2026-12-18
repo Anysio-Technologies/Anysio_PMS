@@ -46,7 +46,8 @@ class TenantCompanyServiceTest extends TestCase
                 'company_name' => 'Example Ltd', 'ssm_new_number' => '202601234567', 'company_address' => 'Old address', 'ssm_old_number' => 'OLD123', 'company_phone' => '12345', 'company_email' => 'company@example.com',
             ], UploadedFile::fake()->create('certificate.pdf', 10, 'application/pdf'), UploadedFile::fake()->create('logo.png', 10, 'image/png'));
             $oldPath = $company->ssm_cert_path;
-            Storage::disk('public')->assertExists($company->logo_path);
+            Storage::disk('local')->assertExists($company->logo_path);
+            Storage::disk('public')->assertMissing($company->logo_path);
             $this->assertSame('company@example.com', $company->email);
             $this->assertSame('12345', $company->phone);
             $this->assertSame('OLD123', $company->ssm_old_number);
