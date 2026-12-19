@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 use App\FeeTypeCategory;
 use App\Models\{Invoice, Role, Staff, User};
 use App\Services\{SettingService, InvoiceService, FeeTypeService, LeasableDisplayService, OwnerBillingService};
+use App\Services\SmartScan\ReadingFormat;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\{Log, Auth, Gate};
@@ -176,6 +177,18 @@ class SettingsController extends Controller
                 (bool) $data['utility_payer_config']['skip_master_meters']);
             return redirect()->route('admin.settings.index', ['tab' => 'utility', 'account_id' => $request->attributes->get('settings_account')?->id])
                 ->with('success', 'Utility bill payer updated successfully.');
+        }
+        if ($request->has(ReadingFormat::KEY)) {
+            if (Gate::denies('super-admin') && Gate::denies('settings.edit utility meter prices')) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
+            $data = $request->validate([
+                ReadingFormat::KEY.'.whole_digits' => ['nullable', 'integer', 'min:1', 'max:'.ReadingFormat::MAX_WHOLE_DIGITS],
+                ReadingFormat::KEY.'.decimals' => ['required', 'integer', 'min:0', 'max:'.ReadingFormat::MAX_DECIMALS],
+            ], [], [ReadingFormat::KEY.'.whole_digits' => 'whole digits to keep', ReadingFormat::KEY.'.decimals' => 'decimal places']);
+            ReadingFormat::save(get_effective_user()->id, $data[ReadingFormat::KEY]);
+            return redirect()->route('admin.settings.index', ['tab' => 'utility', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Meter reading format updated successfully.');
         }
         if ($request->has(\App\Services\PremisesUseService::KEY)) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit agreement fields')) {

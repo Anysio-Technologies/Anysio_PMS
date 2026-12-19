@@ -99,3 +99,12 @@ Changes made after Update 4. Not on the server yet.
 - **Details:** The **Smart Scan** box has a new **Start Walk Round** button for reading meters on foot with your phone. Choose the building, check the **Walking order** (hold a meter's handle and drag it up or down with your finger or the mouse, or use the arrows; the order is kept for next month) and click **Start Walk**. Each screen shows one meter with its last reading: click **Take Photo** and the next meter opens straight away, while the photo is read in the background. You can also **Type Reading** or **Skip**. Each reading that passes the checks is saved at once, and a meter with no meter number gets the number read from its photo. Photos and typed readings stay on your phone until Anysio has them, so nothing is lost with no signal or if the page closes: click **Continue Walk Round** to carry on. At the end you see only the meters that need a look: click a picture to open it large, correct the reading and click **Save Reading**, or **Retake Photo**. **Save All** saves the rest, and **Finish** closes the walk. A photo that was read but not saved yet now also comes back in its meter's row when you open the page again.
 - **Before picture:** images/update-5/smart-scan-walk-round-before.png
 - **After picture:** images/update-5/smart-scan-walk-round-after.png
+
+### 12. Choose which digits Smart Scan fills in (Meter Reading Format)
+- **Category:** Water & Utilities
+- **Type:** New
+- **Page or module:** Settings (Utility tab)
+- **Show to:** Management User
+- **Details:** The **Utility** tab in **Settings** has a new **Meter Reading Format** section for accounts that record fewer digits than their meters show. Choose **Whole digits to keep** (**All digits**, or only the last few, counted from the right) and **Decimal places** (**None** to 3; extra decimals are cut, not rounded). Type a number in **Try it: number on the meter** to see what will be filled in, then click **Save Reading Format**. For example, with **Last 3 digits** and **None**, a meter photo showing 1234.902 fills in 234. The full number read from the photo still shows in the row, and readings you type are not changed.
+- **Before picture:** images/update-5/meter-reading-format-before.png
+- **After picture:** images/update-5/meter-reading-format-after.png
