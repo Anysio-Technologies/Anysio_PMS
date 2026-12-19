@@ -2019,7 +2019,7 @@ class UtilitySetupTest extends TestCase
         $this->assertSame('2026-11-15', $this->service('ua')->records()->whereDate('period', '2026-11-01')->sole()->curr_reading_date->toDateString());
         $this->assertSame(0, $this->service('pa')->records()->count());
         $this->get(route('admin.utilities.readings', ['month' => '2026-11']))->assertOk()
-            ->assertSee('All meters:')->assertSee('Selected property:')->assertSee('Save Readings')
+            ->assertSee('meters entered')->assertSee('in this property')->assertSee('Save Readings')
             ->assertDontSee('Record meters')->assertDontSee('Save &amp; next', false);
     }
 
@@ -2041,13 +2041,12 @@ class UtilitySetupTest extends TestCase
         $this->assertSame('12/2026', $january['previousMonth']);
         $this->get(route('admin.utilities.readings', ['month' => '2027-01']))->assertOk()
             ->assertSee('11/2026')->assertSee('12/2026')->assertSee('01/2027')
-            ->assertDontSee('2026/2027')
-            ->assertSee('1st previous reading')->assertSee('2nd previous reading')
+            ->assertSee('11/2026 reading')->assertSee('12/2026 reading')
             ->assertDontSee('x-model="row.previous"', false)
             ->assertSee('formatReadingDate(row.previousDate)', false)
             ->assertSee('formatReadingDate(row.earlierPreviousDate)', false);
         $this->get(route('admin.utilities.readings', ['month' => '2027-02']))->assertOk()
-            ->assertSee('2026/2027')->assertSee('02/2027');
+            ->assertSee('12/2026 reading')->assertSee('01/2027 reading')->assertSee('02/2027');
         $input = $this->readingInput($january, ['current' => '18']);
         $input['month'] = '2027-01'; $input['reading_date'] = '2027-01-13';
         $this->saveReading($input);

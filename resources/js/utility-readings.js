@@ -63,6 +63,22 @@ export function calculateWaterReading(row) {
     return { usage: formatted, amount: result?.amount ?? null, error: result || formatted === null ? '' : 'Check the assigned water tariff.' };
 }
 
+/** Each status the page shows, its badge and the filter tab it belongs to. */
+export const readingStatuses = {
+    todo: { label: 'To do', tab: 'todo', badge: 'bg-gray-100 text-gray-700 border-gray-200' },
+    bill: { label: 'Enter bill', tab: 'todo', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+    check: { label: 'Check reading', tab: 'check', badge: 'bg-rose-100 text-rose-800 border-rose-200' },
+    unclear: { label: 'Digit unclear', tab: 'check', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+    unsaved: { label: 'Not saved', tab: 'done', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+    photo: { label: 'From photo', tab: 'done', badge: 'bg-blue-100 text-blue-800 border-blue-200' },
+    saved: { label: 'Saved', tab: 'done', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+    fixed: { label: 'Fixed charge', tab: 'done', badge: 'bg-gray-100 text-gray-700 border-gray-200' },
+    invoiced: { label: 'Invoiced', tab: 'done', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+};
+
+// Smart Scan check kinds shown with their own badge text.
+const scanLabels = { lower: 'Lower than last', high: 'Check usage', wrong: 'Wrong meter?', reused: 'Photo used before', unclear: 'Digit unclear', same: 'Same as last' };
+
 export function utilityReadings(config = {}) {
     // Walk Round has getters: copy them as getters (a spread would read each one once and keep a fixed value).
     return Object.defineProperties(readingsState(config), Object.getOwnPropertyDescriptors(meterWalk(config.smartScan || {})));
@@ -75,6 +91,10 @@ function readingsState(config) {
         selectedProperty: config.building || '', manageMeters: false,
         // Large sites render one page of units at a time; all rows stay loaded so totals, drafts and saving are unchanged.
         filterTerm: '', page: 1, pageSize: config.pageSize || 50,
+        // Status tabs keep the meters they listed when chosen, so a meter does not vanish while its reading is typed.
+        statusFilter: 'all', statusFilterIds: null,
+        // The meter open in the check panel (photo, history, meter event, provider bill).
+        checkRowId: '', checkShake: false, scanPanelOpen: false,
         draftRetained: false,
         readingDate: config.readingDate || '', commonRate: '', flatOverrideConfirmed: false, submitting: false,
         init() {
@@ -200,8 +220,12 @@ function readingsState(config) {
                 if (node.level === 1 || !groups.length || groups[groups.length - 1].nodes[0].level === 0) groups.push({ property, nodes: [] });
                 groups[groups.length - 1].nodes.push(node);
             });
-            if (!term) return groups;
-            return groups.filter(group => group.nodes.some(matches) || (group.property && matches(group.property)));
+            const searched = term ? groups.filter(group => group.nodes.some(matches) || (group.property && matches(group.property))) : groups;
+            if (!this.statusFilterIds) return searched;
+            // A unit heading stays above its matching rooms; other meters outside the tab are hidden.
+            const keep = node => !node.rowId || node.level === 1 || this.statusFilterIds.has(node.rowId);
+            return searched.map(group => ({ ...group, nodes: group.nodes.filter(keep) }))
+                .filter(group => group.nodes.some(node => node.rowId && this.statusFilterIds.has(node.rowId)));
         },
         get pageCount() { return Math.max(1, Math.ceil(this.filteredGroups.length / this.pageSize)); },
         get pagedHierarchy() {
@@ -232,8 +256,61 @@ function readingsState(config) {
         get propertyProgress() { return this.meterProgress(this.visibleRows); },
         get changedCount() { return this.rows.filter(row => this.isDirty(row)).length; },
         selectProperty(value) {
-            if (value !== this.selectedProperty) { this.selectedProperty = value; this.selectedIds = []; this.page = 1; }
+            if (value !== this.selectedProperty) { this.selectedProperty = value; this.selectedIds = []; this.page = 1; this.setStatusFilter(this.statusFilter); }
         },
+        /** One status per meter, for its badge, the status tabs and the check panel. */
+        rowStatus(row) {
+            if (!row) return 'todo';
+            if (row.invoiced) return 'invoiced';
+            const kind = row.scan?.check?.kind || '';
+            if (['lower', 'high', 'wrong', 'reused'].includes(kind)) return 'check';
+            if (['unclear', 'same'].includes(kind)) return 'unclear';
+            if (!row.locked && this.entryError(row)) return 'check';
+            const method = this.profile(row)?.calculation;
+            if (method === 'fixed') return 'fixed';
+            if (method === 'actual_bill' && !row.locked && (row.billAmount === '' || row.billAmount == null)) return 'bill';
+            if (row.current === '' || row.current === null || row.current === undefined) return row.locked ? 'saved' : 'todo';
+            if (this.isDirty(row) || row.needsSave) return row.scan ? 'photo' : 'unsaved';
+            return 'saved';
+        },
+        rowBadge(row) {
+            const status = this.rowStatus(row);
+            const label = ['check', 'unclear'].includes(status) && scanLabels[row.scan?.check?.kind] ? scanLabels[row.scan.check.kind] : readingStatuses[status].label;
+            return { status, label, classes: readingStatuses[status].badge };
+        },
+        needsCheck(row) { return readingStatuses[this.rowStatus(row)].tab === 'check'; },
+        /** What the check panel says about the meter: the photo check, or why the reading can't be used. */
+        statusMessage(row) {
+            if (!row) return '';
+            if (row.scan?.check?.message && row.scan.check.kind !== 'ok') return row.scan.check.message;
+            if (!row.locked && this.entryError(row)) return this.entryError(row);
+            if (this.rowStatus(row) === 'bill') return 'Enter the provider bill amount and reference for this meter.';
+            return '';
+        },
+        get statusCounts() {
+            const counts = { all: 0, todo: 0, check: 0, done: 0 };
+            for (const row of this.visibleRows) { counts.all++; counts[readingStatuses[this.rowStatus(row)].tab]++; }
+            return counts;
+        },
+        setStatusFilter(tab) {
+            this.statusFilter = tab;
+            this.statusFilterIds = tab === 'all' ? null
+                : new Set(this.visibleRows.filter(row => readingStatuses[this.rowStatus(row)].tab === tab).map(row => row.id));
+            this.page = 1;
+        },
+        get checkRow() { return this.checkRowId ? this.rowsById[this.checkRowId] || null : null; },
+        openCheck(row) { if (row) this.checkRowId = row.id; },
+        closeCheck() { this.checkRowId = ''; },
+        shakeCheck() { this.checkShake = true; setTimeout(() => { this.checkShake = false; }, 400); },
+        /** The next meter (in list order, across pages) that still needs a look, after the open one. */
+        get nextCheckRow() {
+            const ids = this.visibleHierarchy.map(node => node.rowId).filter(id => id && this.rowsById[id]);
+            const start = ids.indexOf(this.checkRowId);
+            const order = [...ids.slice(start + 1), ...ids.slice(0, Math.max(start, 0))];
+            const id = order.find(rowId => this.needsCheck(this.rowsById[rowId]));
+            return id ? this.rowsById[id] : null;
+        },
+        openNextCheck() { const next = this.nextCheckRow; if (next) this.checkRowId = next.id; else this.closeCheck(); },
         get selectedMeters() { return this.rows.filter(row => this.selectedIds.includes(row.id)); },
         get allSelected() { return this.visibleRows.length > 0 && this.visibleRows.every(row => this.selectedIds.includes(row.id)); },
         toggleAllMeters(checked) { this.selectedIds = checked ? this.visibleRows.map(row => row.id) : []; },

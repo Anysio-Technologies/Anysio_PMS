@@ -110,6 +110,8 @@ export function smartScan(options = {}) {
             row.scanBusy = true;
             try {
                 this.applyScan(row, await this.postScan(file, row.id));
+                // A reading to check opens its details, with the photo, straight away.
+                if (row.scan && row.scan.check.kind !== 'ok') this.openCheck?.(row);
                 this.persistDraft?.();
             } catch (error) {
                 window.showErrorModal?.(error.message, 'Photo not read');

@@ -26,19 +26,12 @@
                 <span class="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-indigo-700">{!! $sparkles !!} Smart Scan</span>
                 <h2 id="smart-scan-title" class="text-base font-semibold text-gray-900">Fill readings from meter photos</h2>
             </div>
-            <p class="text-sm text-gray-600">Drop all photos here, or use the camera button in a meter's row.</p>
+            <div class="flex items-center gap-3"><p class="text-sm text-gray-600">Drop all photos here, or use the camera button in a meter's row.</p>
+                <button type="button" x-show="scanPanelOpen" class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="scanPanelOpen = false" aria-label="Close photo upload"><svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button></div>
         </div>
         @if(!$smartScan['available'])
             <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Smart Scan cannot read photos right now. Type the readings as usual.</p>
         @else
-            <div class="flex flex-wrap items-center gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
-                <div class="min-w-0 flex-1 basis-72 space-y-1">
-                    <h3 class="text-sm font-semibold text-gray-900">Walking the building? Use Walk Round</h3>
-                    <p class="text-sm text-gray-700">Choose the building, then take one photo per meter: the next meter opens straight away. Photos are kept on your phone, read in the background and each reading is saved as soon as it is read.</p>
-                    <p class="text-sm font-semibold text-indigo-700" x-show="walkOrder.length" x-cloak x-text="'Walk Round in progress: ' + walkCount('saved') + ' of ' + walkOrder.length + ' saved' + (walkCheckRows.length ? ', ' + walkCheckRows.length + ' to check' : '') + '.'"></p>
-                </div>
-                <x-form.primary-button type="button" @click="openWalk()"><span x-text="walkOrder.length ? 'Continue Walk Round' : 'Start Walk Round'">Start Walk Round</span></x-form.primary-button>
-            </div>
             <div class="grid gap-4 md:grid-cols-2">
                 <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition focus-within:ring-2 focus-within:ring-indigo-500"
                     :class="scanDragging ? 'border-indigo-500 bg-indigo-50' : 'border-indigo-300 bg-indigo-50/40'"

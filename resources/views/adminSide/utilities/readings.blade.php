@@ -8,10 +8,6 @@
 
         $earlierMonthLabel = \Carbon\Carbon::parse($month.'-01')->subMonthsNoOverflow(2)->format('m/Y');
 
-        $previousYearsLabel = substr($earlierMonthLabel, 3) === substr($previousMonthLabel, 3)
-            ? substr($previousMonthLabel, 3)
-            : substr($earlierMonthLabel, 3).'/'.substr($previousMonthLabel, 3);
-
         $oldRows = json_decode(old('readings', 'null'), true);
 
         $oldSelection = json_decode(old('selected_services', '[]'), true);
@@ -37,423 +33,282 @@
         @pageshow.window="if ($event.persisted) window.location.reload()"
         @beforeunload.window="if (hasChanges && !submitting && !persistDraft()) { $event.preventDefault(); $event.returnValue = ''; }">
 
-        <div class="max-w-page mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
+        <div class="max-w-page mx-auto px-3 sm:px-6 lg:px-8 space-y-4">
 
-            <div>
+            <div class="flex flex-wrap items-end justify-between gap-3">
 
-                <a href="{{ route('admin.utilities.index', ['management_user_id' => $manager->id, 'type' => 'water']) }}" class="inline-flex items-center text-indigo-600 hover:text-indigo-900 text-sm font-medium transition-colors">
+                <div>
+                    <a href="{{ route('admin.utilities.index', ['management_user_id' => $manager->id, 'type' => 'water']) }}" class="inline-flex items-center text-indigo-600 hover:text-indigo-900 text-sm font-medium transition-colors">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>Back to Utilities
+                    </a>
+                    <h1 class="mt-2 text-3xl font-bold text-slate-900">Water Reading Entry</h1>
+                    <p class="mt-1 text-sm text-gray-500">{{ $manager->name }}</p>
+                </div>
 
-                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>Back to Utilities
-
-                </a>
-
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-
-                    <h1 class="text-3xl font-bold text-slate-900">Water Reading Entry</h1>
-
+                <div class="flex flex-wrap items-center gap-2">
                     @canany(['super-admin', 'utilities.tariff tab'])
-
-                        <a href="{{ route('admin.settings.index', ['tab' => 'utility', 'management_user_id' => $manager->id]) }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-900 hover:underline">Water Tariffs</a>
-
+                        <a href="{{ route('admin.settings.index', ['tab' => 'utility', 'management_user_id' => $manager->id]) }}" class="mr-2 text-sm font-medium text-indigo-600 hover:text-indigo-900 hover:underline">Water Tariffs</a>
                     @endcanany
-
+                    @if($smartScan['enabled'] && $smartScan['available'])
+                        <x-form.secondary-button type="button" @click="scanPanelOpen = !scanPanelOpen" x-bind:aria-expanded="scanPanelOpen">Upload Photos</x-form.secondary-button>
+                        <x-form.primary-button type="button" @click="openWalk()"><span x-text="walkOrder.length ? 'Continue Walk Round' : 'Start Walk Round'">Start Walk Round</span></x-form.primary-button>
+                    @endif
                 </div>
-
-                <p class="mt-2 text-sm text-gray-500">{{ $manager->name }} &middot; Choose your property, follow the meter order, and enter current readings. Save regularly as you go.</p>
 
             </div>
 
+            {{-- Property, billing month, reading date and progress in one bar. --}}
+            <div class="grid gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-lg sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
 
-
-            <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-4">
-
-                <div><x-form.input-label value="Property" class="mb-2" /><x-form.input-select :options="$propertyOptions" :value="old('building', request('building', ''))" x-effect="selectedValues = [selectedProperty || '']" @change="if ($event.detail) selectProperty($event.detail.value || '')" /></div>
-
-                {{-- Filters units in the browser as you type; all meters stay loaded. --}}
-                <x-form.form method="GET" action="{{ route('admin.utilities.readings') }}" :async="true" :autofocus="false" @submit.prevent="setFilter($event.currentTarget.elements.search.value)" @input="if ($event.target.name === 'search') setFilter($event.target.value)">
-                    <x-table.search :async="true" :compact="true" placeholder="Search unit, room or meter no..." />
-                </x-form.form>
-
-                <div class="flex items-center justify-between gap-3 text-sm text-gray-600">
-
-                    <span>All meters: <strong class="text-slate-900" x-text="progress.entered"></strong> of <strong x-text="progress.total"></strong> entered</span>
-
-                    <span x-text="progress.percent + '%'"></span>
-
-                </div>
-
-                <div class="h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" x-bind:aria-valuenow="progress.percent" aria-valuemin="0" aria-valuemax="100" aria-label="Meter readings entered"><div class="h-full rounded-full bg-indigo-600 transition-all" x-bind:style="{ width: progress.percent + '%' }"></div></div>
-
-                <div x-show="selectedProperty" x-cloak class="space-y-3 border-t border-gray-100 pt-4">
-
-                    <div class="flex items-center justify-between gap-3 text-sm text-gray-600">
-
-                        <span>Selected property: <strong class="text-slate-900" x-text="propertyProgress.entered"></strong> of <strong x-text="propertyProgress.total"></strong> entered</span>
-
-                        <span x-text="propertyProgress.percent + '%'"></span>
-
-                    </div>
-
-                    <div class="h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" x-bind:aria-valuenow="propertyProgress.percent" aria-valuemin="0" aria-valuemax="100" aria-label="Selected property readings entered"><div class="h-full rounded-full bg-indigo-600 transition-all" x-bind:style="{ width: propertyProgress.percent + '%' }"></div></div>
-
-                </div>
-
-                <p class="text-xs text-gray-500">Entries are kept in this browser tab until saved. Use Save Readings to record them. Counts include pending entries.</p>
-
-            </div>
-
-
-
-            <div class="grid grid-cols-2 gap-3 rounded-xl border border-gray-200 bg-white p-4">
+                <div class="min-w-0"><x-form.input-label value="Property" class="mb-2" /><x-form.input-select :options="$propertyOptions" :value="old('building', request('building', ''))" x-effect="selectedValues = [selectedProperty || '']" @change="if ($event.detail) selectProperty($event.detail.value || '')" /></div>
 
                 <x-form.form method="GET" action="{{ route('admin.utilities.readings') }}" :autofocus="false" class="min-w-0">
-
                     <x-form.text-input type="hidden" name="building" x-bind:value="selectedProperty" />
-
                     <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
-
                     <x-form.input-label for="reading-month" value="Billing month" class="mb-2" :info="__('The billing cycle is separate from the actual reading date. A reading may be collected in a different month.')" />
-
                     <x-form.date-input id="reading-month" name="month" mode="month" :value="$month" :data-current-month="$month" required
-
                         @change="if ($el.form.elements.month.value && $el.form.elements.month.value !== $el.dataset.currentMonth && !loading) $el.form.requestSubmit()" />
-
                 </x-form.form>
 
                 <div class="min-w-0">
-
                     <x-form.input-label for="bulk-reading-date" value="Reading date" :required="true" class="mb-2" />
-
                     <x-form.date-input id="bulk-reading-date" name="reading_date" :disable-mobile="true" x-model="readingDate" :value="old('reading_date', $readingDate)" :max-date="today()->toDateString()" required />
+                </div>
 
+                {{-- Counts include readings not saved yet. --}}
+                <div class="min-w-0 space-y-2 lg:pb-2">
+                    <div class="flex items-center justify-between gap-3 text-sm text-gray-600">
+                        <span><strong class="text-slate-900" x-text="(selectedProperty ? propertyProgress : progress).entered"></strong> of <strong x-text="(selectedProperty ? propertyProgress : progress).total"></strong> meters entered<span x-show="selectedProperty" x-cloak> in this property</span></span>
+                        <span class="font-semibold text-indigo-700" x-text="(selectedProperty ? propertyProgress : progress).percent + '%'"></span>
+                    </div>
+                    <div class="h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" x-bind:aria-valuenow="(selectedProperty ? propertyProgress : progress).percent" aria-valuemin="0" aria-valuemax="100" aria-label="Meter readings entered"><div class="h-full rounded-full bg-indigo-600 transition-all" x-bind:style="{ width: (selectedProperty ? propertyProgress : progress).percent + '%' }"></div></div>
                 </div>
 
             </div>
 
-
-
             @canany(['super-admin', 'utilities.generate invoices'])
-
                 <x-form.form id="water-invoice-preview-form" method="GET" action="{{ route('admin.utilities.readings') }}" :autofocus="false">
-
                     <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
-
                     <x-form.text-input type="hidden" name="month" :value="$month" />
-
-                <x-form.text-input type="hidden" name="building" x-bind:value="selectedProperty" />
-
+                    <x-form.text-input type="hidden" name="building" x-bind:value="selectedProperty" />
                     <x-form.text-input type="hidden" name="preview_invoices" value="1" />
-
                 </x-form.form>
-
             @endcanany
 
-            <x-utilities.smart-scan-panel :smart-scan="$smartScan" :rows="$readingRows" />
+            {{-- With the add-on, the photo drop box opens from Upload Photos (and stays open while photos are read). --}}
             @if($smartScan['enabled'] && $smartScan['available'])
+                <div x-show="scanPanelOpen || scanTotal > 0 || scanUnmatched.length" x-cloak>
+                    <x-utilities.smart-scan-panel :smart-scan="$smartScan" :rows="$readingRows" />
+                </div>
                 <x-utilities.meter-walk />
+            @else
+                <x-utilities.smart-scan-panel :smart-scan="$smartScan" :rows="$readingRows" />
             @endif
             {{-- Also for photos saved before the add-on was turned off. --}}
-            <x-modals.receipt-preview-modal title="Meter Photo" imageAlt="Water meter photo" />
+            <x-modals.receipt-preview-modal title="Meter Photo" imageAlt="Water meter photo" :shake-on-backdrop="true" />
+
             <x-form.form id="water-readings-form" method="POST" action="{{ route('admin.utilities.readings.save') }}" :autofocus="false" @submit.capture="submitting = true" class="space-y-4">
 
                 <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
-
                 <x-form.text-input type="hidden" name="month" :value="$month" />
-
                 <x-form.text-input type="hidden" name="building" x-bind:value="selectedProperty" />
-
                 <x-form.text-input type="hidden" name="readings" x-bind:value="payload" />
                 <x-form.text-input type="hidden" name="reading_date" :value="old('reading_date', $readingDate)" x-bind:value="readingDate" />
 
-
-
-                @if($needsPreviousDate)
-
-                    <details class="rounded-xl border border-gray-200 bg-white p-4">
-
-                        <summary class="cursor-pointer text-sm font-semibold text-gray-700">Missing previous reading dates</summary>
-
-                        <div class="mt-4 max-w-sm">
-
-                            <x-form.input-label for="bulk-previous-date" value="Previous date (where not set)" class="mb-2" :info="__('Enter the actual date of the previous readings where not set. Existing measured dates remain unchanged.')" />
-
-                            <x-form.date-input id="bulk-previous-date" name="" x-model="previousDate" @input="applyPreviousDate()" :max-date="today()->toDateString()" />
-
-                        </div>
-
-                    </details>
-
-                @endif
-
-
-
-                <div class="flex justify-end">
-
-                    @canany(['super-admin', 'utilities.manage meters', 'utilities.reading history', 'utilities.generate invoices'])
-                    <x-form.secondary-button @click="manageMeters = !manageMeters" x-bind:aria-expanded="manageMeters"><span x-text="manageMeters ? 'Finish managing' : 'Manage meters'"></span></x-form.secondary-button>
-                    @endcanany
-
+                {{-- Status tabs, search and the manage switch. --}}
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap gap-2" role="group" aria-label="Show meters">
+                        @foreach(['all' => 'All', 'todo' => 'To do', 'check' => 'Needs check', 'done' => 'Done'] as $tab => $tabLabel)
+                            <button type="button" @click="setStatusFilter('{{ $tab }}')" x-bind:aria-pressed="statusFilter === '{{ $tab }}'"
+                                class="inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                x-bind:class="statusFilter === '{{ $tab }}' ? 'border-indigo-600 bg-indigo-600 text-white' : '{{ $tab === 'check' ? 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50' }}'">
+                                {{ $tabLabel }}
+                                <span class="rounded-full px-2 py-0.5 text-[11px]" x-bind:class="statusFilter === '{{ $tab }}' ? 'bg-white/25' : 'bg-gray-100'" x-text="statusCounts.{{ $tab }}"></span>
+                            </button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
+                        {{-- Filters units in the browser as you type; all meters stay loaded. --}}
+                        <div class="min-w-0 basis-full sm:basis-auto sm:flex-1 sm:max-w-sm"><x-form.form method="GET" action="{{ route('admin.utilities.readings') }}" :async="true" :autofocus="false" @submit.prevent="setFilter($event.currentTarget.elements.search.value)" @input="if ($event.target.name === 'search') setFilter($event.target.value)">
+                            <x-table.search :async="true" :compact="true" placeholder="Search unit, room or meter no..." />
+                        </x-form.form></div>
+                        @canany(['super-admin', 'utilities.manage meters', 'utilities.reading history', 'utilities.generate invoices'])
+                            <x-form.secondary-button @click="manageMeters = !manageMeters" x-bind:aria-expanded="manageMeters"><span x-text="manageMeters ? 'Finish managing' : 'Manage meters'"></span></x-form.secondary-button>
+                        @endcanany
+                    </div>
                 </div>
 
+                @if($needsPreviousDate)
+                    <details class="rounded-xl border border-gray-200 bg-white p-4">
+                        <summary class="cursor-pointer text-sm font-semibold text-gray-700">Missing previous reading dates</summary>
+                        <div class="mt-4 max-w-sm">
+                            <x-form.input-label for="bulk-previous-date" value="Previous date (where not set)" class="mb-2" :info="__('Enter the actual date of the previous readings where not set. Existing measured dates remain unchanged.')" />
+                            <x-form.date-input id="bulk-previous-date" name="" x-model="previousDate" @input="applyPreviousDate()" :max-date="today()->toDateString()" />
+                        </div>
+                    </details>
+                @endif
 
+                <div class="lg:flex lg:items-start lg:gap-4">
 
-                <div class="rounded-xl border border-gray-200 bg-white md:border-gray-100 md:shadow-lg">
+                <div class="min-w-0 flex-1 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg">
+
+                    @canany(['super-admin', 'utilities.manage meters'])
+                        <label x-show="manageMeters" x-cloak class="flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 md:hidden"><x-form.checkbox x-bind:checked="allSelected" x-bind:indeterminate="selectedIds.length > 0 && !allSelected" @change="toggleAllMeters($event.target.checked)" />Select all</label>
+                    @endcanany
 
                     <div class="md:overflow-x-auto" role="region" aria-label="Water meter readings">
-                        <div class="min-w-0">
 
-                        <div class="sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-end border-b border-gray-200 bg-gray-50 text-sm font-semibold text-gray-600 md:hidden">
-                            <span class="flex items-center gap-2 px-2 py-3">
-                                @canany(['super-admin', 'utilities.manage meters'])
-                                    <x-form.checkbox x-show="manageMeters" aria-label="Select all water meters" x-bind:checked="allSelected" x-bind:indeterminate="selectedIds.length > 0 && !allSelected" @change="toggleAllMeters($event.target.checked)" />
-                                @endcanany
-                                <span>{{ $previousYearsLabel }}<span class="mt-1 block font-normal">Previous</span></span>
-                            </span>
-                            <span class="px-2 py-3 text-indigo-600">{{ $currentMonthLabel }}<span class="mt-1 block font-normal">Current (m³)</span></span>
-                        </div>
-                        <table class="w-full md:min-w-[760px] text-left md:divide-y md:divide-gray-200">
+                        <table class="w-full text-left md:min-w-[760px]">
 
-                            <thead class="hidden rounded-t-xl bg-gray-50 md:table-header-group"><tr class="grid grid-cols-3 md:table-row"><th class="col-span-3 px-4 py-3 md:w-12 md:py-4" x-show="manageMeters">
+                            <thead class="hidden bg-gray-50 md:table-header-group"><tr class="border-b border-gray-200">
+                                <th class="w-12 px-4 py-3" x-show="manageMeters">
+                                    @canany(['super-admin', 'utilities.manage meters'])
+                                        <x-form.checkbox aria-label="Select all water meters" x-bind:checked="allSelected" x-bind:indeterminate="selectedIds.length > 0 && !allSelected" @change="toggleAllMeters($event.target.checked)" />
+                                    @endcanany
+                                </th>
+                                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Unit / Room</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Last reading</th>
+                                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-indigo-600">{{ $currentMonthLabel }} reading (m³)</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Usage</th>
+                                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                                <th class="w-12 px-2 py-3"><span class="sr-only">Details</span></th>
+                                <th x-show="manageMeters" class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Action</th>
+                            </tr></thead>
 
-                                @canany(['super-admin', 'utilities.manage meters'])
-<x-form.checkbox aria-label="Select all water meters" x-bind:checked="allSelected" x-bind:indeterminate="selectedIds.length > 0 && !allSelected" @change="toggleAllMeters($event.target.checked)" />
-                                            @endcanany
+                            <template x-for="node in pagedHierarchy" :key="node.key">
 
-                            </th><th class="hidden px-6 py-4 text-xs font-semibold uppercase text-gray-500 md:table-cell">Property / Unit / Room</th><th class="min-w-0 px-2 py-3 text-xs font-semibold text-gray-500 md:px-6 md:py-4"><span class="mb-1 block text-sm text-slate-700">{{ $earlierMonthLabel }}</span>1st previous reading</th><th class="min-w-0 px-2 py-3 text-xs font-semibold text-gray-500 md:px-6 md:py-4"><span class="mb-1 block text-sm text-slate-700">{{ $previousMonthLabel }}</span>2nd previous reading</th><th class="min-w-0 px-2 py-3 text-xs font-semibold text-gray-500 md:px-6 md:py-4"><span class="mb-1 block text-sm text-slate-700">{{ $currentMonthLabel }}</span>Current reading</th><th x-show="manageMeters" class="col-span-3 px-6 py-4 text-xs font-semibold uppercase text-gray-600">Action</th></tr></thead>
+                                <tbody class="block border-b border-gray-100 last:border-b-0 md:table-row-group" x-data="{ row: readingRow(node) }"
+                                    :class="!row ? (node.level === 0 ? 'bg-indigo-50' : 'bg-gray-50') : (checkRowId === row.id ? 'bg-indigo-50/70' : 'bg-white')">
 
-                                <template x-for="node in pagedHierarchy" :key="node.key">
+                                    <tr class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 md:table-row md:p-0">
 
-                                    <tbody class="block border-b border-gray-200 last:border-b-0 md:mb-0 md:table-row-group md:rounded-none md:border-0" x-data="{ row: readingRow(node), detailsOpen: false }" x-id="['water-meter-details']" :class="node.level === 0 ? 'bg-indigo-50' : (node.level === 1 ? 'bg-gray-50' : 'bg-white')">
-
-                                    <tr class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center md:table-row">
-
-                                        <td class="hidden px-4 py-2 md:table-cell md:py-4" x-show="manageMeters">
-
+                                        <td class="hidden px-4 py-3 md:table-cell" x-show="manageMeters">
                                             @canany(['super-admin', 'utilities.manage meters'])
-<template x-if="row"><x-form.checkbox x-model="selectedIds" x-bind:value="row.id" x-bind:aria-label="'Select ' + row.label" /></template>
+                                                <template x-if="row"><x-form.checkbox x-model="selectedIds" x-bind:value="row.id" x-bind:aria-label="'Select ' + row.label" /></template>
                                             @endcanany
-
                                         </td>
 
-                                        <td class="col-span-2 min-w-0 pb-0 pt-2 pr-2 max-md:!pl-2 md:table-cell md:py-4 md:pr-4" x-bind:colspan="row ? 1 : (manageMeters ? 5 : 4)" :style="{ paddingLeft: (16 + node.level * 12) + 'px' }">
-
-                                            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                        <td class="min-w-0 md:py-3 md:pr-4" x-bind:class="row ? '' : 'col-span-2'" x-bind:colspan="row ? 1 : (manageMeters ? 7 : 6)" :style="{ paddingLeft: (node.level * 12) + 'px' }">
+                                            <div class="flex min-w-0 items-start gap-2 md:pl-4">
                                                 @canany(['super-admin', 'utilities.manage meters'])
-                                                    <template x-if="manageMeters && row"><x-form.checkbox class="self-center md:hidden" x-model="selectedIds" x-bind:value="row.id" x-bind:aria-label="'Select ' + row.label" /></template>
+                                                    <template x-if="manageMeters && row"><x-form.checkbox class="mt-1 md:hidden" x-model="selectedIds" x-bind:value="row.id" x-bind:aria-label="'Select ' + row.label" /></template>
                                                 @endcanany
-                                                <span class="hidden text-sm text-slate-900 md:inline" :class="node.level === 0 ? 'font-bold' : 'font-semibold'" x-text="node.label"></span>
-                                                <button type="button" class="min-w-0 break-words text-left text-sm font-semibold text-indigo-600 underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:hidden"
-                                                    x-show="row" @click="detailsOpen = !detailsOpen" :aria-expanded="detailsOpen" :aria-controls="$id('water-meter-details')" :aria-label="'Reading details for ' + node.label" x-text="node.label"></button>
-                                                <span x-show="!row" class="break-words text-sm font-semibold text-slate-900 md:hidden" x-text="node.label"></span>
-
-                                                <span x-show="manageMeters || !row" class="text-xs" :class="[!row ? 'text-gray-400' : (row.setupStatus === 'unconfirmed' ? 'text-amber-700' : 'text-green-700'), row ? 'hidden md:inline' : '']" x-text="!row ? '- No meter configured' : (row.setupStatus === 'unconfirmed' ? '- Unconfirmed' : '- Active')"></span>
-
+                                                <template x-if="!row">
+                                                    <p class="text-sm text-slate-900" :class="node.level === 0 ? 'font-bold' : 'font-semibold'"><span x-text="node.label"></span> <span class="text-xs font-normal text-gray-400" x-show="!node.rowId && node.level > 0">- No meter configured</span></p>
+                                                </template>
+                                                <template x-if="row">
+                                                    <button type="button" class="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="openCheck(row)" :aria-label="'Details for ' + row.location">
+                                                        <span class="block break-words text-sm font-semibold text-slate-900" x-text="node.label"></span>
+                                                        <span class="block text-xs text-gray-500" x-show="row.meter || manageMeters" x-text="(row.meter ? 'Meter ' + row.meter : 'No meter number') + (manageMeters ? (row.setupStatus === 'unconfirmed' ? ' · Unconfirmed' : ' · Active') : '')"></span>
+                                                        {{-- Phones: last reading, usage and status under the name. --}}
+                                                        <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-gray-500 md:hidden">
+                                                            <span x-text="'Last ' + ((row.previous ?? '') === '' ? '—' : row.previous) + (calculation(row).usage !== null ? ' · ' + calculation(row).usage + ' m³' : '')"></span>
+                                                            <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase" :class="rowBadge(row).classes" x-text="rowBadge(row).label"></span>
+                                                        </span>
+                                                    </button>
+                                                </template>
                                             </div>
-
-
-                                            <template x-if="row?.meter"><p class="mt-1 hidden text-xs text-gray-500 md:block" x-text="'Meter: ' + row.meter"></p></template>
-
                                         </td>
 
-                                        <td class="hidden min-w-0 px-1 py-2 align-top md:table-cell md:px-6 md:py-4 md:w-48" x-show="row">
-
+                                        <td class="hidden px-4 py-3 text-right text-sm tabular-nums md:table-cell" x-show="row">
                                             <template x-if="row"><div>
-
-                                                <p class="hidden min-h-[38px] items-center text-sm tabular-nums text-slate-700 md:flex" x-text="(row.earlierPrevious ?? '') === '' ? '—' : row.earlierPrevious" x-bind:aria-label="'First previous reading for ' + row.location"></p>
-                                                <p class="mt-1 hidden text-xs text-gray-500 md:block" x-show="row.earlierPreviousDate" x-text="formatReadingDate(row.earlierPreviousDate)"></p>
-
+                                                <p class="text-slate-700" x-text="(row.previous ?? '') === '' ? '—' : row.previous"></p>
+                                                <p class="text-xs" x-show="row.previousDate" :class="(row.monthPrevious ?? '') === '' && (row.previous ?? '') !== '' ? 'text-amber-700' : 'text-gray-500'"
+                                                    :title="(row.monthPrevious ?? '') === '' && (row.previous ?? '') !== '' ? '{{ $previousMonthLabel }} not entered' : ''" x-text="formatReadingDate(row.previousDate)"></p>
                                             </div></template>
-
                                         </td>
 
-                                        <td class="min-w-0 px-2 pb-2 pt-1 align-top md:table-cell md:px-6 md:py-4 md:w-56" x-show="row">
+                                        <td class="md:px-4 md:py-3" x-show="row">
+                                            <template x-if="row"><div class="flex items-center gap-2">
+                                                <div class="w-28 shrink-0 md:w-36"><x-form.text-input type="number" inputmode="decimal" enterkeyhint="next" min="0" step="0.001" class="w-full" x-model="row.current"
+                                                    x-bind:class="rowStatus(row) === 'check' ? '!border-rose-300' : (rowStatus(row) === 'unclear' ? '!border-amber-300' : (row.scan && row.scan.value === row.current ? '!border-indigo-300 !bg-indigo-50' : ''))"
+                                                    x-bind:disabled="row.locked" x-bind:aria-label="'Current reading for ' + row.location" placeholder="Enter reading" data-reading-field @keydown.enter.prevent.stop="nextField($event)" /></div>
+                                                <x-utilities.reading-save-status />
+                                                @if($smartScan['enabled'] && $smartScan['available'])
+                                                    <x-utilities.reading-camera />
+                                                @endif
+                                            </div></template>
+                                        </td>
 
+                                        <td class="hidden px-4 py-3 text-right text-sm tabular-nums md:table-cell" x-show="row">
                                             <template x-if="row"><div>
-
-                                                <div class="space-y-1 whitespace-nowrap text-sm tabular-nums text-slate-700 md:hidden">
-                                                    <p><span class="text-gray-500">{{ substr($earlierMonthLabel, 0, 2) }} - </span><span x-text="(row.earlierPrevious ?? '') === '' ? '—' : row.earlierPrevious"></span></p>
-                                                    <p><span class="text-gray-500">{{ substr($previousMonthLabel, 0, 2) }} - </span><span x-text="(row.monthPrevious ?? '') === '' ? '—' : row.monthPrevious"></span></p>
-                                                </div>
-                                                <p class="hidden min-h-[38px] items-center text-sm tabular-nums text-slate-700 md:flex" x-text="(row.monthPrevious ?? '') === '' ? '—' : row.monthPrevious" x-bind:aria-label="'Second previous reading for ' + row.location"></p>
-                                                <p class="mt-1 hidden text-xs text-gray-500 md:block" x-show="row.monthPreviousDate" x-text="formatReadingDate(row.monthPreviousDate)"></p>
-                                                {{-- No reading last month: say which reading this month's usage starts from. --}}
-                                                <p class="mt-1 text-xs text-amber-700" x-show="(row.monthPrevious ?? '') === '' && (row.previous ?? '') !== ''" x-text="'{{ $previousMonthLabel }} not entered. Usage starts from ' + row.previous + (row.previousDate ? ' (' + formatReadingDate(row.previousDate) + ')' : '')"></p>
-
-                                                <template x-if="row.events?.length"><div class="mt-2"><x-form.input-select :options="['' => 'No meter event']" disabled-when="row.locked" x-effect="options = [{ value: '', label: 'No meter event' }, ...row.events.map(e => ({ value: e.id, label: e.type + ' - ' + e.event_date }))]; selectedValues = [row.eventId || '']" @change="if ($event.detail) row.eventId = $event.detail.value || ''" /></div></template>
-
-
-
+                                                <p class="font-semibold" :class="rowStatus(row) === 'check' ? 'text-rose-700' : 'text-slate-900'" x-text="calculation(row).usage !== null ? calculation(row).usage + ' m³' : '—'"></p>
+                                                <p class="text-xs text-gray-500" x-show="calculation(row).amount !== null" x-text="money(calculation(row).amount ?? 0)"></p>
                                             </div></template>
-
-                                            <span x-show="!row" class="text-gray-400">—</span>
-
                                         </td>
 
-                                        <td class="min-w-0 px-2 pb-2 pt-1 align-top md:table-cell md:px-6 md:py-4 md:w-72" x-show="row">
-
-                                            <template x-if="row"><div>
-
-                                                <div class="flex items-center gap-2">
-
-                                                    <x-form.text-input type="number" inputmode="decimal" enterkeyhint="next" min="0" step="0.001" class="min-w-0 md:max-w-40" x-model="row.current" x-bind:class="row.scan && row.scan.value === row.current ? '!border-indigo-300 !bg-indigo-50' : ''" x-bind:disabled="row.locked" x-bind:aria-label="'Current reading for ' + row.location" placeholder="Enter reading" data-reading-field @keydown.enter.prevent.stop="nextField($event)" />
-
-                                                    <x-utilities.reading-save-status />
-
-                                                    @if($smartScan['enabled'] && $smartScan['available'])
-                                                        <label x-show="!row.locked" class="relative inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 focus-within:ring-2 focus-within:ring-indigo-500"
-                                                            :title="'Take a photo of the meter of ' + row.location">
-                                                            <span class="sr-only" x-text="'Take a photo of the meter of ' + row.location"></span>
-                                                            <svg x-show="!row.scanBusy" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
-                                                            <svg x-show="row.scanBusy" x-cloak class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3"/></svg>
-                                                            <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" capture="environment" :disabled="row.scanBusy" @change="scanRow(row, $event.target.files[0]); $event.target.value = ''">
-                                                        </label>
-                                                    @endif
-
-                                                </div>
-
-                                                <x-utilities.smart-scan-row />
-
-                                                <template x-if="profile(row)?.calculation === 'actual_bill'"><div class="mt-2 space-y-2"><x-form.text-input type="number" min="0" step="0.01" x-model="row.billAmount" x-bind:disabled="row.locked" placeholder="Provider bill amount (RM)" aria-label="Provider bill amount" /><x-form.text-input x-model="row.billReference" x-bind:disabled="row.locked" placeholder="Provider bill reference" aria-label="Provider bill reference" /></div></template>
-
-                                                <div x-show="manageMeters" x-cloak>
-
-                                                <label x-show="needsRecalculation(row)" x-cloak class="mt-2 flex gap-2 text-xs text-gray-500"><x-form.checkbox x-model="row.reprice" @change="if (row.reprice) row.rate = ''" />Recalculate using the assigned effective tariff</label>
-
-                                                </div>
-
-                                                <div class="mt-1 hidden items-center gap-2 md:flex">
-                                                    <p class="text-xs text-gray-500" x-show="calculation(row).usage !== null"><span x-text="calculation(row).usage"></span> m³ used <span x-show="calculation(row).amount !== null" x-text="'· ' + money(calculation(row).amount ?? 0)"></span></p>
-                                                    <x-form.input-label x-show="manageMeters" class="shrink-0 [&_[role=tooltip]]:left-auto [&_[role=tooltip]]:right-0 [&_[role=tooltip]]:translate-x-0">
-                                                        <x-slot:info>
-                                                            <span class="block" x-text="profile(row)?.label || 'No tariff assigned'"></span>
-                                                            <span class="mt-1 block" x-text="profile(row)?.kind === 'custom' ? 'Landlord-configured charges' : 'Official reference: ' + (profile(row)?.verification_status || 'unverified')"></span>
-                                                        </x-slot:info>
-                                                    </x-form.input-label>
-                                                </div>
-
-                                                <p class="mt-1 hidden flex-wrap items-center gap-1 text-xs font-semibold text-indigo-600 md:flex" x-show="row.invoiced">
-                                                    <span x-text="row.invoiceNo ? 'Invoice generated:' : 'Invoice generated'"></span>
-                                                    @canany(['super-admin', 'invoice.view invoice'])
-                                                        <button type="button" x-show="row.invoiceDocumentUrl" @click="window.openLeaseInvoiceDocument(row.invoiceDocumentUrl, 'Invoice: ' + row.invoiceNo)"
-                                                            class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline" x-text="row.invoiceNo"></button>
-                                                    @endcanany
-                                                    <span x-show="!row.invoiceDocumentUrl" x-text="row.invoiceNo"></span>
-                                                </p>
-
-                                            </div></template>
-
-                                            <span x-show="!row" class="text-gray-400">—</span>
-
+                                        <td class="hidden px-4 py-3 md:table-cell" x-show="row">
+                                            <template x-if="row"><span class="inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase" :class="rowBadge(row).classes" x-text="rowBadge(row).label"></span></template>
                                         </td>
 
-                                        <td class="col-span-2 px-4 py-3 md:table-cell md:px-6 md:py-4 md:w-36" x-show="manageMeters && row">
+                                        <td class="hidden px-2 py-3 md:table-cell" x-show="row">
+                                            <template x-if="row"><button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" :class="checkRowId === row.id ? 'bg-indigo-100' : ''" @click="openCheck(row)" :aria-label="'Details for ' + row.location" :aria-expanded="checkRowId === row.id">
+                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+                                            </button></template>
+                                        </td>
 
+                                        <td class="col-span-2 md:table-cell md:px-4 md:py-3" x-show="manageMeters && row">
                                             <template x-if="row"><div class="flex flex-wrap items-center gap-2">
-
                                                 @canany(['super-admin', 'utilities.reading history'])
                                                 <a x-show="row.chargeUrl" x-bind:href="row.chargeUrl" class="text-xs text-indigo-600 hover:underline">Charge details</a>
                                                 @endcanany
-
                                                 @canany(['super-admin', 'utilities.manage meters'])
                                                 <a x-bind:href="row.editUrl" class="inline-flex shrink-0 p-2 text-indigo-600 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors" title="Edit water meter setup" x-bind:aria-label="'Edit ' + row.label">
-
                                                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-
                                                 </a>
-
                                                 <button type="button" class="inline-flex shrink-0 p-2 text-red-600 hover:text-red-900 bg-red-50 hover:bg-red-100 rounded-lg transition-colors" title="Delete water meter setup" x-bind:aria-label="'Delete ' + row.label"
-
                                                     @click="$dispatch('open-reading-meter-delete', { actionUrl: row.deleteUrl, label: row.label })">
-
                                                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-
                                                 </button>
                                                 @endcanany
-
-                                            </div></template>
-
-                                        </td>
-
-                                    </tr>
-
-                                    <tr x-show="row && detailsOpen" x-cloak class="block md:hidden">
-                                        <td class="block border-t border-gray-200 px-3 py-3 text-xs text-gray-600" :id="$id('water-meter-details')" colspan="2">
-                                            <template x-if="row"><div class="space-y-2">
-                                                <p class="font-semibold text-slate-900" x-text="row.location"></p>
-                                                <p x-show="row.meter" x-text="'Physical meter: ' + (row.meter || '')"></p>
-                                                <div class="grid grid-cols-2 gap-3">
-                                                    <p><span class="block text-gray-500">1st previous reading date</span><span x-text="formatReadingDate(row.earlierPreviousDate)"></span></p>
-                                                    <p><span class="block text-gray-500">2nd previous reading date</span><span x-text="formatReadingDate(row.previousDate)"></span></p>
-                                                </div>
-                                                <p x-show="calculation(row).usage !== null"><span x-text="calculation(row).usage"></span> m³ used <span x-show="calculation(row).amount !== null" x-text="'· ' + money(calculation(row).amount ?? 0)"></span></p>
-                                                <p x-show="row.invoiced" class="font-semibold text-indigo-600">
-                                                    <span>Invoice generated:</span>
-                                                    @canany(['super-admin', 'invoice.view invoice'])
-                                                        <button type="button" x-show="row.invoiceDocumentUrl" @click="window.openLeaseInvoiceDocument(row.invoiceDocumentUrl, 'Invoice: ' + row.invoiceNo)" class="underline" x-text="row.invoiceNo"></button>
-                                                    @endcanany
-                                                    <span x-show="!row.invoiceDocumentUrl" x-text="row.invoiceNo"></span>
-                                                </p>
                                             </div></template>
                                         </td>
-                                    </tr>
-
-                                    <tr x-show="row && !row.locked && entryError(row)" x-cloak class="block md:table-row">
-
-                                        <td x-bind:colspan="manageMeters ? 6 : 4" class="block px-4 pb-3 text-sm text-red-600 md:table-cell md:px-6" role="alert">
-
-                                            <p class="break-words" x-text="row ? entryError(row) : ''"></p>
-
-                                        </td>
 
                                     </tr>
 
-                                    </tbody>
+                                </tbody>
 
-                                </template>
+                            </template>
 
-                            <tbody x-show="pagedHierarchy.length === 0"><tr><td x-bind:colspan="manageMeters ? 6 : 4" class="px-6 py-12 text-center text-sm text-gray-500" x-text="filterTerm ? 'No units match your search.' : 'No managed properties or units found.'"></td></tr></tbody>
+                            <tbody x-show="pagedHierarchy.length === 0"><tr><td x-bind:colspan="manageMeters ? 8 : 6" class="px-6 py-12 text-center text-sm text-gray-500" x-text="filterTerm || statusFilter !== 'all' ? 'No meters match.' : 'No managed properties or units found.'"></td></tr></tbody>
 
                         </table>
-                        </div>
-
-                        <div x-show="pageCount > 1" x-cloak class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-600">
-                            <span>Page <strong class="text-slate-900" x-text="Math.min(page, pageCount)"></strong> of <strong x-text="pageCount"></strong> &middot; <span x-text="filteredGroups.length"></span> units</span>
-                            <div class="flex items-center gap-2">
-                                <x-form.secondary-button type="button" x-bind:disabled="page <= 1" @click="goToPage(page - 1); $el.closest('[role=region]').scrollIntoView({ block: 'start' })">Previous</x-form.secondary-button>
-                                <x-form.secondary-button type="button" x-bind:disabled="page >= pageCount" @click="goToPage(page + 1); $el.closest('[role=region]').scrollIntoView({ block: 'start' })">Next</x-form.secondary-button>
-                            </div>
-                        </div>
 
                     </div>
+
+                    <div x-show="pageCount > 1" x-cloak class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-600">
+                        <span>Page <strong class="text-slate-900" x-text="Math.min(page, pageCount)"></strong> of <strong x-text="pageCount"></strong> &middot; <span x-text="filteredGroups.length"></span> units</span>
+                        <div class="flex items-center gap-2">
+                            <x-form.secondary-button type="button" x-bind:disabled="page <= 1" @click="goToPage(page - 1); $el.closest('.rounded-xl').scrollIntoView({ block: 'start' })">Previous</x-form.secondary-button>
+                            <x-form.secondary-button type="button" x-bind:disabled="page >= pageCount" @click="goToPage(page + 1); $el.closest('.rounded-xl').scrollIntoView({ block: 'start' })">Next</x-form.secondary-button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <x-utilities.reading-check-panel :earlier-month-label="$earlierMonthLabel" :previous-month-label="$previousMonthLabel" :current-month-label="$currentMonthLabel" :smart-scan="$smartScan" />
 
                 </div>
 
                 <div class="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-lg pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 
-                        <div class="text-sm text-gray-600"><strong x-text="changedCount"></strong> pending readings <span class="ml-2 text-xs text-gray-500" x-show="draftRetained">Draft kept in this tab</span></div>
+                    <div class="text-sm text-gray-600"><strong class="text-slate-900" x-text="changedCount"></strong> readings not saved yet <span class="ml-2 text-xs text-gray-500" x-show="draftRetained">Kept in this tab until you save</span></div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-
-                            <span class="text-sm text-gray-500" x-show="selectedIds.length" x-text="selectedIds.length + ' selected'"></span>
-
-                            @canany(['super-admin', 'utilities.manage meters'])
-                            <x-form.secondary-button x-show="manageMeters" type="button" x-bind:disabled="selectedIds.length === 0" @click="$dispatch('open-reading-meters-delete')" class="text-red-600 hover:text-red-700">Delete Selected</x-form.secondary-button>
-                            @endcanany
-
-                            @canany(['super-admin', 'utilities.generate invoices'])
-
-                                <x-form.primary-button type="submit" form="water-invoice-preview-form" loading="loading" x-show="manageMeters" disabled-when="hasChanges" title="Save readings first. The preview uses saved readings for this billing month.">Preview Invoices</x-form.primary-button>
-
-                            @endcanany
-
-                            <x-form.secondary-button x-show="hasChanges || draftRetained" @click="if (window.confirm('Discard unsaved readings for this month and restore saved values?')) discardDraft()">Discard draft</x-form.secondary-button>
-                            <x-form.primary-button type="submit" loading="loading">Save Readings</x-form.primary-button>
-
-                        </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm text-gray-500" x-show="selectedIds.length" x-text="selectedIds.length + ' selected'"></span>
+                        @canany(['super-admin', 'utilities.manage meters'])
+                        <x-form.secondary-button x-show="manageMeters" type="button" x-bind:disabled="selectedIds.length === 0" @click="$dispatch('open-reading-meters-delete')" class="text-red-600 hover:text-red-700">Delete Selected</x-form.secondary-button>
+                        @endcanany
+                        @canany(['super-admin', 'utilities.generate invoices'])
+                            <x-form.primary-button type="submit" form="water-invoice-preview-form" loading="loading" x-show="manageMeters" disabled-when="hasChanges" title="Save readings first. The preview uses saved readings for this billing month.">Preview Invoices</x-form.primary-button>
+                        @endcanany
+                        <x-form.secondary-button x-show="hasChanges || draftRetained" @click="if (window.confirm('Discard unsaved readings for this month and restore saved values?')) discardDraft()">Discard draft</x-form.secondary-button>
+                        <x-form.primary-button type="submit" loading="loading">Save Readings</x-form.primary-button>
+                    </div>
 
                 </div>
 
-                <p class="text-xs text-gray-500">Save whenever you have entered some readings; you do not need to finish every meter. Blank current readings remain available to complete later. Previously saved readings keep their recorded dates unless you edit them. Invoice generation is available under Manage meters.</p>
+                <p class="text-xs text-gray-500">Save as you go; blank meters stay open for later. Invoices are made under Manage meters.</p>
 
             </x-form.form>
 
