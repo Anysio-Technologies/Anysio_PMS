@@ -15,6 +15,29 @@
         enctype="multipart/form-data"
         class="mt-6 space-y-6"
     >
+        @if ($canScanSsm ?? false)
+            <div x-data="ssmCertificateScan(@js(route('profile.company.scan-ssm')))" class="rounded-lg border border-indigo-100 bg-indigo-50/50 p-4">
+                <x-form.input-label for="ssm_certificate_scan" :value="__('Fill from SSM certificate')" />
+                <p class="mt-1 text-sm text-gray-600">
+                    {{ __('Upload a photo or PDF of your SSM certificate or company profile. The company name, SSM numbers and address are filled in for you to check.') }}
+                </p>
+                <x-form.file-input
+                    id="ssm_certificate_scan"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    class="mt-2 block w-full"
+                    x-on:change="read($event)"
+                    x-bind:disabled="scan.state === 'reading'"
+                />
+                <p x-cloak x-show="scan.state === 'reading'" class="mt-2 text-sm text-indigo-700" role="status">{{ __('Reading the certificate…') }}</p>
+                <p x-cloak x-show="scan.state === 'read' && scan.filled.length" class="mt-2 text-sm text-green-700" role="status">
+                    {{ __('Filled from the certificate:') }} <span x-text="scan.filled.join(', ')"></span>. {{ __('Check the details, then click Save.') }}
+                </p>
+                <p x-cloak x-show="scan.state === 'read' && !scan.filled.length" class="mt-2 text-sm text-gray-600" role="status">{{ __('The form already matches the certificate.') }}</p>
+                <p x-cloak x-show="scan.state === 'read' && scan.confidence === 'low'" class="mt-1 text-sm text-amber-700">{{ __('Some characters were hard to read: compare the SSM numbers with the certificate.') }}</p>
+                <p x-cloak x-show="scan.state === 'error'" class="mt-2 text-sm text-red-600" role="alert" x-text="scan.message"></p>
+            </div>
+        @endif
+
         <div>
             <x-form.input-label for="company_logo" :value="__('Company Logo')" />
             <x-form.file-input
