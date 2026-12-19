@@ -173,3 +173,12 @@ Changes made after Update 4. Not on the server yet.
 - **Details:** Jobs that have been invoiced now show an **Invoice** button in the **Actions** column. Click it to open the invoice in the preview window, the same as on the lease page, and print it if you need to. Once a payment is recorded, a **Receipt** button shows too (**Receipt 1**, **Receipt 2** and so on when the invoice was paid in parts). You need the **View Invoice** and **View Receipt** permissions.
 - **Before picture:** images/update-5/maintenance-invoice-receipt-before.png
 - **After picture:** images/update-5/maintenance-invoice-receipt-after.png
+
+### 20. Fill company details from an SSM certificate
+- **Category:** Account
+- **Type:** New
+- **Page or module:** Profile (Company Information)
+- **Show to:** Management User
+- **Details:** **Company Information** on your **Profile** now has a **Fill from SSM certificate** box. Upload a photo or PDF of your SSM certificate or company profile, and the **Company Name**, **SSM New Number**, **SSM Old Number** and **Company Address** are filled in from it. The box lists the fields it filled. Check them against the certificate, then click **Save**: nothing is saved before that. A character that can't be read is left for you to type, and a warning shows when the SSM numbers were hard to read.
+- **Before picture:** images/update-5/ssm-certificate-scan-before.png
+- **After picture:** images/update-5/ssm-certificate-scan-after.png
