@@ -31,7 +31,7 @@ Each month, enter the current reading of every water meter. Anysio uses the read
 2. Set the **Reading date**: the day the meters were actually read. It can fall in another month, but not in the future.
 3. Optionally choose a **Property** to see only its meters, in meter order.
 4. Each meter is one line: its **Last reading**, a box for this month's reading, the **Usage** and a **Status**. Type the reading in **Enter reading**; the usage and amount appear as you type. Press Enter to move to the next meter.
-5. Click the arrow at the end of a line (on a phone, tap the meter's name) to open its details: the readings of the two months before with their dates, the photo, the meter event and, for a meter billed from the provider's bill, the **Provider bill amount (RM)** and **Provider bill reference**.
+5. Click a meter's line (anywhere except the reading box and camera button) to open its details: the readings of the two months before with their dates, the photo, the meter event and, for a meter billed from the provider's bill, the **Provider bill amount (RM)** and **Provider bill reference**.
 6. Click **Save Readings**.
 
 You can save some readings now and finish the rest another day. Blank meters stay open. The bar at the top shows how many meters have a reading, for all meters or for the chosen property.

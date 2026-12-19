@@ -171,7 +171,6 @@
                                 <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-indigo-600">{{ $currentMonthLabel }} reading (m³)</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Usage</th>
                                 <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Status</th>
-                                <th class="w-12 px-2 py-3"><span class="sr-only">Details</span></th>
                                 <th x-show="manageMeters" class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Action</th>
                             </tr></thead>
 
@@ -180,7 +179,8 @@
                                 <tbody class="block border-b border-gray-100 last:border-b-0 md:table-row-group" x-data="{ row: readingRow(node) }"
                                     :class="!row ? (node.level === 0 ? 'bg-indigo-50' : 'bg-gray-50') : (checkRowId === row.id ? 'bg-indigo-50/70' : 'bg-white')">
 
-                                    <tr class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 md:table-row md:p-0">
+                                    <tr class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 md:table-row md:p-0" :class="row ? 'cursor-pointer hover:bg-indigo-50/50' : ''"
+                                        @click="if (row && !$event.target.closest('input, button, label, a, select, [role=listbox]')) openCheck(row)">
 
                                         <td class="hidden px-4 py-3 md:table-cell" x-show="manageMeters">
                                             @canany(['super-admin', 'utilities.manage meters'])
@@ -188,7 +188,7 @@
                                             @endcanany
                                         </td>
 
-                                        <td class="min-w-0 md:py-3 md:pr-4" x-bind:class="row ? '' : 'col-span-2'" x-bind:colspan="row ? 1 : (manageMeters ? 7 : 6)" :style="{ paddingLeft: (node.level * 12) + 'px' }">
+                                        <td class="min-w-0 md:py-3 md:pr-4" x-bind:class="row ? '' : 'col-span-2'" x-bind:colspan="row ? 1 : (manageMeters ? 6 : 5)" :style="{ paddingLeft: (node.level * 12) + 'px' }">
                                             <div class="flex min-w-0 items-start gap-2 md:pl-4">
                                                 @canany(['super-admin', 'utilities.manage meters'])
                                                     <template x-if="manageMeters && row"><x-form.checkbox class="mt-1 md:hidden" x-model="selectedIds" x-bind:value="row.id" x-bind:aria-label="'Select ' + row.label" /></template>
@@ -241,12 +241,6 @@
                                             <template x-if="row"><span class="inline-block whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase" :class="rowBadge(row).classes" x-text="rowBadge(row).label"></span></template>
                                         </td>
 
-                                        <td class="hidden px-2 py-3 md:table-cell" x-show="row">
-                                            <template x-if="row"><button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" :class="checkRowId === row.id ? 'bg-indigo-100' : ''" @click="openCheck(row)" :aria-label="'Details for ' + row.location" :aria-expanded="checkRowId === row.id">
-                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
-                                            </button></template>
-                                        </td>
-
                                         <td class="col-span-2 md:table-cell md:px-4 md:py-3" x-show="manageMeters && row">
                                             <template x-if="row"><div class="flex flex-wrap items-center gap-2">
                                                 @canany(['super-admin', 'utilities.reading history'])
@@ -270,7 +264,7 @@
 
                             </template>
 
-                            <tbody x-show="pagedHierarchy.length === 0"><tr><td x-bind:colspan="manageMeters ? 8 : 6" class="px-6 py-12 text-center text-sm text-gray-500" x-text="filterTerm || statusFilter !== 'all' ? 'No meters match.' : 'No managed properties or units found.'"></td></tr></tbody>
+                            <tbody x-show="pagedHierarchy.length === 0"><tr><td x-bind:colspan="manageMeters ? 7 : 5" class="px-6 py-12 text-center text-sm text-gray-500" x-text="filterTerm || statusFilter !== 'all' ? 'No meters match.' : 'No managed properties or units found.'"></td></tr></tbody>
 
                         </table>
 
