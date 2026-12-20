@@ -34,6 +34,8 @@ class Invoice extends Model
     const TYPE_ONE_TIME      = 'one_time';
     const TYPE_WATER         = 'water';
     const TYPE_SUBSCRIPTION  = 'subscription';
+    /** Subscription invoice for the Smart Scan add-on alone (the package's own invoice stays TYPE_SUBSCRIPTION). */
+    const TYPE_SMART_SCAN    = 'smart_scan';
     const TYPE_RENEWAL       = 'renewal';
     const TYPE_OWNER_CHARGE  = 'owner_charge';
     /** Charge added from the Check Out window (TNB, water, lost key...), deducted from the deposit. */

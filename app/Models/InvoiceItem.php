@@ -17,8 +17,14 @@ class InvoiceItem extends Model
         'lease_charge_id',
         'maintenance_id',
         'fee_type_id',
+        'subscription_addon_id',
+        'paid_until',
         'description',
         'amount',
+    ];
+
+    protected $casts = [
+        'paid_until' => 'date',
     ];
 
     /**
@@ -27,6 +33,12 @@ class InvoiceItem extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    /** The add-on (such as Smart Scan) this subscription line pays for, until paid_until. */
+    public function subscriptionAddon(): BelongsTo
+    {
+        return $this->belongsTo(SubscriptionAddon::class);
     }
 
     /** The maintenance job this line bills, when it is a maintenance charge. */
@@ -52,4 +64,4 @@ class InvoiceItem extends Model
     {
         return number_format($this->amount / 100, 2);
     }
-}
+}

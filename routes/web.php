@@ -42,6 +42,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     require __DIR__.'/handbookRoute.php';
     require __DIR__.'/whatsNewRoute.php';
     require __DIR__.'/ownerPortalRoute.php';
+    require __DIR__.'/smartScanAddonRoute.php';
     Route::get('/maintenance-evidence/{attachment}', [\App\Http\Controllers\MaintenanceController::class, 'attachment'])->name('maintenance.evidence');
 
     Route::get('/email/verify/status', function (Request $request) {

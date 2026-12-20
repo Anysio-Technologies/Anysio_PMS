@@ -13,10 +13,11 @@ class SmartScan
 {
     public function __construct(private MeterPhotoReader $reader) {}
 
-    /** The customer's add-on switch, set by Anysio on Edit Manager. */
+    /** On when Anysio switched it on for the customer (Edit Manager or the hub), or the customer bought it and it is paid up. */
     public static function enabledFor(?User $manager): bool
     {
-        return $manager !== null && UserManagement::where('user_id', $manager->id)->where('smart_scan', true)->exists();
+        return $manager !== null && (UserManagement::where('user_id', $manager->id)->where('smart_scan', true)->exists()
+            || SmartScanAddon::onFor($manager));
     }
 
     public function available(): bool

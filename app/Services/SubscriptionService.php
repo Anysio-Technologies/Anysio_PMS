@@ -17,6 +17,9 @@ class SubscriptionService
             return null;
         }
         $notice = app(SettingService::class)->getSystemEarlyPaymentSettings();
+        // Smart Scan on a package it can't share an invoice with bills monthly by itself.
+        app(\App\Services\SmartScan\SmartScanAddon::class)
+            ->ensureOwnRenewal($user, $notice['is_active'] ? (int) ($notice['value']['days'] ?? 0) : 0);
 
         return DB::transaction(function () use ($user, $notice) {
             $management = UserManagement::where('user_id', $user->id)->lockForUpdate()->first();
@@ -85,7 +88,9 @@ class SubscriptionService
     {
         return DB::transaction(function () use ($user, $package) {
             $management = UserManagement::where('user_id', $user->id)->lockForUpdate()->firstOrFail();
+            // A Smart Scan invoice of its own is not the package renewal.
             $existing = Invoice::where('user_id', $user->id)->where('context', 'subscription')
+                ->where(fn ($q) => $q->whereNull('type')->orWhere('type', '!=', Invoice::TYPE_SMART_SCAN))
                 ->whereIn('status', ['unpaid', 'partial', 'overdue'])->latest()->first();
             if ($existing) {
                 return $existing;
@@ -132,6 +137,16 @@ class SubscriptionService
             'description' => "{$package->name} Subscription ({$package->price_mode})",
             'amount'      => $package->price,
         ]);
+
+        // Add-ons billed with the package, such as Smart Scan, are lines on the same invoice.
+        $addonLines = app(\App\Services\SmartScan\SmartScanAddon::class)->packageLines($user->user_management);
+        foreach ($addonLines as $line) {
+            $invoice->items()->create($line);
+        }
+        if ($addonLines) {
+            $total = $package->price + array_sum(array_column($addonLines, 'amount'));
+            $invoice->update(['total_amount' => $total, 'amount_balance' => $total]);
+        }
 
         return $invoice;
     }

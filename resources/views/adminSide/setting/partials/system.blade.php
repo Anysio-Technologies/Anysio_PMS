@@ -47,3 +47,5 @@
 </x-form.form>
 </div>
 @endcanany
+
+@include('adminSide.setting.partials.smart-scan-price')

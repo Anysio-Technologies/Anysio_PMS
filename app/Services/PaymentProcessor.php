@@ -336,6 +336,11 @@ class PaymentProcessor
             }
         }
 
+        // A paid subscription invoice switches on the add-ons it pays for (Smart Scan).
+        if ($invoice->context === Invoice::CONTEXT_SUBSCRIPTION && $invoice->amount_balance <= 0) {
+            app(\App\Services\SmartScan\SmartScanAddon::class)->invoicePaid($invoice);
+        }
+
         // Credit remaining true excess back to wallet
         if ($excessCents > 0 && $payerUserId) {
             $this->walletService->credit(
