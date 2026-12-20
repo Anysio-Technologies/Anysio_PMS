@@ -64,35 +64,19 @@
                     @elseif($openInvoice)
                         <p class="text-sm text-gray-700">{{ __('Invoice :no for :amount is open. Smart Scan turns on once it is paid and Anysio approves the payment.', ['no' => $openInvoice->invoice_no, 'amount' => $rm((int) $openInvoice->amount_balance)]) }}</p>
                         @if($canManage)
+                            {{-- Straight after buying, or from the top bar's "Pay Smart Scan invoice", open the payment window. --}}
+                            @if(session('smart_scan_pay') || request()->boolean('pay'))
+                                <div x-init="$nextTick(() => $dispatch('open-subscription-payment'))" class="hidden"></div>
+                            @endif
                             <button type="button" @click="$dispatch('open-subscription-payment')" class="mt-4 inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-indigo-700">{{ __('Pay now') }}</button>
                         @endif
                     @elseif($blocker)
                         <p class="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm font-medium text-indigo-700">{{ $blocker }}</p>
                     @elseif($quote)
-                        <dl class="space-y-3 text-sm">
-                            @if($quote['with_package'])
-                                <div class="flex justify-between"><dt class="text-gray-500">{{ $management->package->name }}</dt><dd>{{ $rm($quote['package_price']) }} / {{ __('month') }}</dd></div>
-                            @endif
-                            <div class="flex justify-between"><dt class="text-gray-500">{{ __('Smart Scan') }}</dt><dd>{{ $rm($quote['monthly_price']) }} / {{ __('month') }}</dd></div>
-                            <div class="flex items-baseline justify-between border-t border-gray-100 pt-3">
-                                <dt><span class="font-semibold text-gray-900">{{ __('Pay today') }}</span>
-                                    <span class="block text-xs text-gray-500">{{ $quote['from']->format('d/m/Y') }} {{ __('to') }} {{ $lastDay($quote['until']) }}@if($quote['days'] < $quote['period_days']), {{ __(':days of :total days', ['days' => $quote['days'], 'total' => $quote['period_days']]) }}@endif</span></dt>
-                                <dd class="text-xl font-extrabold text-slate-900">{{ $rm($quote['today']) }}</dd>
-                            </div>
-                            <div class="flex items-baseline justify-between rounded-lg border border-indigo-100 bg-indigo-50 p-3">
-                                <dt class="text-indigo-700"><span class="font-semibold">{{ __('From :date', ['date' => $quote['until']->format('d/m/Y')]) }}</span>
-                                    <span class="block text-xs">{{ $quote['with_package'] ? __('Package + Smart Scan on one invoice') : __('Smart Scan, its own monthly invoice') }}</span></dt>
-                                <dd class="font-bold text-indigo-800">{{ $rm($quote['monthly_total']) }} / {{ __('month') }}</dd>
-                            </div>
-                        </dl>
-                        <x-form.form method="POST" action="{{ route('smart-scan.add-on.store') }}" class="mt-4 space-y-4">
-                            <label class="flex items-start gap-2 text-sm text-gray-700">
-                                <input type="checkbox" name="agree" value="1" required class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                                <span>{{ __('I agree Smart Scan is billed every month until I turn it off. It turns on after my payment is approved.') }}</span>
-                            </label>
-                            <x-form.input-error :messages="$errors->get('agree')" />
+                        <x-smart-scan.quote :quote="$quote" :package-name="$management->package?->name" />
+                        <x-smart-scan.agree-form class="mt-4 space-y-4">
                             <x-form.primary-button loading="loading">{{ __('Confirm and get invoice') }}</x-form.primary-button>
-                        </x-form.form>
+                        </x-smart-scan.agree-form>
                     @endif
                 </x-ui.card>
             </div>

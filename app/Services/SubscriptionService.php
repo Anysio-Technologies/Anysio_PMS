@@ -9,17 +9,17 @@ class SubscriptionService
     /** Resolve renewals on page access as well as login, serialized per account. */
     public function ensureRenewalInvoice(User $user): ?Invoice
     {
-        // The Anysio hub issues renewal invoices when it manages billing.
-        if (\App\Services\Hub\HubMode::enabled()) {
-            return null;
-        }
         if (!in_array($user->role, [User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN], true)) {
             return null;
         }
         $notice = app(SettingService::class)->getSystemEarlyPaymentSettings();
-        // Smart Scan on a package it can't share an invoice with bills monthly by itself.
+        // Smart Scan is always bought in PMS. On a package it can't share an invoice with, it bills monthly by itself.
         app(\App\Services\SmartScan\SmartScanAddon::class)
             ->ensureOwnRenewal($user, $notice['is_active'] ? (int) ($notice['value']['days'] ?? 0) : 0);
+        // The Anysio hub issues package renewal invoices when it manages billing.
+        if (\App\Services\Hub\HubMode::enabled()) {
+            return null;
+        }
 
         return DB::transaction(function () use ($user, $notice) {
             $management = UserManagement::where('user_id', $user->id)->lockForUpdate()->first();

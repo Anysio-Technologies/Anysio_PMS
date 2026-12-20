@@ -17,7 +17,16 @@
             <h2 id="smart-scan-title" class="text-base font-semibold text-gray-900">Fill readings from meter photos</h2>
             <p class="text-sm text-gray-600">Upload one photo per meter, or take it from each meter's row. Smart Scan reads the numbers and the meter number, fills the readings in and marks the ones to check. You keep the final say.</p>
         </div>
-        <p class="text-sm font-semibold text-indigo-700">Ask Anysio to turn on Smart Scan for your account.</p>
+        @php
+            // BUY NOW for the account owner, "Pay" when an invoice waits, otherwise why not (staff: ask the account owner).
+            $offer = auth()->user() && get_effective_user() ? app(\App\Services\SmartScan\SmartScanAddon::class)->offer(auth()->user(), get_effective_user()) : null;
+        @endphp
+        @if(in_array($offer['state'] ?? null, ['buy', 'pay', 'blocked'], true))
+            <div class="shrink-0"><x-smart-scan.buy-action :offer="$offer" /></div>
+            <x-smart-scan.buy-modal :offer="$offer" />
+        @else
+            <p class="text-sm font-semibold text-indigo-700">Ask Anysio to turn on Smart Scan for your account.</p>
+        @endif
     </section>
 @else
     <section class="space-y-4 rounded-xl border border-indigo-200 bg-white p-5 shadow-sm" aria-labelledby="smart-scan-title">

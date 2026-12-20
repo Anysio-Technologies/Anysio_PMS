@@ -177,10 +177,27 @@ class SmartScanAddonTest extends TestCase
         $this->assertSame('2027-02-20', $next->items()->sole()->paid_until->toDateString());
     }
 
+    public function test_with_hub_sign_in_smart_scan_is_still_bought_in_pms_on_its_own_monthly_invoice(): void
+    {
+        config(['hub.driver' => 'hub']);
+        $this->assertSame('buy', $this->addons->offer($this->manager, $this->manager)['state']);
+        $invoice = $this->addons->purchase($this->manager, $this->manager);
+        $this->assertSame(Invoice::TYPE_SMART_SCAN, $invoice->type);
+        $this->assertSame(4900, $invoice->total_amount);
+        $this->assertSame('pay', $this->addons->offer($this->manager, $this->manager)['state']);
+        $this->pay($invoice);
+        $this->assertSame('on', $this->addons->offer($this->manager, $this->manager)['state']);
+
+        Carbon::setTestNow(Carbon::parse('2027-01-18 10:00:00'));
+        app(SubscriptionService::class)->ensureRenewalInvoice($this->manager->fresh());
+        $this->assertSame(2, Invoice::where('type', Invoice::TYPE_SMART_SCAN)->count());
+    }
+
     public function test_only_the_account_admin_can_buy_and_a_price_must_be_set(): void
     {
         $staff = User::factory()->create(['role' => User::ROLE_STAFF]);
         $this->assertSame('Ask your account owner to add Smart Scan.', $this->addons->blocker($staff, $this->manager, $this->management));
+        $this->assertSame('blocked', $this->addons->offer($staff, $this->manager)['state']);
 
         $this->addons->savePrice(4900);
         DB::table('settings')->where('key', SmartScanAddon::SETTING)->delete();
@@ -194,7 +211,7 @@ class SmartScanAddonTest extends TestCase
         $this->withoutVite();
         $this->actingAs($this->manager)->get(route('smart-scan.add-on'))
             ->assertOk()->assertSee('RM 41.10')->assertSee('RM 248.00')->assertSee('Confirm and get invoice');
-        $this->actingAs($this->manager)->post(route('smart-scan.add-on.store'))->assertSessionHasErrors('agree');
+        $this->actingAs($this->manager)->post(route('smart-scan.add-on.store'))->assertSessionHas('error');
         $this->actingAs($this->manager)->post(route('smart-scan.add-on.store'), ['agree' => '1'])
             ->assertRedirect(route('smart-scan.add-on'))->assertSessionHas('success');
         $this->assertSame(1, Invoice::where('type', Invoice::TYPE_SMART_SCAN)->count());

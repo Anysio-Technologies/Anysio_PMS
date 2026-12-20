@@ -2292,7 +2292,7 @@ class UtilitySetupTest extends TestCase
         $row = $this->enableWaterEntry();
         DB::table('user_management')->insert(['id' => (string) Str::ulid(), 'user_id' => $this->ids['a'], 'smart_scan' => false]);
         $this->get(route('admin.utilities.readings', ['month' => '2026-11']))->assertOk()
-            ->assertSee('Ask Anysio to turn on Smart Scan')->assertDontSee('Drop this month');
+            ->assertSee('Smart Scan is not on sale yet')->assertDontSee('Drop this month');
         $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('m.jpg'), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])
             ->assertForbidden()->assertJson(['message' => 'Smart Scan is a paid add-on. Ask Anysio to turn it on for this account.']);
     }

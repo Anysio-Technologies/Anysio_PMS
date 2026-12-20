@@ -42,10 +42,13 @@ class SmartScanAddonController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate(['agree' => ['accepted']], ['agree.accepted' => __('Tick the box to agree to the monthly charge.')]);
         $actor = Auth::user();
         if (!$this->isManagementUser($actor)) {
             return redirect()->back()->with('error', 'You have no permission.');
+        }
+        // Flash, not field errors: this form is also sent from the BUY NOW box in the top bar, which has no error slot.
+        if (!$request->boolean('agree')) {
+            return redirect()->back()->with('error', __('Tick the box to agree to the monthly charge.'));
         }
         try {
             $invoice = $this->addons->purchase($actor, get_effective_user());
@@ -53,7 +56,8 @@ class SmartScanAddonController extends Controller
             return redirect()->route('smart-scan.add-on')->with('error', collect($e->errors())->flatten()->first());
         }
 
-        return redirect()->route('smart-scan.add-on')->with('success',
+        // The add-on page opens the payment window straight away.
+        return redirect()->route('smart-scan.add-on')->with('smart_scan_pay', true)->with('success',
             __('Invoice :no is ready. Smart Scan turns on once it is paid.', ['no' => $invoice->invoice_no]));
     }
 

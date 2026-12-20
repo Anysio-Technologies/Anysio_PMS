@@ -15,14 +15,14 @@ Only the account owner (the person who holds the subscription) can buy or turn o
 
 ## Buy Smart Scan
 
-1. Open the **Smart Scan** page: the **Smart Scan** button in the top menu, then **Get Smart Scan**, or **Get Smart Scan** on the locked Smart Scan box in **Utilities**.
-2. Check the **Summary**:
+1. Press the **Smart Scan** button in the top menu, then **Buy now**. (Or press **Buy now** on the locked Smart Scan box in **Utilities**.)
+2. A confirmation box opens. Check it:
    - **Pay today** is what the first invoice costs, and the dates it covers.
    - **From** (a date) shows what you pay each month after that.
 3. Tick **I agree Smart Scan is billed every month until I turn it off.**
-4. Press **Confirm and get invoice**.
+4. Press **Confirm and get invoice**. Press **Cancel** if you change your mind.
 
-The page now shows **Waiting for payment** and the invoice number. Press **Pay now**, transfer the amount and upload your proof, the same way as your package invoice. Smart Scan turns on once Anysio approves the payment.
+The **Smart Scan** page opens with the payment window. Transfer the amount and upload your proof, the same way as your package invoice. Smart Scan turns on once Anysio approves the payment. If you close the payment window, the page shows **Waiting for payment**: press **Pay now**, or **Pay Smart Scan invoice** in the top menu's Smart Scan box.
 
 Pressing **Confirm and get invoice** again does not make a second invoice: it shows the one that is already open.
 

@@ -95,9 +95,6 @@ class SmartScanAddon
         if (!self::installed()) {
             return __('Smart Scan is not on sale yet. Ask Anysio to turn it on for your account.');
         }
-        if (HubMode::enabled()) {
-            return __('Your billing is managed by Anysio. Ask Anysio to turn on Smart Scan for your account.');
-        }
         if ($actor->id !== $account->id || !in_array($account->role, [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true)) {
             return __('Ask your account owner to add Smart Scan.');
         }
@@ -113,6 +110,32 @@ class SmartScanAddon
         }
 
         return null;
+    }
+
+    /**
+     * What the Smart Scan advert offers $actor right now:
+     * on (already has it), pay (invoice waiting), buy (quote ready), or blocked (message only).
+     *
+     * @return array{state: string, message: ?string, quote: ?array, invoice: ?Invoice, package_name: ?string}
+     */
+    public function offer(User $actor, User $account): array
+    {
+        $management = UserManagement::with('package')->where('user_id', $account->id)->first();
+        $result = ['state' => 'blocked', 'message' => null, 'quote' => null, 'invoice' => null, 'package_name' => $management?->package?->name];
+        $addon = $this->addonFor($management);
+        if ($management?->smart_scan || $addon?->isOn()) {
+            return ['state' => 'on'] + $result;
+        }
+        $result['message'] = $this->blocker($actor, $account, $management);
+        $invoice = $addon ? $this->openInvoice($addon) : null;
+        if ($invoice && $result['message'] === null) {
+            return ['state' => 'pay', 'invoice' => $invoice] + $result;
+        }
+        if ($result['message'] === null) {
+            return ['state' => 'buy', 'quote' => $this->quote($management)] + $result;
+        }
+
+        return $result;
     }
 
     /**
@@ -161,12 +184,15 @@ class SmartScanAddon
         return intdiv($monthlyPrice * $days * 2 + $periodDays, $periodDays * 2);
     }
 
-    /** Monthly paid packages carry Smart Scan as a line on their own invoice. */
+    /**
+     * Monthly paid packages carry Smart Scan as a line on their own invoice. With Hub sign-in PMS does not issue
+     * package invoices, so Smart Scan then gets its own monthly invoice (Smart Scan is always bought in PMS).
+     */
     public function billsWithPackage(UserManagement $management): bool
     {
         $package = $management->package;
 
-        return $package !== null && (int) $package->price > 0 && (int) ($package->commission_rate ?? 0) === 0
+        return !HubMode::enabled() && $package !== null && (int) $package->price > 0 && (int) ($package->commission_rate ?? 0) === 0
             && strtolower((string) $package->price_mode) === 'monthly' && $management->end_date !== null
             && $management->end_date->gt(today());
     }
@@ -305,7 +331,7 @@ class SmartScanAddon
      */
     public function ensureOwnRenewal(User $account, int $noticeDays): ?Invoice
     {
-        if (HubMode::enabled() || !self::installed()) {
+        if (!self::installed()) {
             return null;
         }
 
