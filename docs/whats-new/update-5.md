@@ -190,3 +190,20 @@ Changes made after Update 4. Not on the server yet.
 - **Show to:** System Admin
 - **Details:** See how people use the Anysio Assistant in the last 7, 30 or 90 days: the questions asked, the ones it could not answer, the most asked questions, the records it looked up and the tokens used. Click a question to read the full answer. Questions are kept for 90 days.
 - **After picture:** images/update-5/chatbot-stats-after.png
+
+### 22. The Anysio Assistant answers faster and shows where each answer comes from
+- **Category:** General
+- **Type:** Improved
+- **Page or module:** All pages after signing in
+- **Show to:** System Admin, Management User, Tenant, Owner
+- **Details:** Answers now appear word by word while the assistant writes them, and a **Stop** button ends an answer you no longer need. Each answer marks the handbook chapters it used with numbers such as [1]; click a chapter name under the answer to open it. Click the thumbs up or thumbs down under an answer to say whether it helped. Follow-up questions such as "and the deposit?" now find the right chapter. The chat box shows its buttons in English, Chinese or Malay, following your language setting, and keeps your conversation when you move between pages.
+- **Before picture:** images/update-5/anysio-assistant-v2-before.png
+- **After picture:** images/update-5/anysio-assistant-v2-after.png
+
+### 23. See answers people marked not helpful in Chatbot Stats
+- **Category:** General
+- **Type:** Improved
+- **Page or module:** Administration → Chatbot Stats
+- **Show to:** System Admin
+- **Details:** Chatbot Stats now counts the answers marked helpful and not helpful, and lists the questions whose answers were marked not helpful. Click a question to read the answer, then fix or add the handbook chapter it should have used. Handbook chapters you publish or change are now updated in the assistant within a moment of saving.
+- **After picture:** images/update-5/chatbot-stats-not-helpful-after.png

@@ -23,12 +23,13 @@
         </div>
 
         {{-- Headline numbers --}}
-        <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+        <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-7">
             @foreach ([
                 ['Questions', number_format($total), 'asked in this period'],
                 ['People', number_format($askers), 'who asked at least once'],
                 ['Not answered', number_format($unanswered), $unansweredRate.'% found no handbook chapter and used no lookup'],
                 ['Needs data', number_format($needsData), 'needed record data no lookup could give'],
+                ['Not helpful', number_format($notHelpful), 'answers marked not helpful ('.number_format($helpful).' marked helpful)'],
                 ['Record lookups', number_format($lookupCount), 'leases and invoices checked by the chatbot'],
                 ['Tokens', number_format($tokens), 'used by the AI, about '.number_format($tokensPerQuestion).' per question'],
             ] as [$label, $value, $note])
@@ -107,6 +108,32 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @foreach ($needsDataQuestions as $row)
+                            <tr>
+                                <td class="px-5 py-2"><a href="{{ route('admin.chatbot-stats.show', $row['latest_id']) }}" class="text-slate-800 hover:text-indigo-700 hover:underline">{{ $row['question'] }}</a></td>
+                                <td class="px-5 py-2 text-right tabular-nums">{{ $row['times'] }}</td>
+                                <td class="px-5 py-2 text-right tabular-nums">{{ $row['askers'] }}</td>
+                                <td class="px-5 py-2 text-right text-gray-500">{{ $row['last_asked']->format('d M Y, H:i') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </section>
+
+        <section class="mt-6 rounded-xl border border-gray-100 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-sm font-semibold uppercase text-gray-500">Answers marked not helpful</h2>
+                <p class="mt-1 text-xs text-gray-500">The person who asked clicked the thumbs down. Read the answer, then fix or add the handbook chapter it should have used.</p>
+            </div>
+            @if ($notHelpfulQuestions->isEmpty())
+                <p class="px-5 py-4 text-sm text-gray-500">None in this period.</p>
+            @else
+                <table class="w-full divide-y divide-gray-100 text-left text-sm">
+                    <thead class="bg-gray-50 text-xs font-semibold uppercase text-gray-500">
+                        <tr><th class="px-5 py-2">Question</th><th class="px-5 py-2 text-right">Times</th><th class="px-5 py-2 text-right">People</th><th class="px-5 py-2 text-right">Last asked</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach ($notHelpfulQuestions as $row)
                             <tr>
                                 <td class="px-5 py-2"><a href="{{ route('admin.chatbot-stats.show', $row['latest_id']) }}" class="text-slate-800 hover:text-indigo-700 hover:underline">{{ $row['question'] }}</a></td>
                                 <td class="px-5 py-2 text-right tabular-nums">{{ $row['times'] }}</td>

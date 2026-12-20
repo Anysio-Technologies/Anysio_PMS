@@ -44,4 +44,9 @@ return [
         ],
     ],
 
+    // WhatsApp chatbot: tenants' numbers saved without a country code (e.g. 012-...) get this one.
+    'chatbot_whatsapp' => [
+        'country_code' => env('CHATBOT_WHATSAPP_COUNTRY_CODE', '60'),
+    ],
+
 ];

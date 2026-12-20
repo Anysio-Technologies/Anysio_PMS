@@ -1,0 +1,213 @@
+<?php
+
+namespace Tests\Feature;
+
+use Anysio\Chatbot\Contracts\Embedder;
+use Anysio\Chatbot\Models\Document;
+use App\Chatbot\TenantWhatsAppUsers;
+use App\Chatbot\Tools\{ChatbotRecords, FindLeaseTool, InvoiceVoidCheckTool, LeaseBalanceTool};
+use App\Models\{HandbookChapter, Property, User};
+use App\Services\HandbookService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\{DB, Schema};
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/**
+ * The chatbot's PMS side: its record lookups only ever show what the signed-in user may see,
+ * the handbook is synced into the knowledge base when a chapter changes, and WhatsApp finds
+ * tenants by phone.
+ */
+class ChatbotIntegrationTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->assertSame('sqlite', DB::connection()->getDriverName());
+        config(['chatbot.system' => 'pms']);
+
+        Schema::create('users', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('name')->nullable(); $table->string('email')->nullable();
+            $table->string('password')->nullable(); $table->string('role'); $table->text('account_permissions')->nullable();
+            $table->timestamp('email_verified_at')->nullable(); $table->rememberToken(); $table->timestamps();
+        });
+        Schema::create('audit_logs', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('event');
+            $table->string('auditable_type'); $table->string('auditable_id')->nullable(); $table->longText('old_values')->nullable();
+            $table->longText('new_values')->nullable(); $table->string('ip_address')->nullable(); $table->text('user_agent')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('owners', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->timestamps();
+        });
+        Schema::create('tenants', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('phone')->nullable();
+            $table->softDeletes(); $table->timestamps();
+        });
+        Schema::create('properties', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('name'); $table->string('address')->nullable(); $table->timestamps();
+        });
+        Schema::create('units', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('unit_no'); $table->string('property_id')->nullable(); $table->string('address')->nullable(); $table->timestamps();
+        });
+        Schema::create('rooms', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('room_no'); $table->string('unit_id')->nullable(); $table->timestamps();
+        });
+        Schema::create('leases', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('tenant_id')->nullable(); $table->string('leasable_type')->nullable();
+            $table->string('leasable_id')->nullable(); $table->string('status')->default('New'); $table->boolean('is_current')->default(true);
+            $table->date('start_date')->nullable(); $table->date('end_date')->nullable(); $table->string('parent_lease_id')->nullable();
+            $table->string('owner_id')->nullable(); $table->timestamps();
+        });
+        Schema::create('invoices', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('lease_id')->nullable(); $table->string('invoice_no'); $table->string('status');
+            $table->string('type')->nullable(); $table->date('due_date')->nullable(); $table->integer('total_amount')->default(0);
+            $table->integer('amount_paid')->default(0); $table->integer('amount_balance')->default(0); $table->string('user_id')->nullable();
+            $table->string('context')->nullable(); $table->softDeletes(); $table->timestamps();
+        });
+        (require database_path('migrations/2026_12_05_000001_create_handbook_tables.php'))->up();
+        foreach (glob(base_path('vendor/anysio/chatbot/database/migrations/*.php')) as $migration) {
+            (require $migration)->up();
+        }
+
+        foreach (['admin' => 'admin', 'ali' => 'tenant', 'siti' => 'tenant', 'owner' => 'owner'] as $id => $role) {
+            DB::table('users')->insert(['id' => $id, 'name' => ucfirst($id).' Tan', 'role' => $role, 'email_verified_at' => now()]);
+        }
+        DB::table('properties')->insert([['id' => 'p1', 'name' => 'Sunrise Court'], ['id' => 'p2', 'name' => 'Palm Villa']]);
+        DB::table('tenants')->insert([['id' => 't-ali', 'user_id' => 'ali', 'phone' => '012-345 6789'], ['id' => 't-siti', 'user_id' => 'siti', 'phone' => '+60 19 888 7777']]);
+        $this->lease('lease-ali', 't-ali', 'p1');
+        $this->lease('lease-siti', 't-siti', 'p2');
+        DB::table('invoices')->insert([
+            ['id' => 'inv-ali', 'lease_id' => 'lease-ali', 'invoice_no' => 'INV00011', 'status' => 'unpaid', 'total_amount' => 71600, 'amount_balance' => 71600, 'created_at' => now()],
+            ['id' => 'inv-siti', 'lease_id' => 'lease-siti', 'invoice_no' => 'INV00022', 'status' => 'unpaid', 'total_amount' => 50000, 'amount_balance' => 50000, 'created_at' => now()],
+        ]);
+        HandbookService::flush();
+    }
+
+    private function lease(string $id, string $tenant, string $property, string $start = '2026-01-01'): void
+    {
+        DB::table('leases')->insert(['id' => $id, 'tenant_id' => $tenant, 'leasable_type' => Property::class, 'leasable_id' => $property,
+            'start_date' => $start, 'end_date' => '2026-12-31', 'created_at' => now()]);
+    }
+
+    private function as(string $id): static
+    {
+        $this->actingAs(User::findOrFail($id));
+
+        return $this;
+    }
+
+    private function run_(string $tool, array $input, array $context = []): array|string
+    {
+        return app($tool)->run($input, $context);
+    }
+
+    public function test_a_tenant_finds_only_their_own_lease(): void
+    {
+        $this->as('ali');
+
+        $this->assertSame('lease-ali', $this->run_(FindLeaseTool::class, ['query' => 'sunrise'])['matches'][0]['lease_id']);
+        $this->assertSame('lease-ali', $this->run_(FindLeaseTool::class, ['query' => 'INV00011'])['matches'][0]['lease_id']);
+        $this->assertSame('No lease this user may see matches "palm".', $this->run_(FindLeaseTool::class, ['query' => 'palm']));
+        $this->assertSame('No lease this user may see matches "siti".', $this->run_(FindLeaseTool::class, ['query' => 'siti']));
+        $this->assertSame('No lease this user may see matches "inv00022".', $this->run_(FindLeaseTool::class, ['query' => 'INV00022']));
+    }
+
+    public function test_a_tenant_cannot_read_another_tenants_balance_or_invoice(): void
+    {
+        $this->as('ali');
+
+        $this->assertSame(ChatbotRecords::DENIED, $this->run_(LeaseBalanceTool::class, ['lease_id' => 'lease-siti']));
+        $this->assertSame(ChatbotRecords::DENIED, $this->run_(LeaseBalanceTool::class, [], ['lease_id' => 'lease-siti']), 'the page context is only a hint');
+        $this->assertSame(ChatbotRecords::DENIED, $this->run_(InvoiceVoidCheckTool::class, ['invoice_no' => 'INV00022']));
+
+        $own = $this->run_(LeaseBalanceTool::class, ['lease_id' => 'lease-ali']);
+        $this->assertSame('RM 716.00', $own['total_owed']);
+        $this->assertSame('INV00011', $own['open_invoices'][0]['invoice_no']);
+    }
+
+    public function test_an_owner_sees_no_lease_through_the_chatbot(): void
+    {
+        $this->as('owner');
+
+        $this->assertSame(ChatbotRecords::DENIED, $this->run_(LeaseBalanceTool::class, ['lease_id' => 'lease-ali']));
+        $this->assertSame('No lease this user may see matches "sunrise".', $this->run_(FindLeaseTool::class, ['query' => 'sunrise']));
+    }
+
+    public function test_nobody_signed_in_sees_nothing(): void
+    {
+        $this->assertSame(ChatbotRecords::DENIED, $this->run_(LeaseBalanceTool::class, ['lease_id' => 'lease-ali']));
+    }
+
+    public function test_finding_a_lease_is_not_limited_to_the_newest_500(): void
+    {
+        $this->as('admin');
+        DB::table('properties')->insert(['id' => 'p-busy', 'name' => 'Busy Tower']);
+        DB::table('tenants')->insert(['id' => 't-many', 'user_id' => 'siti', 'phone' => '0']);
+        $rows = [];
+        foreach (range(1, 520) as $i) {
+            $rows[] = ['id' => 'lease-new-'.$i, 'tenant_id' => 't-many', 'leasable_type' => Property::class, 'leasable_id' => 'p-busy',
+                'start_date' => '2026-06-01', 'end_date' => '2026-12-31', 'status' => 'New', 'is_current' => true];
+        }
+        foreach (array_chunk($rows, 100) as $chunk) {
+            DB::table('leases')->insert($chunk);
+        }
+        DB::table('leases')->where('id', 'lease-ali')->update(['start_date' => '2020-01-01']);
+
+        $this->assertSame('lease-ali', $this->run_(FindLeaseTool::class, ['query' => 'sunrise'])['matches'][0]['lease_id']);
+    }
+
+    public function test_a_published_chapter_is_synced_with_its_link_and_removed_when_unpublished(): void
+    {
+        config(['chatbot.embeddings.api_key' => 'test-key']);
+        $this->app->instance(Embedder::class, new class implements Embedder
+        {
+            public function embed(array $texts, string $type = 'document'): array
+            {
+                return array_map(fn ($text) => [1.0, (float) strlen($text)], $texts);
+            }
+        });
+
+        $chapter = HandbookChapter::create([
+            'book' => 'staff', 'slug' => 'void-an-invoice', 'title' => 'Void an invoice', 'area' => 'Billing', 'sort_order' => 1,
+            'summary' => 'Cancel an invoice.', 'body' => 'Click **Void**.', 'status' => 'published', 'sections' => [], 'routes' => [],
+        ]);
+        $this->app->terminate();
+
+        $document = Document::where('system', 'pms:staff')->where('source', 'handbook:staff/void-an-invoice')->firstOrFail();
+        $this->assertSame('/handbook/staff/void-an-invoice', $document->metadata['url']);
+
+        $chapter->update(['book' => 'management']);
+        $this->app->terminate();
+        $this->assertFalse(Document::where('system', 'pms:staff')->exists());
+        $this->assertTrue(Document::where('system', 'pms:management')->where('source', 'handbook:management/void-an-invoice')->exists());
+
+        $chapter->update(['status' => 'draft']);
+        $this->app->terminate();
+        $this->assertSame(0, Document::count());
+    }
+
+    public function test_without_an_embeddings_key_saving_a_chapter_calls_nothing(): void
+    {
+        config(['chatbot.embeddings.api_key' => null]);
+        HandbookChapter::create([
+            'book' => 'staff', 'slug' => 'x', 'title' => 'X', 'area' => 'A', 'sort_order' => 1,
+            'summary' => '', 'body' => 'x', 'status' => 'published', 'sections' => [], 'routes' => [],
+        ]);
+        $this->app->terminate();
+
+        $this->assertSame(0, Document::count());
+    }
+
+    public function test_whatsapp_finds_a_tenant_by_phone_in_any_format(): void
+    {
+        $resolver = new TenantWhatsAppUsers;
+
+        $this->assertSame('ali', $resolver->user('60123456789')?->getAuthIdentifier());
+        $this->assertSame('siti', $resolver->user('60198887777')?->getAuthIdentifier());
+        $this->assertNull($resolver->user('60111111111'));
+
+        DB::table('tenants')->insert(['id' => 't-shared', 'user_id' => 'admin', 'phone' => '0123456789']);
+        $this->assertNull($resolver->user('60123456789'), 'a number two users share answers no one');
+    }
+}

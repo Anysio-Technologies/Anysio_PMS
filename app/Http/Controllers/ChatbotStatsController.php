@@ -27,7 +27,7 @@ class ChatbotStatsController extends Controller
         $from = now()->subDays($days - 1)->startOfDay();
 
         $conversations = Conversation::query()->where('created_at', '>=', $from)
-            ->latest('id')->limit(5000)->get(['id', 'user_id', 'question', 'sources', 'tools', 'found_nothing', 'needs_data', 'input_tokens', 'output_tokens', 'created_at']);
+            ->latest('id')->limit(5000)->get(['id', 'user_id', 'question', 'sources', 'tools', 'found_nothing', 'needs_data', 'rating', 'input_tokens', 'output_tokens', 'created_at']);
         $lookups = AuditLog::query()->where('event', 'like', 'chatbot lookup%')->where('created_at', '>=', $from)
             ->get(['event', 'new_values', 'created_at']);
 
@@ -85,6 +85,9 @@ class ChatbotStatsController extends Controller
             'needsData' => $conversations->where('needs_data', true)->count(),
             'unansweredQuestions' => $group($conversations->where('found_nothing', true))->take(20),
             'needsDataQuestions' => $group($conversations->where('needs_data', true))->take(20),
+            'notHelpful' => $conversations->where('rating', -1)->count(),
+            'helpful' => $conversations->where('rating', 1)->count(),
+            'notHelpfulQuestions' => $group($conversations->where('rating', -1))->take(20),
             'recent' => $conversations->take(30),
             'names' => $names,
             'topQuestions' => $group($conversations)->take(10),

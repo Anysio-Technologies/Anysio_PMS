@@ -1,0 +1,266 @@
+[
+  {
+    "question": "How do I add a property, units and rooms?",
+    "expect_sources": [
+      "handbook:staff/add-a-property"
+    ]
+  },
+  {
+    "question": "How do I add a tenant?",
+    "expect_sources": [
+      "handbook:staff/add-a-tenant"
+    ]
+  },
+  {
+    "question": "How do I add an owner?",
+    "expect_sources": [
+      "handbook:staff/add-an-owner"
+    ]
+  },
+  {
+    "question": "How do I ask the Anysio Assistant?",
+    "expect_sources": [
+      "handbook:staff/ask-the-assistant"
+    ]
+  },
+  {
+    "question": "What is invoices on a lease?",
+    "expect_sources": [
+      "handbook:staff/bill-a-lease"
+    ]
+  },
+  {
+    "question": "How do I bill owners automatically?",
+    "expect_sources": [
+      "handbook:staff/bill-owners-automatically"
+    ]
+  },
+  {
+    "question": "How do I bulk edit owners?",
+    "expect_sources": [
+      "handbook:staff/bulk-edit-owners"
+    ]
+  },
+  {
+    "question": "How do I bulk edit properties, units and rooms?",
+    "expect_sources": [
+      "handbook:staff/bulk-edit-properties"
+    ]
+  },
+  {
+    "question": "How do I bulk edit tenants?",
+    "expect_sources": [
+      "handbook:staff/bulk-edit-tenants"
+    ]
+  },
+  {
+    "question": "How do I cancel a lease?",
+    "expect_sources": [
+      "handbook:staff/cancel-a-lease"
+    ]
+  },
+  {
+    "question": "How do I check and adjust a water charge?",
+    "expect_sources": [
+      "handbook:staff/check-a-water-charge"
+    ]
+  },
+  {
+    "question": "How do I check the chatbot stats?",
+    "expect_sources": [
+      "handbook:staff/check-chatbot-stats"
+    ]
+  },
+  {
+    "question": "How do I check out a tenant?",
+    "expect_sources": [
+      "handbook:staff/check-out-a-tenant"
+    ]
+  },
+  {
+    "question": "How do I create a lease?",
+    "expect_sources": [
+      "handbook:staff/create-a-lease"
+    ]
+  },
+  {
+    "question": "How do I create and follow a work order?",
+    "expect_sources": [
+      "handbook:staff/create-a-work-order"
+    ]
+  },
+  {
+    "question": "How do I enter water meter readings?",
+    "expect_sources": [
+      "handbook:staff/enter-water-meter-readings"
+    ]
+  },
+  {
+    "question": "How do I find and check invoices?",
+    "expect_sources": [
+      "handbook:staff/find-an-invoice"
+    ]
+  },
+  {
+    "question": "How do I find and open a lease?",
+    "expect_sources": [
+      "handbook:staff/find-and-open-a-lease"
+    ]
+  },
+  {
+    "question": "How do I generate water invoices?",
+    "expect_sources": [
+      "handbook:staff/generate-water-invoices"
+    ]
+  },
+  {
+    "question": "How do I manage document templates?",
+    "expect_sources": [
+      "handbook:staff/manage-agreement-templates"
+    ]
+  },
+  {
+    "question": "How do I add and manage staff?",
+    "expect_sources": [
+      "handbook:staff/manage-staff"
+    ]
+  },
+  {
+    "question": "How do I manage the asset library?",
+    "expect_sources": [
+      "handbook:staff/manage-the-asset-library"
+    ]
+  },
+  {
+    "question": "What is modify a lease?",
+    "expect_sources": [
+      "handbook:staff/modify-lease-charges"
+    ]
+  },
+  {
+    "question": "What is publish release notes?",
+    "expect_sources": [
+      "handbook:staff/publish-release-notes"
+    ]
+  },
+  {
+    "question": "How do I record a payment?",
+    "expect_sources": [
+      "handbook:staff/record-a-payment"
+    ]
+  },
+  {
+    "question": "How do I renew a lease?",
+    "expect_sources": [
+      "handbook:staff/renew-a-lease"
+    ]
+  },
+  {
+    "question": "How do I reply to a service request?",
+    "expect_sources": [
+      "handbook:staff/reply-to-a-service-request"
+    ]
+  },
+  {
+    "question": "How do I see what's new in Anysio?",
+    "expect_sources": [
+      "handbook:staff/see-whats-new"
+    ]
+  },
+  {
+    "question": "How do I set up a water meter?",
+    "expect_sources": [
+      "handbook:staff/set-up-a-water-meter"
+    ]
+  },
+  {
+    "question": "How do I set up fee types?",
+    "expect_sources": [
+      "handbook:staff/set-up-fee-types"
+    ]
+  },
+  {
+    "question": "How do I set up staff roles?",
+    "expect_sources": [
+      "handbook:staff/set-up-staff-roles"
+    ]
+  },
+  {
+    "question": "How do I set up water tariffs?",
+    "expect_sources": [
+      "handbook:staff/set-up-water-tariffs"
+    ]
+  },
+  {
+    "question": "What is show road numbers on leases?",
+    "expect_sources": [
+      "handbook:staff/show-road-numbers-on-leases"
+    ]
+  },
+  {
+    "question": "What is show road (Jalan) numbers with unit numbers?",
+    "expect_sources": [
+      "handbook:staff/show-road-numbers"
+    ]
+  },
+  {
+    "question": "How do I update properties, units and rooms?",
+    "expect_sources": [
+      "handbook:staff/update-a-property"
+    ]
+  },
+  {
+    "question": "How do I find and update an owner?",
+    "expect_sources": [
+      "handbook:staff/update-owner-details"
+    ]
+  },
+  {
+    "question": "How do I find and update a tenant?",
+    "expect_sources": [
+      "handbook:staff/update-tenant-details"
+    ]
+  },
+  {
+    "question": "How do I update your profile and password?",
+    "expect_sources": [
+      "handbook:staff/update-your-profile"
+    ]
+  },
+  {
+    "question": "How do I upload a stamping certificate?",
+    "expect_sources": [
+      "handbook:staff/upload-a-stamping-certificate"
+    ]
+  },
+  {
+    "question": "How do I use the dashboard?",
+    "expect_sources": [
+      "handbook:staff/use-the-dashboard"
+    ]
+  },
+  {
+    "question": "How do I use the handbook?",
+    "expect_sources": [
+      "handbook:staff/use-the-handbook"
+    ]
+  },
+  {
+    "question": "How do I void an invoice?",
+    "expect_sources": [
+      "handbook:staff/void-an-invoice"
+    ]
+  },
+  {
+    "question": "What is walk a building and photograph water meters (Walk Round)?",
+    "expect_sources": [
+      "handbook:staff/walk-round-water-meters"
+    ]
+  },
+  {
+    "question": "How do I write handbook chapters?",
+    "expect_sources": [
+      "handbook:staff/write-handbook-chapters"
+    ]
+  }
+]

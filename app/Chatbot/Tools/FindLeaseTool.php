@@ -3,7 +3,8 @@
 namespace App\Chatbot\Tools;
 
 use Anysio\Chatbot\Contracts\Tool;
-use App\Models\Invoice;
+use App\Models\{Property, Room, Unit};
+use App\Services\LeasableDisplayService;
 
 class FindLeaseTool implements Tool
 {
@@ -35,12 +36,18 @@ class FindLeaseTool implements Tool
         $query = mb_strtolower(trim((string) ($input['query'] ?? '')));
         if (mb_strlen($query) < 2) return 'Give at least 2 characters to search for.';
 
-        $byInvoice = $this->records->invoices()->where('invoice_no', $query)->whereNotNull('lease_id')->pluck('lease_id');
-        $matches = $this->records->leases()->with(['tenant.user', 'leasable'])->latest('start_date')->limit(500)->get()
-            ->filter(fn ($lease) => $byInvoice->contains($lease->id)
-                || str_contains(mb_strtolower((string) $lease->tenant?->user?->name), $query)
-                || str_contains(mb_strtolower((string) $lease->leasable_name), $query))
-            ->take(5)
+        // Searched in the database over every lease the user may see (no cap on how many there are).
+        $like = '%'.addcslashes($query, '%_\\').'%';
+        $byInvoice = $this->records->invoices()->whereRaw('UPPER(invoice_no) = ?', [mb_strtoupper($query)])->whereNotNull('lease_id')->select('lease_id');
+
+        $matches = $this->records->leases()->with(['tenant.user', 'leasable'])
+            ->where(fn ($leases) => $leases->whereIn('leases.id', $byInvoice)
+                ->orWhereHas('tenant.user', fn ($user) => $user->whereRaw('LOWER(name) LIKE ?', [$like]))
+                ->orWhereHasMorph('leasable', [Property::class, Unit::class, Room::class], fn ($place, $type) => $place
+                    ->whereRaw('LOWER('.LeasableDisplayService::nameColumn(LeasableDisplayService::placeType(new $type)).') LIKE ?', [$like])))
+            ->latest('start_date')
+            ->limit(5)
+            ->get()
             ->map(fn ($lease) => ChatbotRecords::leaseSummary($lease))
             ->values()
             ->all();

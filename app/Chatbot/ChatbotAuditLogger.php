@@ -2,6 +2,7 @@
 
 namespace App\Chatbot;
 
+use Anysio\Chatbot\Events\AnswerRated;
 use Anysio\Chatbot\Events\QuestionAnswered;
 use Anysio\Chatbot\Events\ToolCalled;
 use Anysio\Chatbot\Models\Conversation;
@@ -32,6 +33,12 @@ class ChatbotAuditLogger
                 'chapters' => array_values(array_unique(array_column($event->sources, 'title'))),
                 'searched' => $event->system,
             ]);
+    }
+
+    public function answerRated(AnswerRated $event): void
+    {
+        $this->write($event->userId, $event->rating === 'up' ? 'chatbot answer helpful' : 'chatbot answer not helpful',
+            Conversation::class, $event->conversationId, ['conversation_id' => $event->conversationId]);
     }
 
     public function toolCalled(ToolCalled $event): void
