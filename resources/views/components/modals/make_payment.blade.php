@@ -46,7 +46,9 @@
                 <div class="p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
                     <div>
                         <h3 class="text-xl font-black text-slate-800">{{ ($invoice?->type ?? null) === \App\Models\Invoice::TYPE_SMART_SCAN ? __('Smart Scan Payment') : (($dismissible ?? false) ? __('Advance Payment') : __('Subscription Payment')) }}</h3>
-                        @if($dismissible ?? false)
+                        @if(($invoice?->type ?? null) === \App\Models\Invoice::TYPE_SMART_SCAN)
+                            <p class="mt-1 text-sm text-slate-500">{{ __('Smart Scan turns on once this invoice is paid and approved.') }}</p>
+                        @elseif($dismissible ?? false)
                             <p class="mt-1 text-sm text-slate-500">{{ __('Make an advance payment before your subscription expires on :date.', ['date' => $userMgmt->end_date->format('d/m/Y')]) }}</p>
                         @endif
                         <p class="text-xs text-slate-500 mt-1 uppercase tracking-widest font-bold">Invoice: <span
