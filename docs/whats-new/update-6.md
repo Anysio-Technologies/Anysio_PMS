@@ -42,3 +42,12 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** You can now take a photo out of a reading and type the number instead. Click the meter's line to open its details, then click **Remove Photo and Type**. The same button is in the **Walk Round** review window. The photo does not come back when you open the page again, and an invoiced reading keeps its photo. Also fixed: using the same photo in two rows stopped all readings from being saved. A photo now moves to the row where you last used it.
 - **Before picture:** images/update-6/remove-meter-photo-before.png
 - **After picture:** images/update-6/remove-meter-photo-after.png
+
+### 5. Use a new water tariff for readings already saved
+- **Category:** Water & Utilities
+- **Type:** Improved
+- **Page or module:** Utilities (Water Reading Entry, Preview Invoices)
+- **Show to:** Management User
+- **Details:** Saved readings keep the tariff they were saved with, so a tariff you set afterwards did not show in **Preview Invoices**. The page and the preview now tell you how many saved readings still use an earlier tariff. Click **Recalculate** to use the current one for all of them. The readings and their dates stay the same, and invoices already generated do not change.
+- **Before picture:** images/update-6/water-tariff-recalculate-before.png
+- **After picture:** images/update-6/water-tariff-recalculate-after.png
