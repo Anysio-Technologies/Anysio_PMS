@@ -40,7 +40,6 @@
         ]),
         $group('Administration', [
             $link('Audit Log', 'admin.audit.index', $can('super-admin'), request()->routeIs('admin.audit.*')),
-            $link('Chatbot Stats', 'admin.chatbot-stats.index', $can('super-admin'), request()->routeIs('admin.chatbot-stats.*')),
             $link('Handbook Chapters', 'admin.handbook-chapters.index', $can('super-admin'), request()->routeIs('admin.handbook-chapters.*')),
             $link('Release Notes', 'admin.releases.index', $can('super-admin'), request()->routeIs('admin.releases.*')),
         ]),
