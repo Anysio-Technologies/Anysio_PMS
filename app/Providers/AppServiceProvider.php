@@ -20,16 +20,20 @@ class AppServiceProvider extends ServiceProvider
         if (file_exists(app_path('Helpers/functions.php'))) {
             require_once app_path('Helpers/functions.php');
         }
-        // Chatbot answers only from the handbook books the user may read (local, see app/Chatbot).
-        $this->app->singleton(\Anysio\Chatbot\Contracts\VectorStore::class, \App\Chatbot\BookScopedVectorStore::class);
+        // Chatbot answers only from the handbook books the user may read (local, see app/Chatbot);
+        // the package searches several books at once ("pms:staff,pms:management") since 0.5.
         $this->app->singleton(\Anysio\Chatbot\Chatbot::class, \App\Chatbot\HandbookChatbot::class);
-        // Read-only lookups the chatbot may call; each checks the user's access (local, see app/Chatbot/Tools).
+        // WhatsApp (off until CHATBOT_WHATSAPP is set): only tenants, found by their phone number.
+        $this->app->singleton(\Anysio\Chatbot\Contracts\WhatsAppUserResolver::class, \App\Chatbot\TenantWhatsAppUsers::class);
+        // The tools the chatbot may call, without those switched off on Administration > Chatbot Tools
+        // (local, see app/Chatbot/ChatbotTools.php). Each checks the user's access itself.
         $this->app->afterResolving(\Anysio\Chatbot\ToolRegistry::class, function (\Anysio\Chatbot\ToolRegistry $tools) {
-            foreach ([\App\Chatbot\Tools\FindLeaseTool::class, \App\Chatbot\Tools\LeaseDepositTool::class,
-                \App\Chatbot\Tools\InvoiceVoidCheckTool::class, \App\Chatbot\Tools\LeaseBalanceTool::class] as $tool) {
+            foreach ($this->app->make(\App\Chatbot\ChatbotTools::class)->enabled() as $tool) {
                 $tools->register($tool);
             }
         });
+        // Lookups and form fills per company and month (local, see app/Chatbot/ChatbotAllowance.php).
+        $this->app->bind(\Anysio\Chatbot\Contracts\ToolAllowance::class, \App\Chatbot\ChatbotAllowance::class);
         // Remembers place managers and their display setting for one request.
         $this->app->scoped(\App\Services\LeasableDisplayService::class);
     }
@@ -39,9 +43,32 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // What to tell users who send these photos to the chatbot.
+        config(['chatbot.images.notes' => 'The reading of a meter (water or electricity) is the number on its own display or dials, also when that is 0. '
+            .'A number on a sticker or label is not the current reading: a meter-change sticker (No. Meter Lama, No. Meter Baru, Bacaan) usually shows the last reading of the old meter. '
+            .'For a water meter, say what you read is only a rough reading and that readings are saved on the '
+            .'water meter readings page, where Smart Scan (a paid add-on) reads the photo more exactly. For a receipt, payments are recorded on the invoice. '
+            .'For damage, a tenant reports it as a maintenance request and staff record it under maintenance.']);
         // Chatbot questions and data lookups go into the audit log (local, see app/Chatbot/ChatbotAuditLogger.php).
         \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\QuestionAnswered::class, [\App\Chatbot\ChatbotAuditLogger::class, 'questionAnswered']);
+        \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\QuestionAnswered::class, [\App\Chatbot\ChatbotAllowance::class, 'questionAnswered']);
         \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\ToolCalled::class, [\App\Chatbot\ChatbotAuditLogger::class, 'toolCalled']);
+        \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\AnswerRated::class, [\App\Chatbot\ChatbotAuditLogger::class, 'answerRated']);
+        // A chapter saved, deleted or restored is synced into the chatbot after the response (no wait for the editor).
+        foreach (['saved', 'deleted', 'restored'] as $event) {
+            \App\Models\HandbookChapter::$event(function (\App\Models\HandbookChapter $chapter) {
+                if (blank(config('chatbot.embeddings.api_key'))) {
+                    return;
+                }
+                $done = false;
+                app()->terminating(function () use ($chapter, &$done) {
+                    if (! $done) {
+                        $done = true;
+                        rescue(fn () => app(\App\Chatbot\HandbookChatbotSync::class)->sync($chapter));
+                    }
+                });
+            });
+        }
 
         \Illuminate\Support\Facades\RateLimiter::for('webpush-manage', fn (\Illuminate\Http\Request $request) =>
             \Illuminate\Cache\RateLimiting\Limit::perMinute(30)->by((string) $request->user()?->id));

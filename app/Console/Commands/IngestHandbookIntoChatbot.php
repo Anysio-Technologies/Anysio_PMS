@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Anysio\Chatbot\KnowledgeBase;
 use Anysio\Chatbot\Models\Document;
 use App\Chatbot\HandbookChatbot;
+use App\Chatbot\HandbookChatbotSync;
 use App\Enums\HandbookBook;
 use App\Models\HandbookChapter;
 use Illuminate\Console\Command;
@@ -16,17 +17,14 @@ class IngestHandbookIntoChatbot extends Command
 
     protected $description = 'Sync published handbook chapters into the chatbot knowledge base';
 
-    public function handle(KnowledgeBase $knowledge): int
+    public function handle(KnowledgeBase $knowledge, HandbookChatbotSync $sync): int
     {
         $kept = [];
 
         foreach (HandbookChapter::published()->orderBy('book')->orderBy('sort_order')->get() as $chapter) {
             $system = HandbookChatbot::systemOf($chapter->book);
-            $source = 'handbook:'.$chapter->key();
-            $title = $chapter->book->label().' › '.$chapter->title;
-            $text = "# {$chapter->title}\n\n".trim((string) $chapter->summary)."\n\n".$chapter->body;
-
-            $chunks = $knowledge->add($source, $title, $text, ['chapter_id' => $chapter->id, 'routes' => $chapter->routes], $system);
+            $source = HandbookChatbotSync::source($chapter);
+            $chunks = $sync->put($chapter);
             $kept[$system][] = $source;
             $this->line("{$system}  {$source}: {$chunks} chunks");
         }

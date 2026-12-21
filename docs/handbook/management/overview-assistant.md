@@ -19,8 +19,12 @@ The **Anysio Assistant** is a chat box on the pages of Anysio. Users open it wit
 
 ## Rules
 
-- It only reads. It can't create, change, void or pay anything.
+- It can look up records and can fill in the **Create Tenant** form for a user to check. It never saves, changes, voids or pays anything by itself: the user presses **Save Tenant**.
+- It fills in a form only for users whose role may create tenants. IC, passport and bank details are always typed by the user.
+- The super admin can switch each of these off in [Chatbot Tools](handbook:staff/manage-chatbot-tools).
 - Each user can ask 50 questions a day, unless your system uses another limit.
+- Each company has a number of lookups, photos and form fills a month, 300 unless the super admin set another number. After that the assistant only answers from the handbook until the 1st of the next month.
+- Users can send a photo, such as a receipt or an error screenshot. The AI reads it, and Anysio keeps what it read but not the photo. It doesn't read IC or passport details.
 - Answers are written by AI and can be wrong. Check amounts on the page before acting on them.
 
 ## Privacy

@@ -2,9 +2,12 @@
 
 namespace App\Chatbot;
 
+use Anysio\Chatbot\Events\AnswerRated;
 use Anysio\Chatbot\Events\QuestionAnswered;
 use Anysio\Chatbot\Events\ToolCalled;
+use Anysio\Chatbot\FormTool;
 use Anysio\Chatbot\Models\Conversation;
+use Anysio\Chatbot\ToolRegistry;
 use App\Models\AuditLog;
 use App\Models\Invoice;
 use App\Models\Lease;
@@ -31,16 +34,26 @@ class ChatbotAuditLogger
                 'answered_from' => $event->foundNothing() ? 'no matching handbook chapter' : 'handbook',
                 'chapters' => array_values(array_unique(array_column($event->sources, 'title'))),
                 'searched' => $event->system,
-            ]);
+            ] + ($event->readImage ? ['photo' => true] : []));
+    }
+
+    public function answerRated(AnswerRated $event): void
+    {
+        $this->write($event->userId, $event->rating === 'up' ? 'chatbot answer helpful' : 'chatbot answer not helpful',
+            Conversation::class, $event->conversationId, ['conversation_id' => $event->conversationId]);
     }
 
     public function toolCalled(ToolCalled $event): void
     {
         [$type, $id] = $this->record($event);
 
-        $this->write($event->userId, $event->succeeded ? 'chatbot lookup' : 'chatbot lookup failed', $type, $id, [
+        $form = app(ToolRegistry::class)->find($event->tool) instanceof FormTool;
+        $done = $form ? 'chatbot form prepared' : 'chatbot lookup';
+
+        $this->write($event->userId, $event->succeeded ? $done : $done.' failed', $type, $id, [
             'tool' => $event->tool,
-            'input' => $event->input,
+            // Audit rows are kept for good, so a prepared form logs which fields, not the person's details.
+            'input' => $form ? array_keys($event->input) : $event->input,
             'page' => $event->context,
         ]);
     }

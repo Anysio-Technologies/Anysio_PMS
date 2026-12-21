@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1971265676a137f9ab6085aa77b9f817",
+    "content-hash": "6c29c1ab1b6c82b371c1ca23a1283a0b",
     "packages": [
         {
             "name": "anthropic-ai/sdk",
@@ -73,11 +73,11 @@
         },
         {
             "name": "anysio/chatbot",
-            "version": "0.3.1",
+            "version": "0.7.0",
             "dist": {
                 "type": "path",
                 "url": "../Anysio-RAG-Chatbot",
-                "reference": "184d5934ac99b3a02770c02c7bcc161e1e300930"
+                "reference": "a6d8d2f12b3c7329196439d20fc2185628a2d6c2"
             },
             "require": {
                 "illuminate/console": "^11.0|^12.0|^13.0",

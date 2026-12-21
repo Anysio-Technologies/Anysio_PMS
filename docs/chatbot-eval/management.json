@@ -1,0 +1,98 @@
+[
+  {
+    "question": "What is Anysio Assistant overview?",
+    "expect_sources": [
+      "handbook:management/overview-assistant"
+    ]
+  },
+  {
+    "question": "What is dashboard overview?",
+    "expect_sources": [
+      "handbook:management/overview-dashboard"
+    ]
+  },
+  {
+    "question": "What is handbook overview?",
+    "expect_sources": [
+      "handbook:management/overview-handbook"
+    ]
+  },
+  {
+    "question": "What is invoices overview?",
+    "expect_sources": [
+      "handbook:management/overview-invoices"
+    ]
+  },
+  {
+    "question": "What is leases overview?",
+    "expect_sources": [
+      "handbook:management/overview-leases"
+    ]
+  },
+  {
+    "question": "What is maintenance overview?",
+    "expect_sources": [
+      "handbook:management/overview-maintenance"
+    ]
+  },
+  {
+    "question": "What is owner portal overview?",
+    "expect_sources": [
+      "handbook:management/overview-owner-portal"
+    ]
+  },
+  {
+    "question": "What is owners overview?",
+    "expect_sources": [
+      "handbook:management/overview-owners"
+    ]
+  },
+  {
+    "question": "What is properties overview?",
+    "expect_sources": [
+      "handbook:management/overview-properties"
+    ]
+  },
+  {
+    "question": "What is service requests overview?",
+    "expect_sources": [
+      "handbook:management/overview-service-requests"
+    ]
+  },
+  {
+    "question": "What is settings overview?",
+    "expect_sources": [
+      "handbook:management/overview-settings"
+    ]
+  },
+  {
+    "question": "What is staff overview?",
+    "expect_sources": [
+      "handbook:management/overview-staff"
+    ]
+  },
+  {
+    "question": "What is tenants overview?",
+    "expect_sources": [
+      "handbook:management/overview-tenants"
+    ]
+  },
+  {
+    "question": "What is utilities overview?",
+    "expect_sources": [
+      "handbook:management/overview-utilities"
+    ]
+  },
+  {
+    "question": "What is what's New overview?",
+    "expect_sources": [
+      "handbook:management/overview-whats-new"
+    ]
+  },
+  {
+    "question": "What is staff role permissions explained?",
+    "expect_sources": [
+      "handbook:management/staff-role-permissions"
+    ]
+  }
+]

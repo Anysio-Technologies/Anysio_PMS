@@ -1,0 +1,38 @@
+[
+  {
+    "question": "How do I ask the Anysio Assistant?",
+    "expect_sources": [
+      "handbook:owner/ask-the-assistant"
+    ]
+  },
+  {
+    "question": "How do I check and pay your invoices?",
+    "expect_sources": [
+      "handbook:owner/pay-your-invoices"
+    ]
+  },
+  {
+    "question": "How do I see what's new?",
+    "expect_sources": [
+      "handbook:owner/see-whats-new"
+    ]
+  },
+  {
+    "question": "How do I see your places and tenants?",
+    "expect_sources": [
+      "handbook:owner/see-your-places"
+    ]
+  },
+  {
+    "question": "How do I update your account and password?",
+    "expect_sources": [
+      "handbook:owner/update-your-account"
+    ]
+  },
+  {
+    "question": "What is your dashboard?",
+    "expect_sources": [
+      "handbook:owner/use-your-dashboard"
+    ]
+  }
+]

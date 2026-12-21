@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Anysio\Chatbot\Models\Conversation;
+use App\Chatbot\ChatbotTools;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class ChatbotStatsController extends Controller
         $from = now()->subDays($days - 1)->startOfDay();
 
         $conversations = Conversation::query()->where('created_at', '>=', $from)
-            ->latest('id')->limit(5000)->get(['id', 'user_id', 'question', 'sources', 'tools', 'found_nothing', 'needs_data', 'input_tokens', 'output_tokens', 'created_at']);
+            ->latest('id')->limit(5000)->get(['id', 'user_id', 'question', 'sources', 'tools', 'found_nothing', 'needs_data', 'rating', 'input_tokens', 'output_tokens', 'created_at']);
         $lookups = AuditLog::query()->where('event', 'like', 'chatbot lookup%')->where('created_at', '>=', $from)
             ->get(['event', 'new_values', 'created_at']);
 
@@ -50,10 +51,11 @@ class ChatbotStatsController extends Controller
         }
         arsort($chapters);
 
+        $labels = ChatbotTools::labels();
         $tools = $lookups->groupBy(fn ($log) => $log->new_values['tool'] ?? 'unknown')
             ->map(fn ($logs, $tool) => [
                 'tool' => $tool,
-                'label' => self::TOOL_LABELS[$tool] ?? $tool,
+                'label' => $labels[$tool] ?? $tool,
                 'times' => $logs->count(),
                 'failed' => $logs->where('event', 'chatbot lookup failed')->count(),
             ])
@@ -85,6 +87,9 @@ class ChatbotStatsController extends Controller
             'needsData' => $conversations->where('needs_data', true)->count(),
             'unansweredQuestions' => $group($conversations->where('found_nothing', true))->take(20),
             'needsDataQuestions' => $group($conversations->where('needs_data', true))->take(20),
+            'notHelpful' => $conversations->where('rating', -1)->count(),
+            'helpful' => $conversations->where('rating', 1)->count(),
+            'notHelpfulQuestions' => $group($conversations->where('rating', -1))->take(20),
             'recent' => $conversations->take(30),
             'names' => $names,
             'topQuestions' => $group($conversations)->take(10),
@@ -106,15 +111,8 @@ class ChatbotStatsController extends Controller
         return view('adminSide.chatbotStats.show', [
             'conversation' => $conversation,
             'asker' => $conversation->user_id ? User::find($conversation->user_id) : null,
-            'toolLabels' => self::TOOL_LABELS,
+            'toolLabels' => ChatbotTools::labels(),
             'deletedOn' => $conversation->created_at->copy()->addDays((int) config('chatbot.history.retention_days', 90)),
         ]);
     }
-
-    public const TOOL_LABELS = [
-        'find_lease' => 'Find a lease',
-        'lease_deposit' => 'Lease deposit',
-        'invoice_void_check' => 'Can this invoice be voided',
-        'lease_balance' => 'Amount owed on a lease',
-    ];
 }

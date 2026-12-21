@@ -20,7 +20,7 @@ class NavigationMenuTest extends TestCase
                 ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Service Requests', 'Maintenance', 'Handbook'],
                 ['People', 'Billing', 'Operations'],
             ],
-            'platform admin' => [['super-admin', 'read-handbook'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Users', 'Packages', 'Audit Log', 'Handbook Chapters', 'Release Notes', 'Handbook'], ['People', 'Billing', 'Administration']],
+            'platform admin' => [['super-admin', 'read-handbook'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Users', 'Packages', 'Audit Log', 'Chatbot Stats', 'Chatbot Tools', 'Handbook Chapters', 'Release Notes', 'Handbook'], ['People', 'Billing', 'Administration']],
             'restricted staff' => [['staff.tab', 'utilities.tab', 'read-handbook'], ['Staff', 'Utilities', 'Handbook'], ['People', 'Billing']],
             'maintenance without view' => [['maintenance.tab', 'read-handbook'], ['Handbook'], []],
             'maintenance only' => [['maintenance.tab', 'maintenance.view', 'read-handbook'], ['Maintenance', 'Handbook'], ['Operations']],

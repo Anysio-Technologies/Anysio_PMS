@@ -19,6 +19,8 @@ To add many tenants at once, use [Bulk edit tenants](handbook:staff/bulk-edit-te
 1. In the top menu, open **People → Tenants**.
 2. Click **Add New Tenant**.
 
+Or ask the [Anysio Assistant](handbook:staff/ask-the-assistant), for example "Add a tenant Ali bin Abu, phone 012-345 6789". Click **Start** under its answer: it opens the form and fills in what you said, marked in colour. Click **Undo** to clear it. Check everything, type the IC, passport and bank details yourself, then click **Save Tenant**.
+
 ## Tenant details
 
 1. Choose the **Tenant Type**: **Individual** or **Corporate**.

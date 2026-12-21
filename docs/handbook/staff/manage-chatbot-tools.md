@@ -1,0 +1,37 @@
+---
+book: staff
+slug: manage-chatbot-tools
+title: Manage the chatbot tools
+area: Administration
+sort_order: 725
+status: published
+summary: See what the Anysio Assistant can do besides answering from the handbook, and switch each tool on or off, and set how many lookups each company has a month. Super admin only.
+sections:
+  - see-the-tools: admin.chatbot-tools.index
+---
+
+A **tool** is one thing the [Anysio Assistant](handbook:staff/ask-the-assistant) can do besides answering from the handbook. Only the super admin can open **Chatbot Tools**.
+
+## See the tools
+
+1. Open **Administration → Chatbot Tools**.
+2. Each tool shows what it does, an example question, who can use it and how often it was used in the last 30 days.
+   - **Fill in a form**: the assistant opens the page and fills in what the user said. The user checks and saves.
+   - **Look up records**: the assistant reads records the user may already see.
+
+## Switch a tool on or off
+
+Click the switch next to the tool. It applies at once to everyone. When a tool is off, the assistant only explains how to do it from the handbook.
+
+## Set the monthly allowance
+
+Each company has a number of **lookups, photos and form fills** a month. A question that uses a tool or has a photo counts as one. Staff, owners and tenants share their company's number.
+
+1. Under **Monthly allowance**, type the number for every company and click **Save**.
+2. To give one company its own number, choose the company, type the number and click **Save**. Leave the number empty to put it back on the number for every company.
+
+The table shows how many each company used this month. When a company has used up its number, the assistant still answers from the handbook and says when lookups start again: on the 1st of the next month. Platform admins have no limit.
+
+## New tools
+
+New tools are added by the developer and then appear on this page.

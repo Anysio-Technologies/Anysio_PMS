@@ -14,6 +14,10 @@
                 <section class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
                     <h2 class="text-xs font-semibold uppercase text-gray-500">Question</h2>
                     <p class="mt-2 whitespace-pre-line text-slate-900">{{ $conversation->question }}</p>
+                    @if ($conversation->image_text)
+                        <p class="mt-3 text-xs font-semibold uppercase text-gray-500">What the photo showed</p>
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-700">{{ $conversation->image_text }}</p>
+                    @endif
                 </section>
                 <section class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
                     <h2 class="text-xs font-semibold uppercase text-gray-500">Answer the chatbot gave</h2>
