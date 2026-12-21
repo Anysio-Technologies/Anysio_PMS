@@ -3,7 +3,7 @@
 Changes made after Update 4. Not on the server yet.
 
 **Title:** Owner invoices for maintenance, and Smart Scan for water meters and rent receipts
-**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later. With the Smart Scan add-on, water readings can be filled from meter photos, and payments from tenants' receipts. The new Anysio Assistant answers questions on any page.
+**Summary:** Maintenance paid by the owner now creates an owner invoice, and a completed job without an invoice can be invoiced later. With the Smart Scan add-on, water readings can be filled from meter photos, and payments from tenants' receipts.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -173,20 +173,3 @@ Changes made after Update 4. Not on the server yet.
 - **Details:** Jobs that have been invoiced now show an **Invoice** button in the **Actions** column. Click it to open the invoice in the preview window, the same as on the lease page, and print it if you need to. Once a payment is recorded, a **Receipt** button shows too (**Receipt 1**, **Receipt 2** and so on when the invoice was paid in parts). You need the **View Invoice** and **View Receipt** permissions.
 - **Before picture:** images/update-5/maintenance-invoice-receipt-before.png
 - **After picture:** images/update-5/maintenance-invoice-receipt-after.png
-
-### 20. Ask the Anysio Assistant
-- **Category:** General
-- **Type:** New
-- **Page or module:** All pages after signing in
-- **Show to:** System Admin, Management User, Tenant, Owner
-- **Details:** A new chat box, the **Anysio Assistant**, answers your questions about Anysio. Click the round chat button at the bottom right, type your question and click **Send**. It answers from the handbook chapters you may read. Management users and tenants can also ask what is still owed on a lease or about its deposit; it only finds records you may see. It can't change anything for you. You can ask 50 questions a day, unless your system uses another limit. Answers come from AI, so check important amounts on the page.
-- **Before picture:** images/update-5/anysio-assistant-before.png
-- **After picture:** images/update-5/anysio-assistant-after.png
-
-### 21. Chatbot Stats
-- **Category:** General
-- **Type:** New
-- **Page or module:** Administration → Chatbot Stats
-- **Show to:** System Admin
-- **Details:** See how people use the Anysio Assistant in the last 7, 30 or 90 days: the questions asked, the ones it could not answer, the most asked questions, the records it looked up and the tokens used. Click a question to read the full answer. Questions are kept for 90 days.
-- **After picture:** images/update-5/chatbot-stats-after.png

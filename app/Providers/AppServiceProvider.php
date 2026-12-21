@@ -20,16 +20,6 @@ class AppServiceProvider extends ServiceProvider
         if (file_exists(app_path('Helpers/functions.php'))) {
             require_once app_path('Helpers/functions.php');
         }
-        // Chatbot answers only from the handbook books the user may read (local, see app/Chatbot).
-        $this->app->singleton(\Anysio\Chatbot\Contracts\VectorStore::class, \App\Chatbot\BookScopedVectorStore::class);
-        $this->app->singleton(\Anysio\Chatbot\Chatbot::class, \App\Chatbot\HandbookChatbot::class);
-        // Read-only lookups the chatbot may call; each checks the user's access (local, see app/Chatbot/Tools).
-        $this->app->afterResolving(\Anysio\Chatbot\ToolRegistry::class, function (\Anysio\Chatbot\ToolRegistry $tools) {
-            foreach ([\App\Chatbot\Tools\FindLeaseTool::class, \App\Chatbot\Tools\LeaseDepositTool::class,
-                \App\Chatbot\Tools\InvoiceVoidCheckTool::class, \App\Chatbot\Tools\LeaseBalanceTool::class] as $tool) {
-                $tools->register($tool);
-            }
-        });
         // Remembers place managers and their display setting for one request.
         $this->app->scoped(\App\Services\LeasableDisplayService::class);
     }
@@ -39,10 +29,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Chatbot questions and data lookups go into the audit log (local, see app/Chatbot/ChatbotAuditLogger.php).
-        \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\QuestionAnswered::class, [\App\Chatbot\ChatbotAuditLogger::class, 'questionAnswered']);
-        \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\ToolCalled::class, [\App\Chatbot\ChatbotAuditLogger::class, 'toolCalled']);
-
         \Illuminate\Support\Facades\RateLimiter::for('webpush-manage', fn (\Illuminate\Http\Request $request) =>
             \Illuminate\Cache\RateLimiting\Limit::perMinute(30)->by((string) $request->user()?->id));
         \Illuminate\Support\Facades\RateLimiter::for('webpush-test', fn (\Illuminate\Http\Request $request) =>

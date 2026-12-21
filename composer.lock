@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1971265676a137f9ab6085aa77b9f817",
+    "content-hash": "e125a2c7d7559ecce5b803e06da58b7b",
     "packages": [
         {
             "name": "anthropic-ai/sdk",
@@ -70,62 +70,6 @@
                 "source": "https://github.com/anthropics/anthropic-sdk-php/tree/v1.21.0"
             },
             "time": "2026-12-14T20:11:09+00:00"
-        },
-        {
-            "name": "anysio/chatbot",
-            "version": "0.3.1",
-            "dist": {
-                "type": "path",
-                "url": "../Anysio-RAG-Chatbot",
-                "reference": "184d5934ac99b3a02770c02c7bcc161e1e300930"
-            },
-            "require": {
-                "illuminate/console": "^11.0|^12.0|^13.0",
-                "illuminate/database": "^11.0|^12.0|^13.0",
-                "illuminate/http": "^11.0|^12.0|^13.0",
-                "illuminate/support": "^11.0|^12.0|^13.0",
-                "illuminate/view": "^11.0|^12.0|^13.0",
-                "php": "^8.2"
-            },
-            "require-dev": {
-                "laravel/pint": "^1.33",
-                "orchestra/testbench": "^9.0|^10.0",
-                "phpunit/phpunit": "^11.0"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "Anysio\\Chatbot\\ChatbotServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Anysio\\Chatbot\\": "src/"
-                }
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "Anysio\\Chatbot\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "test": [
-                    "phpunit"
-                ],
-                "format": [
-                    "pint"
-                ]
-            },
-            "license": [
-                "proprietary"
-            ],
-            "description": "RAG chatbot for every Anysio system (PMS, Hub, Social Media): knowledge base ingestion, retrieval and a chat widget.",
-            "transport-options": {
-                "symlink": false,
-                "relative": true
-            }
         },
         {
             "name": "anysio/ui",

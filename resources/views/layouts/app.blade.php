@@ -563,18 +563,6 @@
         };
     </script>
 
-@php
-    // Tell the chatbot which lease / invoice this page shows (a hint; its tools check access).
-    $chatbotLease = request()->route('lease');
-    $chatbotInvoice = request()->route('invoice');
-    $chatbotContext = array_filter([
-        'lease_id' => is_object($chatbotLease) ? (string) $chatbotLease->getKey() : (is_string($chatbotLease) ? $chatbotLease : null),
-        'invoice_id' => is_object($chatbotInvoice) ? (string) $chatbotInvoice->getKey() : (is_string($chatbotInvoice) ? $chatbotInvoice : null),
-        'invoice_no' => is_object($chatbotInvoice) ? $chatbotInvoice->invoice_no : null,
-    ]);
-@endphp
-{{-- Token counts are for platform admins only; customers do not need them. --}}
-<x-chatbot.widget title="Anysio Assistant" :context="$chatbotContext" :show-tokens="\Illuminate\Support\Facades\Gate::allows('super-admin')" />
 </body>
 
 </html>
