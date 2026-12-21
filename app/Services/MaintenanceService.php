@@ -569,7 +569,7 @@ class MaintenanceService
                     } while (Maintenance::withTrashed()->where('management_user_id', $orderManager->id)->where('maintenance_number', $number)->exists());
                     $order = Maintenance::create([
                         'id' => $id, 'maintenance_number' => $number, 'source_type' => $ticket ? 'customer_service' : ($checkoutLease ? 'refund' : 'manual'),
-                        'refund_id' => $checkoutLease ? $lease->refunds()->latest('created_at')->value('id') : null,
+                        'refund_id' => $checkoutLease ? $lease->openRefunds()->latest('created_at')->value('id') : null,
                         'ticket_id' => $ticket?->id, 'lease_id' => $lease?->id, 'management_user_id' => $orderManager->id,
                         'leasable_type' => $leasable?->getMorphClass(), 'leasable_id' => $leasable?->id,
                         'customer_type' => $outsider ? Maintenance::CUSTOMER_OUTSIDER : Maintenance::CUSTOMER_MANAGED,

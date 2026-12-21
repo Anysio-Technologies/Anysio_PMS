@@ -32,13 +32,13 @@ Click a property, unit, room, owner or tenant name in the list to open that reco
 
 The **Stamping** column shows a **VIEW STAMPING** button when the stamping certificate is uploaded (it opens the certificate in a preview window), **Pending Stamping** when it is still needed, and **NO STAMPING NEEDED** for ended leases.
 
-The **ACTIONS** menu on each row has the same actions as the lease page: **Upload Stamping**, **View Agreement**, **View Refund Statement**, **Renew Lease**, **Modify Lease**, **Check Out Lease** (or **Continue Refund**) and **Cancel Lease**. **Modify Lease** opens the Modify Lease window right there. A paid refund is opened with **View Refund Statement**. You only see the ones your role allows.
+The **ACTIONS** menu on each row has the same actions as the lease page: **Upload Stamping**, **View Agreement**, **View Refund Statement**, **Renew Lease**, **Modify Lease**, **Check Out Lease** (or **Continue Refund**), **Undo Check Out** (while the refund is a draft or not started) and **Cancel Lease**. **Modify Lease** opens the Modify Lease window right there. A paid refund is opened with **View Refund Statement**. You only see the ones your role allows.
 
 ## Open a lease
 
 Click the lease row. The lease page shows:
 
-- **Lease Progression**: every term of this tenancy, newest first, with its dates and status. Click a term to show its details. The buttons above it are **RENEW LEASE**, **CHECK OUT** and **CANCEL LEASE**.
+- **Lease Progression**: every term of this tenancy, newest first, with its dates and status. Click a term to show its details. The buttons above it are **RENEW LEASE**, **CHECK OUT**, **UNDO CHECK OUT** and **CANCEL LEASE**.
 - **Lease Profile**: the place, with **VIEW AGREEMENT**, **VIEW STAMPING**, **VIEW REFUND STATEMENT** and **UPLOAD STAMPING**.
 - **Financials & Term**: the **Term Type**, **Total Rent** and **Duration**.
 - **Tenant Details**: the name, IC and the tenant's **Wallet Amount**. Click the name to open the tenant's page.

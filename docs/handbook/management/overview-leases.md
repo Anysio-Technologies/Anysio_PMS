@@ -21,6 +21,8 @@ A lease links a tenant to a property, unit or room for a period. It drives the i
 
 To correct or change the current term (wrong dates or agreement before invoicing and stamping, a missed deposit, a rent or frequency change from a date, an extra or wrong charge), use **Modify Lease**. Invoices already issued are never changed, and every change needs a reason that is kept in the change history. See [Modify a lease](handbook:staff/modify-lease-charges).
 
+A check-out made by mistake can be undone while its refund is a draft: the lease becomes current again and the draft refund is cancelled, with the reason kept. Anyone who can check out a lease can do this.
+
 A lease that should never have started is cancelled instead. See [Cancel a lease](handbook:staff/cancel-a-lease).
 
 ## Statuses

@@ -4,8 +4,9 @@ namespace App\Services;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use App\Traits\RoleBasedDataTrait;
-use App\Models\{Lease, LeaseCharge, FeeType, Property, Unit, Room, User, Tenants, Owners, DocumentTemplate, Invoice};
+use App\Models\{Lease, LeaseCharge, FeeType, Refund, AuditLog, Property, Unit, Room, User, Tenants, Owners, DocumentTemplate, Invoice};
 use App\FeeTypeCategory;
+use App\Enums\RefundStatus;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -619,6 +620,135 @@ class LeaseService
         });
     }
 
+    /** Status a checked-out lease goes back to. Checkout overwrites it, so it is worked out from the term itself. */
+    public function statusBeforeCheckout(Lease $lease): string
+    {
+        if ($lease->end_date && $lease->end_date->toDateString() < now()->toDateString()) {
+            return 'End';
+        }
+
+        return $lease->parent_lease_id ? 'Renew' : 'New';
+    }
+
+    /** Stops the undo, with the reason staff see, when the refund has moved on or the place is taken. */
+    public function assertCheckoutCanBeUndone(Lease $lease): void
+    {
+        $fail = fn (string $message) => throw ValidationException::withMessages(['lease' => $message]);
+
+        if (strtolower(trim((string) $lease->status)) !== 'check out') {
+            $fail('This lease is not checked out.');
+        }
+
+        $status = $lease->openRefunds()->latest('created_at')->first()?->status;
+        match ($status) {
+            null, RefundStatus::DRAFT => null,
+            RefundStatus::PENDING => $fail('The refund is waiting for approval. Return it to Draft first, then undo the check-out.'),
+            RefundStatus::APPROVED => $fail('The refund is approved. Revoke the approval first, then undo the check-out.'),
+            RefundStatus::PAID => $fail('The refund is already paid, so this check-out cannot be undone. Create a new lease instead.'),
+            default => $fail('This check-out cannot be undone at its current refund stage.'),
+        };
+
+        if (Lease::where('parent_lease_id', $lease->id)->whereNull('cancelled_at')->exists()) {
+            $fail('This lease has a later term, so its check-out cannot be undone.');
+        }
+
+        // Older check-outs were saved as an extra row on top of the lease, with no charges of their own.
+        $parent = $lease->parent_lease_id ? Lease::find($lease->parent_lease_id) : null;
+        if ($parent && $parent->start_date?->toDateString() === $lease->start_date?->toDateString() && !$lease->charges()->exists()) {
+            $fail('This is an older type of check-out record and cannot be undone here. Please contact Anysio support.');
+        }
+
+        if ($lease->is_current && $this->placeHasAnotherLease($lease)) {
+            $fail('This place already has another current lease, so the check-out cannot be undone.');
+        }
+    }
+
+    /** Another running lease on the same place, on a place inside it, or on the unit / property that contains it. */
+    private function placeHasAnotherLease(Lease $lease): bool
+    {
+        $place = $lease->leasable;
+        if (!$place) {
+            return false;
+        }
+
+        $places = [$place];
+        $parent = $place;
+        while (method_exists($parent, 'parentItem') && ($parent = $parent->parentItem()->first())) {
+            $places[] = $parent;
+        }
+        $level = collect([$place]);
+        while ($level->isNotEmpty()) {
+            $level = $level->flatMap(fn ($item) => method_exists($item, 'childrenItems') ? $item->childrenItems()->get() : []);
+            array_push($places, ...$level->all());
+        }
+
+        return Lease::whereKeyNot($lease->id)
+            ->where('is_current', true)
+            ->whereIn('status', ['New', 'Renew', 'End'])
+            ->where(function ($query) use ($places) {
+                foreach (collect($places)->groupBy(fn ($item) => $item->getMorphClass()) as $type => $items) {
+                    $query->orWhere(fn ($q) => $q->where('leasable_type', $type)->whereIn('leasable_id', $items->pluck('id')));
+                }
+            })->exists();
+    }
+
+    /** Check-out charges still invoiced to the tenant; undoing the check-out does not void them. */
+    public function keptCheckoutCharges(Lease $lease): array
+    {
+        $deductions = collect(app(CheckoutChargeService::class)->list($lease))
+            ->map(fn ($charge) => ['invoice_no' => $charge['invoice_no'], 'description' => $charge['description'],
+                'status' => $charge['status'], 'total' => $charge['total']]);
+        $jobs = collect(app(MaintenanceService::class)->checkoutJobs($lease))
+            ->filter(fn ($job) => $job['invoice_id'] && strtolower((string) $job['invoice_status']) !== Invoice::STATUS_VOID)
+            ->map(fn ($job) => ['invoice_no' => $job['invoice_no'], 'description' => $job['number'].' - '.$job['title'],
+                'status' => $job['invoice_status'], 'total' => $job['charge']]);
+
+        return $deductions->concat($jobs)->values()->all();
+    }
+
+    /**
+     * Put a lease that was checked out by mistake back to how it was. Its draft refund is cancelled, not
+     * deleted, and invoices are left alone (check-out charges included).
+     */
+    public function undoCheckout(Lease $lease, string $reason, User $user): Lease
+    {
+        return DB::transaction(function () use ($lease, $reason, $user) {
+            $lease = Lease::whereKey($lease->id)->lockForUpdate()->firstOrFail();
+            Refund::where('lease_id', $lease->id)->lockForUpdate()->get();
+            $this->assertCheckoutCanBeUndone($lease);
+            if ($lease->is_current) {
+                // A checked-out lease does not count towards the package, so its slot may be used by now.
+                $this->checkLeaseLimit($user);
+            }
+
+            $status = $this->statusBeforeCheckout($lease);
+            $refund = $lease->openRefunds()->latest('created_at')->first();
+            if ($refund) {
+                $note = sprintf('[%s] Check-out undone by user %s: %s', now()->toDateTimeString(), Auth::id() ?? 'system', trim($reason));
+                $refund->update([
+                    'status' => RefundStatus::CANCELLED,
+                    'internal_notes' => trim(($refund->internal_notes ?? '')."\n".$note),
+                ]);
+            }
+
+            $lease->update(['status' => $status, 'checked_out_at' => null, 'refund_document_id' => null]);
+            // The reason is kept even when there was no refund to note it on.
+            AuditLog::create([
+                'user_id' => Auth::id(), 'event' => 'checkout_undone',
+                'auditable_type' => Lease::class, 'auditable_id' => $lease->id,
+                'old_values' => ['status' => 'Check Out'], 'new_values' => ['status' => $status, 'reason' => trim($reason)],
+                'ip_address' => request()->ip(), 'user_agent' => request()->userAgent(),
+            ]);
+
+            $place = $lease->leasable;
+            if ($lease->is_current && $place && strtolower((string) $place->status) !== 'occupied') {
+                $this->updateLeasableStatus($place, $status === 'End' ? 'Renew' : $status);
+            }
+
+            return $lease;
+        }, 3);
+    }
+
     /** Active fee types the account can use on leases (system ones plus its own and, for an agent, its owners'). */
     public function leaseFeeTypes($user)
     {
@@ -862,7 +992,7 @@ class LeaseService
             ];
         })->values()->all();
 
-        $activeRefund = $lease->refunds()->with('items.feeType')->latest('created_at')->first();
+        $activeRefund = $lease->openRefunds()->with('items.feeType')->latest('created_at')->first();
         if ($activeRefund) $activeRefund->setAttribute('settlement_fingerprint', app(RefundService::class)->settlementFingerprint($activeRefund));
         $walletRefundCents = $activeRefund?->status === \App\Enums\RefundStatus::PAID
             ? (int) $activeRefund->wallet_refund_cents

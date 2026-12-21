@@ -129,7 +129,7 @@ class RefundController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('leases.reject refund')) {
             return $this->actionError($request, 'You have no permission.');
         }
-        if ($request->filled('lease_id') && Refund::where('lease_id', $request->input('lease_id'))->latest()->first()?->status !== \App\Enums\RefundStatus::PENDING) {
+        if ($request->filled('lease_id') && Refund::where('lease_id', $request->input('lease_id'))->where('status', '!=', \App\Enums\RefundStatus::CANCELLED)->latest()->first()?->status !== \App\Enums\RefundStatus::PENDING) {
             return $this->actionError($request, 'Only a pending refund can be returned to Draft.');
         }
         if (!$request->filled('transition_reason')) return $this->actionError($request, 'Enter a reason for returning the refund to Draft.');
