@@ -3,7 +3,7 @@
 Changes made after Update 5. Not on the server yet.
 
 **Title:** Simpler water readings, Undo Check Out and faster pages
-**Summary:** Water Reading Entry now shows one short line per meter, and Smart Scan can fill in only the digits you record. A lease checked out by mistake can be put back with Undo Check Out, and pages open faster on older laptops and slow internet.
+**Summary:** Water Reading Entry now shows one short line per meter, and Smart Scan can fill in only the digits you record. A lease checked out by mistake can be put back with Undo Check Out, owner auto invoices can have a price per property, and pages open faster on older laptops and slow internet.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -67,3 +67,12 @@ Changes made after Update 5. Not on the server yet.
 - **Page or module:** All pages
 - **Show to:** System Admin, Management User, Tenant, Owner
 - **Details:** Pages now download much less, so they open sooner on older laptops and slow internet. The biggest difference is on **Leases**, the **Dashboard** and **Settings**. In the lease list, **View Agreement** now loads the agreement when you click it, so it may take a moment to appear.
+
+### 8. Owner Auto Invoices: a price per property, and choose the day and month
+- **Category:** Invoice
+- **Type:** Improved
+- **Page or module:** Settings (Payment, Owner Auto Invoices)
+- **Show to:** Management User
+- **Details:** A charge can now have a different price for some properties, for example a management fee of RM 50.00 per unit but RM 45.50 in two of your properties. Click **Add Property Price** in the charge and choose one or more properties. **Day** is now **Generate On**, which also has **Last day**, and the new **Invoice For** sets whether the invoice is for the **Same month** or the **Next month**. A line under each charge shows the next date and month. Each fee type is now billed once a month for a place, so changing the day does not bill the same month twice. Also fixed: two charges for the same kind of place, such as a management fee and a sinking fund for units, can now be saved together.
+- **Before picture:** images/update-6/owner-auto-invoices-before.png
+- **After picture:** images/update-6/owner-auto-invoices-after.png

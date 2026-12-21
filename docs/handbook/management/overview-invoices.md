@@ -44,7 +44,7 @@ In **Settings**:
 - **Payment → Late Payment Penalty**: grace period, amount, frequency, maximum, and which fee categories it applies to.
 - **Payment → Processing Fee**: an extra charge for chosen payment methods.
 - **Payment → Payment Collection & Wallet Policy**: wallet auto-pay.
-- **Payment → Owner Auto Invoices**.
+- **Payment → Owner Auto Invoices**: the monthly charges for owners, their price (with a different price for some properties), the day they are generated and the month they are for.
 - **Invoice → Recurring Invoice Settings**: auto or manual recurring invoices.
 - **Invoice → Due Date**: **Due Date Days**, used by every invoice. See below.
 - **Invoice → Pay Older Invoices First**: which invoice types must be paid in date order.
@@ -60,7 +60,7 @@ Every invoice gets its due date from one setting: **Settings → Invoice → Due
 | First invoices of a new lease | The lease start date |
 | Manual invoice on a lease | Today, as the default; staff can change it in the form |
 | Water bills | The day you generate them |
-| Owner auto invoices | The billing date |
+| Owner auto invoices | The day the invoice is generated |
 | Water correction invoices | The day the correction is confirmed |
 | Late payment penalty | The day the payment is recorded |
 | Processing fee | The payment date (it is already paid) |
