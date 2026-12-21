@@ -33,7 +33,7 @@ class DocumentTemplateActiveStatusTest extends TestCase
         ]);
     }
 
-    private function status(DocumentTemplate $template): string
+    private function templateStatus(DocumentTemplate $template): string
     {
         return $template->fresh()->status;
     }
@@ -42,16 +42,16 @@ class DocumentTemplateActiveStatusTest extends TestCase
     {
         $room = $this->make('agreement', 'Room tenancy');
         $shop = $this->make('agreement', 'Shop lot tenancy');
-        $this->assertSame(['active', 'active'], [$this->status($room), $this->status($shop)]);
+        $this->assertSame(['active', 'active'], [$this->templateStatus($room), $this->templateStatus($shop)]);
 
         $oldInvoice = $this->make('invoice', 'Old invoice');
         $newInvoice = $this->make('invoice', 'New invoice');
-        $this->assertSame(['inactive', 'active'], [$this->status($oldInvoice), $this->status($newInvoice)]);
+        $this->assertSame(['inactive', 'active'], [$this->templateStatus($oldInvoice), $this->templateStatus($newInvoice)]);
 
         // Another account's invoice template is never touched.
         $otherInvoice = $this->make('invoice', 'Other account', 'account-2');
-        $this->assertSame('active', $this->status($newInvoice));
-        $this->assertSame('active', $this->status($otherInvoice));
+        $this->assertSame('active', $this->templateStatus($newInvoice));
+        $this->assertSame('active', $this->templateStatus($otherInvoice));
     }
 
     public function test_new_version_replaces_only_its_own_template(): void
@@ -64,13 +64,13 @@ class DocumentTemplateActiveStatusTest extends TestCase
             'version' => '1.1.0', 'details' => '', 'html_template' => '<p>v2</p>',
         ]);
 
-        $this->assertSame('active', $this->status($room));
-        $this->assertSame('inactive', $this->status($shop));
-        $this->assertSame('active', $this->status($shopV2));
+        $this->assertSame('active', $this->templateStatus($room));
+        $this->assertSame('inactive', $this->templateStatus($shop));
+        $this->assertSame('active', $this->templateStatus($shopV2));
 
         // Activating the old version switches its own newer version off only.
         $this->service->activate($shop->fresh());
-        $this->assertSame(['active', 'inactive', 'active'], [$this->status($shop), $this->status($shopV2), $this->status($room)]);
+        $this->assertSame(['active', 'inactive', 'active'], [$this->templateStatus($shop), $this->templateStatus($shopV2), $this->templateStatus($room)]);
     }
 
     public function test_activating_an_invoice_switches_the_other_invoice_off(): void
@@ -80,14 +80,14 @@ class DocumentTemplateActiveStatusTest extends TestCase
 
         $this->service->activate($first->fresh());
 
-        $this->assertSame(['active', 'inactive'], [$this->status($first), $this->status($second)]);
+        $this->assertSame(['active', 'inactive'], [$this->templateStatus($first), $this->templateStatus($second)]);
     }
 
     public function test_only_agreements_can_be_set_inactive(): void
     {
         $agreement = $this->make('agreement', 'Shop lot tenancy');
         $this->service->deactivate($agreement);
-        $this->assertSame('inactive', $this->status($agreement));
+        $this->assertSame('inactive', $this->templateStatus($agreement));
 
         $invoice = $this->make('invoice', 'Invoice');
         $this->expectException(\InvalidArgumentException::class);
