@@ -69,6 +69,7 @@ class ChatbotToolsPageTest extends TestCase
 
     public function test_a_switched_off_tool_is_not_given_to_the_chatbot_and_can_come_back(): void
     {
+        config(['chatbot.system' => 'pms']); // Not from .env: the test must pass on any machine.
         app(AnswerCache::class)->put('pms:staff', 'Add tenant Ali', 'old answer', []);
 
         $this->as(['super-admin'])->patch(route('admin.chatbot-tools.update', 'prepare_new_tenant'), ['on' => 0])
