@@ -11,13 +11,30 @@
 
         try {
             let content = button.dataset.baseContent;
+            let replacements;
+            let title = button.dataset.title;
+            let allowBreakdown = button.dataset.rentalBreakdown === 'true';
+            let rentalBasis;
+
+            // Lease lists load the agreement only when it is opened; the lease page has it in the button.
+            if (button.dataset.agreementUrl) {
+                const response = await fetch(button.dataset.agreementUrl, {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const agreement = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(agreement.message || 'Unable to load the agreement.');
+                ({ content, replacements, title } = agreement);
+                allowBreakdown = agreement.rental_breakdown === true;
+                rentalBasis = agreement.rental_basis;
+            }
             if (!content) {
                 throw new Error('Agreement content is empty.');
             }
 
-            let replacements;
             try {
-                replacements = JSON.parse(button.dataset.replacements);
+                replacements ??= JSON.parse(button.dataset.replacements);
+                rentalBasis ??= JSON.parse(button.dataset.rentalBasis || 'null');
             } catch (error) {
                 throw new Error('Unable to load agreement data.');
             }
@@ -32,9 +49,7 @@
             });
 
             window.dispatchEvent(new CustomEvent('open-lease-preview', {
-                detail: { requestId, content: content, title: button.dataset.title,
-                    allowBreakdown: button.dataset.rentalBreakdown === 'true',
-                    rentalBasis: JSON.parse(button.dataset.rentalBasis || 'null') }
+                detail: { requestId, content, title, allowBreakdown, rentalBasis }
             }));
         } catch (error) {
             window.dispatchEvent(new CustomEvent('lease-preview-error', {

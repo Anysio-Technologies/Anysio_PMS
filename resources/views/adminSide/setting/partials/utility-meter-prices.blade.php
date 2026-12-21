@@ -5,8 +5,12 @@
     $custom = collect($catalog)->filter(fn ($p) => $p['kind'] === 'custom');
     $defaultProfile = collect($catalog)->first(fn ($p) => $p['is_default']);
     $canCustom = in_array($tariffManager->role, ['ownerAdmin', 'agentAdmin']) && \Illuminate\Support\Facades\Gate::any(['super-admin', 'utilities.edit tariffs', 'settings.edit utility meter prices']);
-    $meterOptions = $canCustom ? \App\Models\UtilityService::forManagement($tariffManager->id)->where('type', 'water')->with('location')->get()
-        ->filter(fn ($s) => $s->location && app(\App\Services\UtilitySetupService::class)->managerFor($s->location)?->id === $tariffManager->id)
+    $waterMeters = $canCustom ? \App\Models\UtilityService::forManagement($tariffManager->id)->where('type', 'water')
+        ->with(['location' => fn ($place) => $place->morphWith([\App\Models\Room::class => ['unit.property'], \App\Models\Unit::class => ['property']])])
+        ->get()->filter(fn ($s) => $s->location) : collect();
+    $meterManagers = app(\App\Services\LeaseManagementResolver::class)->resolveLeasables($waterMeters->pluck('location'));
+    $meterOptions = $canCustom ? $waterMeters
+        ->filter(fn ($s) => ($meterManagers[$s->location::class.':'.$s->location->getKey()] ?? null) === $tariffManager->id)
         ->mapWithKeys(fn ($s) => [$s->id => $s->location_label.' - '.$s->label])->all() : [];
     $propertyOptions = $canCustom ? app(\App\Services\UtilitySetupService::class)->managedLocations(\App\Models\Property::class, $tariffManager)
         ->mapWithKeys(fn ($p) => [$p->id => $p->name])->all() : [];

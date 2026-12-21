@@ -32,11 +32,6 @@ class LeaseService
             return DB::transaction(function () use ($user, $data) {
                 $status = $data['status'];
 
-                Log::channel('testing')->info('Lease status submission debug:', [
-                    'status' => $data['status'] ?? null,
-                    'all_data' => $data,
-                ]);
-
                 // Get the previous lease when required
                 $oldLease = $this->getOldLease($data);
 
@@ -793,12 +788,12 @@ class LeaseService
         // 3. Rooms
         $rooms = $this->getAuthorizedRooms($user)
             ->select('rooms.*')
-            ->with(['unit.owner.owner', 'owner.owner'])
+            ->with(['unit.owner.owner', 'unit.property', 'owner.owner'])
             ->where('status', 'Vacant')
             ->get();
 
         // 4. Tenants
-        $tenants = $this->applyOwnershipFilter(Tenants::query(), $user)->get();
+        $tenants = $this->applyOwnershipFilter(Tenants::query()->with('user'), $user)->get();
 
         // 5. Fee Types
         $filteredFeeTypes = $this->leaseFeeTypes($user);
@@ -814,8 +809,8 @@ class LeaseService
             'tenant.user',
             'leasable' => function ($morphTo) {
                 $morphTo->morphWith([
-                    Room::class => ['unit.owner'],
-                    Unit::class => ['owner'],
+                    Room::class => ['unit.owner', 'unit.property'],
+                    Unit::class => ['owner', 'property'],
                     Property::class => ['owner'],
                 ]);
             }
@@ -893,25 +888,16 @@ class LeaseService
 
         // 8. Templates
         $templates = $this->applyOwnershipFilter(
-            DocumentTemplate::query()->where('category', 'agreement')->where('status', 'active'),
+            DocumentTemplate::query()->with('user')->where('category', 'agreement')->where('status', 'active'),
             $user,
             'user_id'
         )->get();
 
         $refundTemplates = $this->applyOwnershipFilter(
-            DocumentTemplate::query()->where('category', 'refund')->where('status', 'active'),
+            DocumentTemplate::query()->with('user')->where('category', 'refund')->where('status', 'active'),
             $user,
             'user_id'
         )->get();
-
-        Log::channel('testing')->info('Lease form template data:', [
-            'user_id' => $user->id,
-            'user_role' => $user->role,
-            'template_count' => $templates->count(),
-            'templates' => $templates->toArray(),
-            'refund_template_count' => $refundTemplates->count(),
-            'refund_templates' => $refundTemplates->toArray(),
-        ]);
 
         $statuses = ['New', 'Renew', 'Check Out', 'End'];
 

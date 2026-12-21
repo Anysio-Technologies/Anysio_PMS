@@ -1,7 +1,4 @@
 <x-app-layout>
-    @push('scripts')
-        <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
-    @endpush
     <div x-data="{ 
         loading: false,
         openPayment: false, 
@@ -330,12 +327,11 @@
                                                     <span class="px-2.5 py-1 text-xs font-bold uppercase rounded-full {{ get_status_badge('pending') }}">Pending Stamping</span>
                                                 </td>
                                                 @if($canUploadStamping)
-                                                <td class="py-3 px-4" x-data="{ openUpload: false, shake: false, activeLease: {} }" @click.stop>
-                                                    <button type="button" @click.stop="openUpload = true"
+                                                <td class="py-3 px-4" x-data @click.stop>
+                                                    <button type="button" @click.stop="$dispatch('open-stamping-upload', @js(['start_date' => dateFormat($lease->start_date), 'end_date' => dateFormat($lease->end_date), 'upload_url' => route('admin.leases.upload-stamping', $lease->id)]))"
                                                         class="px-3 py-1.5 bg-indigo-50 text-indigo-600 text-sm font-black rounded-lg border border-indigo-100 hover:bg-indigo-600 hover:text-white transition-all shadow-sm flex items-center justify-center whitespace-nowrap">
                                                         UPLOAD STAMPING
                                                     </button>
-                                                    <x-modals.lease-stamping-modal :lease="$lease" />
                                                 </td>
                                                 @endif
                                             </tr>
@@ -343,6 +339,10 @@
                                     </tbody>
                                 </table>
                             </div>
+
+                            @if($canUploadStamping)
+                                <x-leases.stamping-upload />
+                            @endif
 
                             @if($unstampedLeases->hasPages())
                                 <div class="px-4 py-3 border-t border-slate-100">
@@ -760,7 +760,7 @@
                 // 用于记录哪些图表已经渲染过
                 const renderedCharts = {};
 
-                function initChart(title) {
+                async function initChart(title) {
                     if (renderedCharts[title]) return;
 
                     const counts = @json($counts);
@@ -797,10 +797,17 @@
                         legend: { position: 'bottom', fontSize: '12px' }
                     };
 
+                    renderedCharts[title] = true; // set before loading, so a second click does not draw it twice
+                    let ApexCharts;
+                    try {
+                        ApexCharts = await window.loadApexCharts();
+                    } catch (error) {
+                        renderedCharts[title] = false;
+                        window.showErrorModal('The chart could not be loaded. Check your internet connection and try again.');
+                        return;
+                    }
                     const chart = new ApexCharts(element, options);
                     chart.render();
-                    
-                    renderedCharts[title] = true;
                 }
             </script>
         </div>

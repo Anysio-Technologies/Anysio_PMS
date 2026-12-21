@@ -66,8 +66,6 @@ class SettingsController extends Controller
         // 1. Get resolved settings via service
         $settings = $settingService->getEffectiveSettings($user->id);
 
-        Log::channel('testing')->info('Resolved settings and fee_types_config:', $settings);
-
         $feeTypeCategoryOptions = collect(FeeTypeCategory::cases())->mapWithKeys(fn ($category) => [
             $category->value => ucfirst($category->value)
         ])->toArray();
@@ -76,30 +74,19 @@ class SettingsController extends Controller
 
         $modules = config('permissions.modules', []);
     
+        // Every action in config/permissions.php needs a row. One query finds the missing ones.
+        $permissionNames = [];
         foreach ($modules as $moduleName => $actions) {
             foreach ($actions as $key => $value) {
-                if (is_array($value)) {
-                    // 1. Create the parent action (e.g., 'invoice.record payment')
-                    Permission::firstOrCreate([
-                        'name' => "{$moduleName}.{$key}",
-                        'guard_name' => 'web'
-                    ]);
-
-                    // 2. Loop and create each nested sub-action (e.g., 'invoice.edit penalty')
-                    foreach ($value as $subAction) {
-                        Permission::firstOrCreate([
-                            'name' => "{$moduleName}.{$subAction}",
-                            'guard_name' => 'web'
-                        ]);
-                    }
-                } else {
-                    // Standard flat action (e.g., 'invoice.tab', 'invoice.void')
-                    Permission::firstOrCreate([
-                        'name' => "{$moduleName}.{$value}",
-                        'guard_name' => 'web'
-                    ]);
+                // A nested action has its own name plus its sub-actions (e.g. 'invoice.record payment', 'invoice.edit penalty').
+                foreach (is_array($value) ? [$key, ...$value] : [$value] as $action) {
+                    $permissionNames[] = "{$moduleName}.{$action}";
                 }
             }
+        }
+        $existingPermissions = Permission::where('guard_name', 'web')->whereIn('name', $permissionNames)->pluck('name')->all();
+        foreach (array_diff(array_unique($permissionNames), $existingPermissions) as $name) {
+            Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
         }
 
         // Fee types that owner billing rules may charge, loaded only when that section is shown.

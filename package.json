@@ -23,6 +23,9 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
+        "@fontsource/figtree": "^5.3.1",
+        "apexcharts": "8.10.1",
+        "flatpickr": "4.6.13",
         "grapesjs": "^0.23.4",
         "grapesjs-preset-webpage": "^1.0.3",
         "pdfjs-dist": "^6.4.299"
