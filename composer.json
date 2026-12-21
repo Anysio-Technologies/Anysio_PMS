@@ -11,6 +11,7 @@
     "require": {
         "php": "^8.2",
         "anthropic-ai/sdk": "^1.20",
+        "anysio/chatbot": "^0.3",
         "composer/ca-bundle": "^1.5",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10.1",
@@ -36,6 +37,13 @@
             "url": "../anysio-ui",
             "options": {
                 "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "../Anysio-RAG-Chatbot",
+            "options": {
+                "symlink": false
             }
         }
     ],

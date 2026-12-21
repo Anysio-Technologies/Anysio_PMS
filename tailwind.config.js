@@ -13,6 +13,8 @@ export default {
         './vendor/anysio/ui/resources/views/**/*.blade.php',
         './resources/js/customer-service.js',
         './resources/js/maintenance.js',
+        '../Anysio-RAG-Chatbot/resources/views/**/*.blade.php',
+        './vendor/anysio/chatbot/resources/views/**/*.blade.php',
     ],
 
     theme: {
