@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\{CompanyUpdateRequest, ProfileUpdateRequest};
+use App\Http\Requests\{CompanyUpdateRequest, ProfileUpdateRequest, ScanSsmCertificateRequest};
+use App\Services\SmartScan\SsmCertificateReader;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +31,7 @@ class ProfileController extends Controller
             'user' => $user,
             'userManagement' => $userManagement,
             'company' => $effectiveUser?->companies()->first(),
+            'canScanSsm' => $effectiveUser !== null && app(SsmCertificateReader::class)->enabled(),
             'bankDetail' => $effectiveUser
                 ? $bankAccountService->getDefaultForUser($effectiveUser)
                 : null,
@@ -72,6 +75,33 @@ class ProfileController extends Controller
         );
 
         return Redirect::route('profile.edit')->with('status', 'company-updated');
+    }
+
+    /**
+     * Reads an SSM certificate and returns the Company Information values found on it. Nothing is saved: the page
+     * fills the form and the user checks it and clicks Save.
+     */
+    public function scanSsmCertificate(ScanSsmCertificateRequest $request, SsmCertificateReader $reader): JsonResponse
+    {
+        if (!get_effective_user()) {
+            return response()->json(['message' => 'Unable to determine the account owner.'], 403);
+        }
+        if (!$reader->enabled()) {
+            return response()->json(['message' => 'Certificates cannot be read right now. Type the details.'], 503);
+        }
+
+        $file = $request->file('certificate');
+        @set_time_limit(120);
+        $reading = $reader->read($file->getContent(), $file->extension());
+
+        if ($reading === null) {
+            return response()->json(['message' => 'This certificate could not be read. Type the details from it.'], 422);
+        }
+        if (!$reading['is_ssm_document'] || $reading['fill'] === []) {
+            return response()->json(['message' => 'No company details were found. Upload the SSM certificate or company profile.'], 422);
+        }
+
+        return response()->json($reading);
     }
 
     public function updateBankAccount(

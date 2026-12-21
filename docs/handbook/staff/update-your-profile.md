@@ -5,7 +5,7 @@ title: Update your profile and password
 area: Getting started
 sort_order: 110
 status: published
-summary: Change your name, email, bank account or password.
+summary: Change your name, email, company details, bank account or password.
 sections:
   - open-your-profile: profile.edit
 ---
@@ -23,6 +23,18 @@ Your profile holds your own sign-in details. Changes here affect only your accou
 2. Click **Save**.
 
 If your email address is unverified, the page says so. Click the link to send the verification email again.
+
+## Company information
+
+Under **Company Information**, enter the **Company Name**, **SSM Old Number**, **SSM New Number**, **Company Address**, **Company Phone Number** and **Company Email**, then click **Save**.
+
+To fill them from your SSM certificate:
+
+1. Under **Fill from SSM certificate**, click **Choose File**.
+2. Pick a photo or PDF of the SSM certificate or company profile.
+3. Wait for **Reading the certificate…** to finish. The fields it filled are listed below the box.
+4. Check the values against the certificate. A character that could not be read is left blank for you to type.
+5. Click **Save**. Nothing is saved before you do.
 
 ## Bank account
 

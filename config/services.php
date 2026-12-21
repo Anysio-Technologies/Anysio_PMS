@@ -29,6 +29,8 @@ return [
         'meter_find_model' => env('SMART_SCAN_FIND_MODEL', 'claude-haiku-5-5'),
         'meter_read_model' => env('SMART_SCAN_READ_MODEL', 'claude-sonnet-5-5'),
         'receipt_model' => env('SMART_SCAN_RECEIPT_MODEL', 'claude-haiku-5-5'),
+        // Reads SSM certificates on Profile -> Company Information (not part of the add-on).
+        'ssm_model' => env('SSM_SCAN_MODEL', 'claude-haiku-5-5'),
     ],
 
     'ses' => [

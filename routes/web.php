@@ -54,6 +54,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->middleware(\App\Http\Middleware\ManagedByHub::class)->name('profile.update');
     Route::patch('/profile/company', [ProfileController::class, 'updateCompany'])->name('profile.company.update');
+    Route::post('/profile/company/scan-ssm', [ProfileController::class, 'scanSsmCertificate'])->middleware('throttle:10,1')->name('profile.company.scan-ssm');
     Route::patch('/profile/bank-account', [ProfileController::class, 'updateBankAccount'])->name('profile.bank-account.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware(\App\Http\Middleware\ManagedByHub::class)->name('profile.destroy');
 
