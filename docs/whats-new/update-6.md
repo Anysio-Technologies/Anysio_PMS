@@ -1,9 +1,9 @@
-# Update 6: Simpler Water Reading Entry and Meter Reading Format
+# Update 6: Simpler water readings, Undo Check Out and faster pages
 
 Changes made after Update 5. Not on the server yet.
 
-**Title:** Simpler Water Reading Entry and Meter Reading Format
-**Summary:** Water Reading Entry now shows one short line per meter, with details in a side panel. With Smart Scan, you can choose which digits of a meter reading are filled in.
+**Title:** Simpler water readings, Undo Check Out and faster pages
+**Summary:** Water Reading Entry now shows one short line per meter, and Smart Scan can fill in only the digits you record. A lease checked out by mistake can be put back with Undo Check Out, and pages open faster on older laptops and slow internet.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -60,3 +60,10 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** If a lease was checked out by mistake, for example when you meant to renew it, click **Undo Check Out** in its **ACTIONS** menu or on the lease page and enter a **Reason**. The lease goes back to **CURRENT** (or **END** if its end date has passed) and can be renewed again, and its draft refund is cancelled. It works while the refund is a draft or not started; a pending or approved refund must go back to Draft first, and a paid refund can't be undone. Maintenance and deduction charges already added stay invoiced to the tenant, and the window lists them so you can void any that are wrong.
 - **Before picture:** images/update-6/undo-check-out-before.png
 - **After picture:** images/update-6/undo-check-out-after.png
+
+### 7. Pages open faster
+- **Category:** General
+- **Type:** Improved
+- **Page or module:** All pages
+- **Show to:** System Admin, Management User, Tenant, Owner
+- **Details:** Pages now download much less, so they open sooner on older laptops and slow internet. The biggest difference is on **Leases**, the **Dashboard** and **Settings**. In the lease list, **View Agreement** now loads the agreement when you click it, so it may take a moment to appear.

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('leases/tenant-search', [LeaseController::class, 'tenantSearch'])->name('leases.tenant-search');
 Route::post('leases/preview-template', [LeaseController::class, 'previewTemplate'])->name('leases.preview-template');
 Route::get('leases/{lease}/checkout-preview', [LeaseController::class, 'checkoutPreview'])->name('leases.checkout-preview');
+Route::get('leases/{lease}/agreement-content', [LeaseController::class, 'agreementContent'])->name('leases.agreement-content');
 Route::get('leases/{lease}/view-cert', [LeaseController::class, 'viewCert'])->name('leases.view-cert')->middleware('auth');
 Route::get('leases/{lease}/cert-file', [LeaseController::class, 'showCertFile'])->name('leases.cert-file');
 Route::post('leases/{lease}/upload-stamping', [LeaseController::class, 'uploadStamping'])->name('leases.upload-stamping');

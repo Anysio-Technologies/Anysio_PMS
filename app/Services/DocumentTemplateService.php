@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Support\AgreementWords;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB; 
-use Illuminate\Support\Facades\Log;
 
 class DocumentTemplateService
 {
@@ -118,17 +117,10 @@ class DocumentTemplateService
     public function replaceData(string $templateHtml, array $data, array $trustedHtml = []): string
     {
         $data = $this->normalizeVariableData($data);
-        $replacements = [];
-
-        Log::channel('testing')->info('Document template replacement started:', [
-            'template_html' => $templateHtml,
-            'data' => $data,
-            'trusted_html' => $trustedHtml,
-        ]);
 
         $templateHtml = preg_replace_callback(
             '/<img\b([^>]*\bdata-variable\s*=\s*(["\'])([^"\']+)\2[^>]*)>/i',
-            function (array $matches) use ($data, &$replacements): string {
+            function (array $matches) use ($data): string {
                 $attributes = $matches[1];
                 $variable = strtolower(trim($matches[3]));
 
@@ -141,12 +133,6 @@ class DocumentTemplateService
                 }
 
                 $value = $data[$variable] ?? null;
-                $replacements[] = [
-                    'type' => 'image',
-                    'variable' => $variable,
-                    'value' => $value,
-                    'found' => array_key_exists($variable, $data),
-                ];
                 // No logo for this company: drop the image so the editor's Anysio
                 // placeholder logo is never printed on another company's document.
                 if (!is_string($value) || !preg_match('#^(https?://|/(?!/))#i', $value)) {
@@ -173,15 +159,9 @@ class DocumentTemplateService
 
         $templateHtml = preg_replace_callback(
             '/<([a-z][a-z0-9:-]*)\b(?=[^>]*\bdata-variable\s*=\s*(["\'])([^"\']+)\2)[^>]*>[\s\S]*?<\/\1>/i',
-            function (array $matches) use ($data, $trustedHtml, &$replacements): string {
+            function (array $matches) use ($data, $trustedHtml): string {
                 $variable = trim($matches[3]);
                 $value = $data[$variable] ?? 'N/A';
-                $replacements[] = [
-                    'type' => 'data-variable',
-                    'variable' => $variable,
-                    'value' => $value,
-                    'found' => array_key_exists($variable, $data),
-                ];
 
                 $replacement = $this->formatReplacementValue($variable, $value, $trustedHtml);
                 // Preserve the variable element and its typography, including
@@ -204,25 +184,14 @@ class DocumentTemplateService
 
         $renderedTemplate = preg_replace_callback(
             '/\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/i',
-            function (array $matches) use ($data, $trustedHtml, &$replacements): string {
+            function (array $matches) use ($data, $trustedHtml): string {
                 $variable = strtolower($matches[1]);
                 $value = $data[$variable] ?? 'N/A';
-                $replacements[] = [
-                    'type' => 'placeholder',
-                    'variable' => $variable,
-                    'value' => $value,
-                    'found' => array_key_exists($variable, $data),
-                ];
 
                 return $this->formatReplacementValue($variable, $value, $trustedHtml);
             },
             $templateHtml
         );
-
-        Log::channel('testing')->info('Document template replacement completed:', [
-            'replacements' => $replacements,
-            'rendered_template' => $renderedTemplate,
-        ]);
 
         return $renderedTemplate;
     }

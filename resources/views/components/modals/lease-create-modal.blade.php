@@ -1086,7 +1086,7 @@
             'id' => (string) $t->id, 
             'title' => $t->title, 
             'label' => $t->title . ' (v' . $t->version . ') - ' . $t->user->name,
-            'content' => $t->html_template,
+            'has_content' => filled($t->html_template), // the text itself comes from the preview endpoint
             'user_id' => (string) $t->user_id,
             'uses_premises' => $premisesUse->templateUsesIt($t),
         ])->keyBy('id');
@@ -1095,7 +1095,7 @@
             'id' => (string) $t->id,
             'title' => $t->title,
             'label' => $t->title . ' (v' . $t->version . ') - ' . $t->user->name,
-            'content' => $t->html_template,
+            'has_content' => filled($t->html_template), // the text itself comes from the preview endpoint
             'user_id' => (string) $t->user_id,
         ])->keyBy('id');
 
@@ -1147,7 +1147,7 @@
         data-all-fee-types="{{ json_encode($jsAllFeeTypes) }}"
         data-rent-fees="{{ json_encode($jsRentFees) }}"
         data-deposit-fees="{{ json_encode($jsDepositFees) }}"
-        data-all-leases="{{ json_encode($leases->mapWithKeys(fn ($lease) => [(string) $lease->id => array_merge($lease->toArray(), ['renewal_min_start_date' => $lease->end_date?->copy()->addDay()->toDateString()])])) }}"
+        data-all-leases="{{ json_encode($leases->mapWithKeys(fn ($lease) => [(string) $lease->id => array_merge(\Illuminate\Support\Arr::only($lease->attributesToArray(), ['id', 'end_date', 'owner_id', 'document_id']), ['renewal_min_start_date' => $lease->end_date?->copy()->addDay()->toDateString()])])) }}"
         data-preview-data="{{ json_encode($leasePreviewData->keyBy('id')) }}"
         data-tenants="{{ json_encode($jsTenants) }}"
         data-properties="{{ json_encode($jsProperties) }}"
@@ -1318,7 +1318,7 @@
                 const selectedTemplateId = String(selectElement.value);
                 const templateData = templateCollection[selectedTemplateId];
 
-                if (!templateData || !templateData.content || templateData.content.trim() === '') {
+                if (!templateData || !templateData.has_content) {
                     window.showErrorModal("The selected template has no content. Choose another template or add content to it in Settings.");
                     return null;
                 }

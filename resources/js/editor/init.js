@@ -9,9 +9,10 @@ import receiptBlocks from './receipt';
 import tosBlocks from './term_of_service';
 import refundBlocks from './refund';
 import { enableSessionDraft } from './session-draft';
-import { documentBaseCss, documentHtml, printDocument, resizeDocumentPaper } from './document-layout';
+import { documentBaseCss } from './document-layout';
 
-window.documentLayout = { documentHtml, printDocument, resizeDocumentPaper };
+window.createAgreementEditor = createAgreementEditor;
+window.updateBlocks = updateBlocks;
 
 window.enableDocumentTemplateSessionDraft = enableSessionDraft;
 
