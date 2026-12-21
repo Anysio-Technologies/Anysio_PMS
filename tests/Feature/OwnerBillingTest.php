@@ -162,6 +162,54 @@ class OwnerBillingTest extends TestCase
         $this->assertSame(Room::class, $byPlace['r2']->billable_type);
     }
 
+    public function test_a_property_with_its_own_price_uses_it_for_its_units_and_rooms(): void
+    {
+        DB::table('properties')->insert(['id' => 'p3', 'owner_id' => 'owner', 'created_by' => 'agent', 'name' => 'Moonlight', 'status' => 'Active']);
+        DB::table('units')->insert(['id' => 'u4', 'owner_id' => 'owner', 'property_id' => 'p3', 'unit_no' => 'C-1', 'status' => 'Vacant', 'created_by' => 'agent']);
+        $this->rules([['targets' => ['property', 'unit', 'room'], 'fee_type_id' => 'mgmt', 'amount' => 5000, 'property_prices' => ['p3' => 4550], 'billing_day' => 1]]);
+        $this->generate();
+        $this->assertEquals(['p1' => 5000, 'u1' => 5000, 'r1' => 5000, 'r2' => 5000, 'p3' => 4550, 'u4' => 4550],
+            Invoice::pluck('total_amount', 'billable_id')->all());
+
+        // A new price only applies to later months.
+        $this->rules([['targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => 5000, 'property_prices' => ['p3' => 6000], 'billing_day' => 1]]);
+        $this->assertSame(0, $this->generate());
+        $this->assertSame(4550, Invoice::where('billable_id', 'u4')->sole()->total_amount);
+        $this->assertSame(['p1', 'p3'], OwnerBillingService::pricedProperties('agent')->pluck('id')->sort()->values()->all());
+    }
+
+    public function test_last_day_bills_next_month_and_changing_the_day_never_bills_a_month_twice(): void
+    {
+        $rule = ['targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => 5000];
+        $this->rules([$rule + ['billing_day' => 'last', 'bill_for' => 'next']]);
+        foreach (['2027-01-30' => 0, '2027-01-31' => 1, '2027-02-28' => 1] as $day => $expected) {
+            $this->travelTo(Carbon::parse($day.' 00:20:00', config('app.timezone')));
+            $this->assertSame($expected, $this->generate(), $day);
+            $this->assertSame(0, $this->generate());
+        }
+        $first = Invoice::orderBy('period')->first();
+        $this->assertSame(['2027-02-01', '2027-02-07'], [$first->period->toDateString(), $first->due_date->toDateString()]);
+        $this->assertStringContainsString('(02/2027)', $first->remarks);
+
+        // March was billed on 28 Feb, so moving to the 1st of the same month starts with April.
+        $this->rules([$rule + ['billing_day' => 1, 'bill_for' => 'current']]);
+        $this->travelTo(Carbon::parse('2027-03-01'));
+        $this->assertSame(0, $this->generate());
+        $this->travelTo(Carbon::parse('2027-04-01'));
+        $this->assertSame(1, $this->generate());
+    }
+
+    public function test_charges_due_the_same_day_for_different_months_get_separate_invoices(): void
+    {
+        $this->rules([
+            ['targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => 5000, 'billing_day' => 1, 'bill_for' => 'current'],
+            ['targets' => ['unit'], 'fee_type_id' => 'sink', 'amount' => 2000, 'billing_day' => 1, 'bill_for' => 'next'],
+        ]);
+        $this->assertSame(2, $this->generate());
+        $this->assertSame([5000, 2000], Invoice::orderBy('period')->pluck('total_amount')->all());
+        $this->assertSame('2027-01-01', Invoice::orderByDesc('period')->first()->period->toDateString());
+    }
+
     public function test_disabled_setting_or_inactive_fee_type_generates_nothing(): void
     {
         $this->rules([['targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => 10000, 'billing_day' => 1]], false);
@@ -296,6 +344,24 @@ class OwnerBillingTest extends TestCase
             ->assertOk()->assertJsonPath('pagination.total', 1)->assertJsonPath('invoices.0.invoice_no', 'INV-T1');
     }
 
+    public function test_settings_form_saves_property_prices_sent_as_json(): void
+    {
+        \Illuminate\Support\Facades\Gate::swap(new \Illuminate\Auth\Access\Gate($this->app, fn () => auth()->user()));
+        \Illuminate\Support\Facades\Gate::before(fn () => true);
+        $this->withoutMiddleware();
+        $save = fn (string $prices) => $this->actingAs(User::findOrFail('agent'))->patch(route('admin.settings.update'), [
+            'tab' => 'payment', 'is_active' => ['owner_billing_config' => '1'],
+            'owner_billing_config' => ['rules' => [['targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => '50',
+                'property_prices' => $prices, 'billing_day' => 'last', 'bill_for' => 'next']]],
+        ]);
+        $save('[{"property_id":"p1","amount":"45.50"}]')->assertSessionHasNoErrors()->assertRedirect();
+        $stored = fn () => data_get(app(SettingService::class)->getEffectiveSettings('agent'), 'owner_billing_config.value.rules.0.property_prices');
+        $this->assertSame(['p1' => 4550], $stored());
+        $save('[{"property_id":"p2","amount":"1"}]')->assertSessionHasErrors();
+        $save('not json')->assertSessionHasErrors();
+        $this->assertSame(['p1' => 4550], $stored());
+    }
+
     public function test_settings_rules_are_validated_and_stored_in_cents(): void
     {
         $rules = OwnerBillingService::validationRules('agent') + ['is_active.owner_billing_config' => ['required', 'boolean']];
@@ -304,6 +370,10 @@ class OwnerBillingTest extends TestCase
         ]], 'is_active' => ['owner_billing_config' => '1']];
         $this->assertTrue(Validator::make($valid, $rules)->passes());
         foreach ([
+            ['property_prices' => [['property_id' => 'p2', 'amount' => '45.50']]], // another account's property
+            ['property_prices' => [['property_id' => 'p1', 'amount' => '0']]],
+            ['property_prices' => [['property_id' => 'p1', 'amount' => '1'], ['property_id' => 'p1', 'amount' => '2']]],
+            ['property_prices' => 'broken'], ['bill_for' => 'previous'], ['targets' => ['unit', 'unit']],
             ['fee_type_id' => 'foreign-fee'], ['targets' => ['lease']], ['amount' => '0'], ['billing_day' => '29'], ['targets' => []],
         ] as $change) {
             $input = $valid;
@@ -311,8 +381,19 @@ class OwnerBillingTest extends TestCase
             $this->assertTrue(Validator::make($input, $rules)->fails(), json_encode($change));
         }
 
+        // Two charges may target the same places with different fee types, but not with the same one.
+        $two = $valid;
+        $two['owner_billing_config']['rules'][] = ['targets' => ['unit'], 'fee_type_id' => 'sink', 'amount' => '20', 'billing_day' => 'last',
+            'bill_for' => 'next', 'property_prices' => [['property_id' => 'p1', 'amount' => '45.50']]];
+        $this->assertTrue(Validator::make($two, $rules)->passes());
+        $this->assertSame(['property_prices' => ['p1' => 4550], 'billing_day' => 'last', 'bill_for' => 'next'],
+            array_slice(OwnerBillingService::normalizeRules($two['owner_billing_config']['rules'])[1], 3));
+        $two['owner_billing_config']['rules'][1]['fee_type_id'] = 'mgmt';
+        $this->assertTrue(Validator::make($two, $rules)->fails());
+
         app(SettingService::class)->saveOwnerBillingSettings('agent', $valid['owner_billing_config']['rules'], true);
-        $this->assertSame([['targets' => ['unit', 'room'], 'fee_type_id' => 'mgmt', 'amount' => 10050, 'billing_day' => 1]],
+        $this->assertSame([['targets' => ['unit', 'room'], 'fee_type_id' => 'mgmt', 'amount' => 10050,
+            'property_prices' => [], 'billing_day' => 1, 'bill_for' => 'current']],
             data_get(app(SettingService::class)->getEffectiveSettings('agent'), 'owner_billing_config.value.rules'));
         app(SettingService::class)->saveOwnerBillingSettings('agent', [], true);
         $this->assertSame([], data_get(app(SettingService::class)->getEffectiveSettings('agent'), 'owner_billing_config.value.rules'));

@@ -95,10 +95,14 @@ class SettingsController extends Controller
                 \App\Models\FeeType::forAccount($user->id)->active()->orderBy('name'), $user->id
             )->mapWithKeys(fn ($fee) => [$fee->id => $fee->name.' ('.ucfirst($fee->category->value).')'])->all()
             : [];
+        $ownerBillingProperties = Gate::any(['super-admin', 'settings.payment collection setting'])
+            ? OwnerBillingService::pricedProperties($user->id)->mapWithKeys(fn ($property) => [$property->id => $property->display_name])->all()
+            : [];
 
         return view('adminSide.setting.index', compact(
             'settings',
             'ownerBillingFeeTypes',
+            'ownerBillingProperties',
             'feeTypeCategoryOptions',
             'roles',
             'modules',
@@ -238,9 +242,17 @@ class SettingsController extends Controller
                 return redirect()->back()->with('error', 'You have no permission.');
             }
             $accountId = get_effective_user()->id;
+            // Property prices arrive as one JSON field per charge, so a long list never hits PHP's input limit.
+            $input = $request->input(OwnerBillingService::SETTING_KEY);
+            foreach (is_array($input['rules'] ?? null) ? $input['rules'] : [] as $i => $rule) {
+                if (is_array($rule) && is_string($rule['property_prices'] ?? null)) {
+                    $input['rules'][$i]['property_prices'] = json_decode($rule['property_prices'], true) ?? $rule['property_prices'];
+                }
+            }
+            $request->merge([OwnerBillingService::SETTING_KEY => $input]);
             $data = $request->validate(OwnerBillingService::validationRules($accountId) + [
                 'is_active.'.OwnerBillingService::SETTING_KEY => ['required', 'boolean'],
-            ]);
+            ], [], OwnerBillingService::validationAttributes());
             $settingService->saveOwnerBillingSettings($accountId,
                 $data[OwnerBillingService::SETTING_KEY]['rules'] ?? [],
                 (bool) $data['is_active'][OwnerBillingService::SETTING_KEY]);
