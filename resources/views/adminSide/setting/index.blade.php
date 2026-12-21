@@ -623,6 +623,7 @@
             @canany(['super-admin', 'settings.utility tab', 'settings.edit utility meter prices', 'utilities.tariff tab'])
             <div x-show="activeTab === 'utility'" x-cloak class="space-y-6">
                 @include('adminSide.setting.partials.utility-payer')
+                @include('adminSide.setting.partials.meter-reading-format')
                 @include('adminSide.setting.partials.utility-meter-prices')
             </div>
             @endcanany

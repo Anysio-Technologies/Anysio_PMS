@@ -80,9 +80,10 @@ class UtilityReadingService
         }
         // The Smart Scan photo kept with each saved reading, shown beside it.
         $scans = \App\Models\MeterScan::where('management_user_id', $manager->id)->whereIn('utility_id', array_filter(array_column($rows, 'recordId')))->get()->keyBy('utility_id');
+        $format = $scans->isEmpty() ? null : \App\Services\SmartScan\ReadingFormat::for($manager);
         foreach ($rows as &$row) {
             $scan = $row['recordId'] ? $scans->get($row['recordId']) : null;
-            $row['savedScan'] = $scan ? ['id' => $scan->id, 'value' => $scan->reading['value'] ?? null,
+            $row['savedScan'] = $scan ? ['id' => $scan->id, 'value' => \App\Services\SmartScan\ReadingFormat::ofScan($scan->reading, $format),
                 'photoUrl' => route('admin.utilities.readings.scans.photo', ['meterScan' => $scan, 'kind' => 'photo', 'management_user_id' => $manager->id]),
                 'cutUrl' => route('admin.utilities.readings.scans.photo', ['meterScan' => $scan, 'kind' => 'cut', 'management_user_id' => $manager->id])] : null;
         }

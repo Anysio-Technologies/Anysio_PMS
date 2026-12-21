@@ -30,11 +30,21 @@ Each month, enter the current reading of every water meter. Anysio uses the read
 1. Choose the **Billing month**. This is the invoice cycle the readings belong to.
 2. Set the **Reading date**: the day the meters were actually read. It can fall in another month, but not in the future.
 3. Optionally choose a **Property** to see only its meters, in meter order.
-4. Type each meter's current reading in **Enter reading**. The two previous readings and their dates are shown for comparison. The usage and amount appear as you type.
-5. For a meter billed from the provider's bill, also enter the **Provider bill amount (RM)** and **Provider bill reference**.
+4. Each meter is one line: its **Last reading**, a box for this month's reading, the **Usage** and a **Status**. Type the reading in **Enter reading**; the usage and amount appear as you type. Press Enter to move to the next meter.
+5. Click a meter's line (anywhere except the reading box and camera button) to open its details: the readings of the two months before with their dates, the photo, the meter event and, for a meter billed from the provider's bill, the **Provider bill amount (RM)** and **Provider bill reference**.
 6. Click **Save Readings**.
 
-You can save some readings now and finish the rest another day. Blank meters stay open. The progress bars show how many meters have a reading, for all meters and for the chosen property.
+You can save some readings now and finish the rest another day. Blank meters stay open. The bar at the top shows how many meters have a reading, for all meters or for the chosen property.
+
+### Find the meters that need you
+
+The buttons above the list show how many meters are in each group. Click one to see only those meters:
+
+- **To do**: no reading yet, or a provider bill still to enter.
+- **Needs check**: a reading that is lower than the last one, or a photo reading Anysio wants you to look at.
+- **Done**: readings entered, saved or already invoiced.
+
+A meter you type in stays in the list until you click the button again. In a meter's details, **Next to check** opens the next meter that needs a look. The **Status** says where each meter stands: **To do**, **Not saved**, **From photo**, **Saved**, **Invoiced**, or what to check.
 
 ![Water Reading Entry with the billing month, reading date and meter list](reading-entry.png)
 
@@ -44,26 +54,35 @@ If some meters have no date for their previous reading, open **Missing previous 
 
 ## If you leave the page before saving
 
-Your typing is kept in this browser tab as a draft, even after a refresh. The bar shows the number of **pending readings** and **Draft kept in this tab**. Nothing is saved for others until you click **Save Readings**. **Discard draft** goes back to the saved values.
+Your typing is kept in this browser tab as a draft, even after a refresh. The bar at the bottom shows how many **readings not saved yet** and **Kept in this tab until you save**. Nothing is saved for others until you click **Save Readings**. **Discard draft** goes back to the saved values.
 
 ## When a reading looks wrong
 
-A reading lower than the previous one can still be saved. Anysio leaves its usage and amount empty until the reading is corrected, or a meter replacement, reset or rollover is recorded. These readings are skipped when invoices are made.
+A reading lower than the previous one shows **Check reading** and can still be saved. Anysio leaves its usage and amount empty until the reading is corrected, or a meter replacement, reset or rollover is recorded. These readings are skipped when invoices are made.
 
 ## Fill readings from meter photos (Smart Scan)
 
-**Smart Scan** is a paid add-on. Without it, the **Smart Scan** box on this page is shown locked: ask Anysio to turn it on. With it, there are two ways to use photos. Take one photo per meter, close and straight, with the numbers in good light.
+**Smart Scan** is a paid add-on. Without it, the **Smart Scan** box on this page is shown locked: ask Anysio to turn it on. With it, there are three ways to use photos. Take one photo per meter, close and straight, with the numbers in good light.
 
-- **All photos at once:** drop this month's photos on **Drop this month's meter photos here**, or click **choose photos**. Smart Scan reads each photo's meter number and fills the reading into that meter's row.
+- **All photos at once:** click **Upload Photos** at the top, then drop this month's photos on **Drop this month's meter photos here**, or click **choose photos**. Smart Scan reads each photo's meter number and fills the reading into that meter's row.
 - **One meter at a time:** click the camera button beside a meter's **Enter reading**. On a phone this opens the camera. The reading goes into that row.
-- **Walking the building:** click **Start Walk Round** to photograph meters one after another on your phone, without waiting for uploads. Each reading is saved as soon as it is read. See [Walk a building and photograph water meters](handbook:staff/walk-round-water-meters).
+- **Walking the building:** click **Start Walk Round** at the top to photograph meters one after another on your phone, without waiting for uploads. Each reading is saved as soon as it is read. See [Walk a building and photograph water meters](handbook:staff/walk-round-water-meters).
 
-Readings from photos have a blue box and **✦ From photo**. Check every reading before you save:
+Readings from photos have a blue box and the status **From photo**. A reading Smart Scan wants you to check shows its reason as the status and is listed under **Needs check**. Open the meter's details to see the enlarged numbers next to the reading; a photo taken with a row's camera opens them straight away.
 
-- **! Digit unclear**: a digit could not be read, so the reading is left blank. Click **Show photo**, look at the enlarged numbers and type the reading. If the previous reading points to a likely value, click **Use** to fill it in.
-- **! Check usage**: the reading is lower than the previous one, much higher than the month before, or exactly the same as the previous one. Compare it with the photo. The same reading is right when no water was used; otherwise check that the photo is new, not last month's.
-- **! Photo used before**: this very photo was already saved with another month's reading. Nothing is filled in. Take a new photo of the meter.
-- **! Wrong meter?**: a photo taken from a row shows another meter's number. Nothing is filled in. If that number belongs to another of your meters, the message names it: click **Fill (that meter) instead** to put the reading in its row. If no meter in your list has that number, check that you photographed the right meter. If you did, the row's meter number may be typed wrong: click **It is this meter, fill it in**, and correct the number under **Manage Meters**.
+- **Digit unclear**: a digit could not be read, so the reading is left blank. Look at the enlarged numbers in the details and type the reading. If the previous reading points to a likely value, click **Use** to fill it in.
+- **Check usage**, **Lower than last** or **Same as last**: the reading is much higher than the month before, lower than the previous one, or exactly the same as the previous one. Compare it with the photo. The same reading is right when no water was used; otherwise check that the photo is new, not last month's.
+- **Photo used before**: this very photo was already saved with another month's reading. Nothing is filled in. Take a new photo of the meter.
+- **Wrong meter?**: a photo taken from a row shows another meter's number. Nothing is filled in. If that number belongs to another of your meters, the message names it: click **Fill (that meter) instead** to put the reading in its row. If no meter in your list has that number, check that you photographed the right meter. If you did, the row's meter number may be typed wrong: click **It is this meter, fill it in**, and correct the number under **Manage Meters**.
 - A photo whose number matches none of your meters is listed under the box. Choose the meter in **Choose meter…** and click **Use for this meter**.
 
-Photos from the drop box or a row's camera button are not saved until you click **Save Readings** (Walk Round saves each reading as it goes). A photo that was read but not saved yet comes back in its row when you open the page again. The photo is kept with the saved reading: click **Meter photo** in the row to see it. Photos open in a window on the same page; close it to go back to the readings. A meter with no number gets the number read from a photo taken in its own row when you save.
+### Keep only part of the number (Meter Reading Format)
+
+If you record fewer digits than the meter shows, set the **Meter Reading Format** so Smart Scan fills in the same digits. Click your name at the top right, then **Settings**, open the **Utility** tab and click the edit button on **Meter Reading Format**:
+
+- **Whole digits to keep**: **All digits**, or only the last few, counted from the right. For example, **Last 3 digits** turns 1234 into 234.
+- **Decimal places**: **None** to 3. Extra decimals are cut, not rounded.
+
+Type a number in **Try it: number on the meter** to see what will be filled in, then click **Save Reading Format**. With **Last 3 digits** and **None**, a photo showing 1234.902 fills in 234. The details still show the full number under **Read:**, and the photo is kept as before. Readings you type are not changed. A digit that could not be read only matters when it is one of the digits kept.
+
+Photos from the drop box or a row's camera button are not saved until you click **Save Readings** (Walk Round saves each reading as it goes). A photo that was read but not saved yet comes back in its row when you open the page again. The photo is kept with the saved reading: click **Meter photo** in the meter's details to see it. Photos open in a window on the same page; close it to go back to the readings. A meter with no number gets the number read from a photo taken in its own row when you save.
