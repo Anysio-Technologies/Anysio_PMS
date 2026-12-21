@@ -1,10 +1,11 @@
-@props(['preview', 'token', 'manager'])
+@props(['preview', 'token', 'manager', 'tariffUpdates' => []])
 <x-modals.confirmation-modal id="water-invoice-preview" title="Preview Water Invoices" max-width="sm:max-w-6xl">
     <x-form.form method="POST" action="{{ route('admin.utilities.readings.invoices.generate') }}" :autofocus="false" class="p-6">
         <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
         <x-form.text-input type="hidden" name="preview_token" :value="$token" />
         <div class="max-h-[65vh] overflow-y-auto space-y-4">
             <p class="text-sm text-gray-600">Review these charges before generating invoices. Charges for the same lease are combined into one invoice. A metered place with no lease of its own is billed to its owner.</p>
+            @if($tariffUpdates)<x-utilities.tariff-update-notice :updates="$tariffUpdates" />@endif
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div class="rounded-lg border border-gray-200 p-4"><p class="text-sm text-gray-500">Invoices to generate</p><p class="mt-1 text-xl font-semibold text-slate-900">{{ $preview['lease_count'] }}</p></div>
                 <div class="rounded-lg border border-gray-200 p-4"><p class="text-sm text-gray-500">Meters included</p><p class="mt-1 text-xl font-semibold text-slate-900">{{ $preview['meter_count'] }}</p></div>

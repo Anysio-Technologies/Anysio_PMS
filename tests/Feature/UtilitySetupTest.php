@@ -1938,6 +1938,39 @@ class UtilitySetupTest extends TestCase
         $this->assertSame(704, Invoice::sole()->total_amount);
     }
 
+    public function test_new_default_tariff_is_applied_to_saved_readings_only_when_recalculated_and_never_to_invoiced_ones(): void
+    {
+        $row = $this->enableWaterEntry();
+        $this->saveReading($this->readingInput($row, ['rate' => '', 'current' => '30.125']));
+        Gate::define('utilities.generate invoices', fn () => true);
+        $record = $this->service('ra')->records()->sole();
+        $before = $record->amount;
+        $this->assertSame([], $this->get(route('admin.utilities.readings', ['month' => '2026-11']))->assertOk()->viewData('tariffUpdates'));
+        Model::withoutEvents(fn () => app(UtilityTariffManagementService::class)->save(auth()->user(), ['name' => 'House water rate', 'make_default' => true,
+            'effective_from' => '2026-10-01', 'contract_confirmed' => true, 'reason' => 'Agreed rate per cubic metre', 'definition' => ['calculation' => 'flat',
+                'minimum_policy' => 'none', 'minimum_charge' => '0', 'tiers' => [['limit' => null, 'rate' => '1.1']]]]));
+        $this->actingAs(User::findOrFail($this->ids['a'])); // A new request loads the settings again.
+        $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]))->assertOk()
+            ->assertSee('1 saved reading still uses an earlier tariff')->assertSee('House water rate')->assertSee('Recalculate 1 Reading');
+        $this->assertSame($before, $record->fresh()->amount, 'Nothing changes until someone recalculates.');
+
+        $recalculate = fn () => Model::withoutEvents(fn () => $this->post(route('admin.utilities.readings.recalculate'), ['month' => '2026-11', 'management_user_id' => $this->ids['a']]));
+        $recalculate()->assertRedirect()->assertSessionHas('success', 'Recalculated 1 water reading(s) with the current tariff.');
+        $record->refresh();
+        $this->assertSame(2200, $record->amount, '20 m3 at RM1.10.');
+        $this->assertSame('House water rate', data_get($record->calculation_details, 'tariff.label'));
+        $this->assertSame(['30.125', '2026-11-13'], [$record->curr_reading, $record->curr_reading_date->toDateString()], 'The reading keeps its own date.');
+        $recalculate()->assertSessionHas('success', 'All open readings already use the current tariff.');
+
+        // A rate typed for one reading is a separate agreement, and a locked reading is history: both are left alone.
+        $updates = fn (array $changes) => app(UtilityReadingService::class)->tariffUpdates(auth()->user(), [['savedTariff' => null, ...$changes] + $this->readingRow()]);
+        $this->assertCount(1, $updates([]));
+        $this->assertCount(0, $updates(['rate' => '2.5']));
+        $this->assertCount(0, $updates(['locked' => true]));
+        Gate::define('utilities.enter readings', fn () => false);
+        $recalculate()->assertSessionHas('error');
+    }
+
     public function test_fixed_tariffs_invoice_without_inventing_physical_readings(): void
     {
         $this->invoiceableWaterReading();

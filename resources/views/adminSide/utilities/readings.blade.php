@@ -95,6 +95,16 @@
                 </x-form.form>
             @endcanany
 
+            @if($tariffUpdates ?? [])
+                <x-form.form id="water-tariff-update-form" method="POST" action="{{ route('admin.utilities.readings.recalculate') }}" :autofocus="false">
+                    <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
+                    <x-form.text-input type="hidden" name="month" :value="$month" />
+                    <x-form.text-input type="hidden" name="building" x-bind:value="selectedProperty" />
+                    <x-form.text-input type="hidden" name="preview_invoices" :value="($invoicePreview ?? null) ? 1 : 0" />
+                    <x-utilities.tariff-update-notice :updates="$tariffUpdates" />
+                </x-form.form>
+            @endif
+
             {{-- With the add-on, the photo drop box opens from Upload Photos (and stays open while photos are read). --}}
             @if($smartScan['enabled'] && $smartScan['available'])
                 <div x-show="scanPanelOpen || scanTotal > 0 || scanUnmatched.length" x-cloak>
@@ -308,7 +318,7 @@
 
             @if($invoicePreview ?? null)
 
-                <x-utilities.invoice-preview :preview="$invoicePreview" :token="$invoicePreviewToken" :manager="$manager" />
+                <x-utilities.invoice-preview :preview="$invoicePreview" :token="$invoicePreviewToken" :manager="$manager" :tariff-updates="$tariffUpdates ?? []" />
 
             @endif
 

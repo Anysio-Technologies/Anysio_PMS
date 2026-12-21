@@ -262,6 +262,7 @@ class UtilityController extends Controller
         $readingHierarchy = $readingService->hierarchy($manager, $readingRows);
         $readingDate = today(config('app.timezone'))->toDateString();
         $tariffPlan = $readingService->pricingPlan($manager);
+        $tariffUpdates = $readingService->tariffUpdates($manager, $readingRows);
         $invoicePreview = null; $invoicePreviewToken = null;
         if ($request->boolean('preview_invoices')) {
             if (!Gate::any(['super-admin', 'utilities.generate invoices'])) return view('errors.403');
@@ -277,7 +278,7 @@ class UtilityController extends Controller
         $smartScan = ['enabled' => SmartScan::enabledFor($manager), 'available' => app(SmartScan::class)->available()];
         if ($smartScan['enabled']) $smartScan['format'] = ReadingFormat::for($manager);
         if ($smartScan['enabled']) $readingRows = $this->withPendingScans($readingRows, $manager, $month);
-        return view('adminSide.utilities.readings', compact('manager', 'month', 'readingRows', 'readingHierarchy', 'readingDate', 'tariffPlan', 'invoicePreview', 'invoicePreviewToken', 'smartScan'));
+        return view('adminSide.utilities.readings', compact('manager', 'month', 'readingRows', 'readingHierarchy', 'readingDate', 'tariffPlan', 'tariffUpdates', 'invoicePreview', 'invoicePreviewToken', 'smartScan'));
     }
 
     public function generateReadingInvoices(Request $request, UtilityInvoiceService $invoices)
@@ -323,6 +324,20 @@ class UtilityController extends Controller
             ->with('utility_reading_draft_saved', ['scope' => Auth::id().':'.$manager->id.':'.$request->input('month'),
                 'readingDate' => $request->input('reading_date'), 'rows' => json_decode($request->input('readings'), true)])
             ->with('success', "Saved {$result['count']} water reading(s). No invoices were generated.");
+    }
+
+    /** Saved readings keep the tariff they were saved with; this recalculates the month's open ones with the current tariff. */
+    public function recalculateReadings(Request $request, UtilityReadingService $readingService)
+    {
+        if (!$this->canAccess('utilities.enter readings')) return redirect()->back()->with('error', 'You have no permission.');
+        $manager = $this->managementAccount($request);
+        if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
+        $data = $request->validate(['month' => ['required', 'date_format:Y-m'], 'building' => ['nullable', 'ulid'], 'preview_invoices' => ['nullable', 'boolean']]);
+        $count = $readingService->applyCurrentTariff($manager, $data['month']);
+        $preview = $request->boolean('preview_invoices') && Gate::any(['super-admin', 'utilities.generate invoices']);
+        return redirect()->route('admin.utilities.readings', ['management_user_id' => $manager->id, 'month' => $data['month'], 'building' => $data['building'] ?? null]
+            + ($preview ? ['preview_invoices' => 1] : []))
+            ->with('success', $count ? "Recalculated {$count} water reading(s) with the current tariff." : 'All open readings already use the current tariff.');
     }
 
     private function readingRows(UtilityReadingService $readingService, User $manager, string $month): array

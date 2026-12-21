@@ -38,6 +38,10 @@ To open tariffs, click your name at the top right, then **Settings**, and open t
 
 Click **Edit / New Version** on the tariff. Saving creates a new version; charges already saved and invoices already issued are not recalculated. **Modification history** lists the earlier versions. Use **Disable** or **Enable** to control whether a tariff can be used.
 
+### Use a new tariff for readings already saved
+
+A saved reading keeps the tariff it was saved with. If you change the tariff afterwards, **Water Reading Entry** and **Preview Invoices** show how many saved readings of that month still use an earlier tariff. Click **Recalculate** there to use the current one. The readings and their dates stay the same. Readings that are invoiced or locked, or that have their own typed rate, are not changed. The tariff's effective date must not be later than the reading's previous date.
+
 ## Assign a tariff to meters
 
 1. Under **Assign Tariff to Properties / Meters**, choose the **Tariff**.

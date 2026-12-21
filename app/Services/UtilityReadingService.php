@@ -203,6 +203,43 @@ class UtilityReadingService
         ];
     }
 
+    /**
+     * Saved readings, not invoiced or locked, whose charge was made with another tariff than the one that applies now
+     * (for example a new account default saved after the reading). Each comes with its own reading date and that tariff.
+     * Left out: a rate typed for one reading, and readings the current tariff can't price without more details.
+     */
+    public function tariffUpdates(User $manager, array $rows): array
+    {
+        $plan = $this->pricingPlan($manager); $updates = [];
+        foreach ($rows as $row) {
+            $date = $row['readingDate'];
+            if ($row['locked'] || !$row['recordId'] || $row['needsSave'] || (string) $row['rate'] !== '' || !$date
+                || ($row['previousDate'] && $row['previousDate'] >= $date)) continue;
+            $tariff = app(UtilityTariffManagementService::class)->resolveTimeline($plan, $row['id'], $row['previousDate'] ?: null, $date);
+            if (!($tariff['billable'] ?? false) || empty($tariff['tariff_version_id'])
+                || ($tariff['calculation'] === 'actual_bill' && (string) $row['billAmount'] === '')) continue;
+            if (($row['savedTariff']['billable'] ?? false) && !$row['calculationNeedsRepair']
+                && ($row['savedTariff']['tariff_version_id'] ?? null) === $tariff['tariff_version_id']) continue;
+            $updates[] = ['row' => $row, 'date' => $date, 'tariff' => $tariff['label']];
+        }
+        return $updates;
+    }
+
+    /** Recalculates those readings with the tariff that applies now. Readings and dates stay; all are saved or none. */
+    public function applyCurrentTariff(User $manager, string $month): int
+    {
+        return DB::transaction(function () use ($manager, $month) {
+            User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
+            $count = 0;
+            // One save per reading date, because a save gives all its readings the same date.
+            foreach (collect($this->tariffUpdates($manager, $this->rows($manager, $month)))->groupBy('date') as $date => $updates) {
+                $count += $this->save($manager, ['month' => $month, 'reading_date' => $date, 'readings' => json_encode($updates->map(fn ($update) =>
+                    ['rate' => '', 'reprice' => true] + array_intersect_key($update['row'], array_flip(['id', 'revision', 'previous', 'previousDate', 'current', 'eventId', 'billAmount', 'billReference'])))->values()->all())])['count'];
+            }
+            return $count;
+        });
+    }
+
     public function save(User $manager, array $input): array
     {
         $data = Validator::make($input, [
