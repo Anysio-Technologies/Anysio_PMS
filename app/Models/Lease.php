@@ -82,9 +82,16 @@ class Lease extends Model
         return $this->hasMany(Refund::class, 'lease_id');
     }
 
+    /** Refunds that still count. A cancelled one belongs to a check-out that was undone. */
+    public function openRefunds(): HasMany
+    {
+        return $this->refunds()->where('refunds.status', '!=', RefundStatus::CANCELLED->value);
+    }
+
     public function latestRefund(): HasOne
     {
-        return $this->hasOne(Refund::class)->latestOfMany('created_at');
+        return $this->hasOne(Refund::class)->ofMany(['created_at' => 'max'],
+            fn ($query) => $query->where('refunds.status', '!=', RefundStatus::CANCELLED->value));
     }
 
     protected function ownerUserId(): Attribute
@@ -166,6 +173,13 @@ class Lease extends Model
     public function canBeCancelled(): bool
     {
         return !in_array(strtolower(trim((string) $this->status)), self::NON_CANCELLABLE_STATUSES, true);
+    }
+
+    /** Check Out can be undone until its refund moves past Draft. */
+    public function canUndoCheckout(): bool
+    {
+        return strtolower(trim((string) $this->status)) === 'check out'
+            && in_array($this->latestRefund?->status, [null, RefundStatus::DRAFT], true);
     }
 
     public function parentLease()
@@ -526,7 +540,10 @@ class Lease extends Model
             $refundStatus = $request->input('refund_status');
 
             if ($refundStatus === 'not_started') {
-                $query->where('leases.status', 'Check Out')->whereDoesntHave('refunds');
+                $query->where('leases.status', 'Check Out')->whereDoesntHave('openRefunds');
+            } elseif ($refundStatus === RefundStatus::CANCELLED->value) {
+                // Cancelled refunds are never the latest one: they belong to a check-out that was undone.
+                $query->whereHas('refunds', fn ($refund) => $refund->where('refunds.status', $refundStatus));
             } elseif (RefundStatus::tryFrom($refundStatus)) {
                 $query->whereHas('latestRefund', fn ($refund) => $refund->where('refunds.status', $refundStatus));
             }

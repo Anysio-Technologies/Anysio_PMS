@@ -361,6 +361,14 @@
                                                         {{ $latestRefund ? 'Continue Refund' : 'Check Out Lease' }}
                                                     </button>
                                                 @endif
+
+                                                @if($lease->canUndoCheckout())
+                                                    <button type="button"
+                                                        @click.stop="$dispatch('open-undo-checkout', { actionUrl: '{{ route('admin.leases.undo-checkout', $lease->id) }}' }); openDropdown = false;"
+                                                        class="w-full text-left px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center">
+                                                        Undo Check Out
+                                                    </button>
+                                                @endif
                                             @endcanany
                                             
                                             {{-- 5. Cancel Lease --}}
@@ -406,6 +414,9 @@
         @endcanany
         @canany(['super-admin', 'leases.cancel lease'])
             <x-leases.cancel-lease-modal />
+        @endcanany
+        @canany(['super-admin', 'leases.check out lease'])
+            <x-leases.undo-checkout-modal />
         @endcanany
         @canany(['super-admin', 'leases.modify lease'])
             <x-modals.lease-charges-modal />

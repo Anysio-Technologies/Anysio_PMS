@@ -407,7 +407,7 @@ class LeaseController extends Controller
             if (is_array($submittedRefundContext)) {
                 $refundContext = $submittedRefundContext;
             } elseif ($lease) {
-                $refund = $lease->refunds()
+                $refund = $lease->openRefunds()
                     ->with('items.feeType')
                     ->latest('created_at')
                     ->first();
@@ -950,6 +950,43 @@ class LeaseController extends Controller
             'total_paid' => $money($invoices->sum('amount_paid')),
             'can_void' => $this->canVoidInvoices($invoices),
         ]);
+    }
+
+    /** Undo Check Out window: the status the lease goes back to and the check-out charges it keeps, as JSON. */
+    public function undoCheckoutPreview(Lease $lease, LeaseService $leaseService)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('leases.check out lease')) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->authorizeLeaseAccess($lease);
+
+        try {
+            $leaseService->assertCheckoutCanBeUndone($lease);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'returns_to' => $leaseService->statusBeforeCheckout($lease) === 'End' ? 'END' : 'CURRENT',
+            'charges' => $leaseService->keptCheckoutCharges($lease),
+        ]);
+    }
+
+    public function undoCheckout(Request $request, Lease $lease, LeaseService $leaseService)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('leases.check out lease')) {
+            return redirect()->back()->with('error', 'You have no permission.');
+        }
+        $this->authorizeLeaseAccess($lease);
+        $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+
+        try {
+            $leaseService->undoCheckout($lease, $validated['reason'], get_effective_user());
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', 'Check-out undone. The lease is back to its previous status.');
     }
 
     public function cancel(Request $request, Lease $lease, LeaseService $leaseService)

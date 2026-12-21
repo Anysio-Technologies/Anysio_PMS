@@ -51,3 +51,12 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** Saved readings keep the tariff they were saved with, so a tariff you set afterwards did not show in **Preview Invoices**. The page and the preview now tell you how many saved readings still use an earlier tariff. Click **Recalculate** to use the current one for all of them. The readings and their dates stay the same, and invoices already generated do not change.
 - **Before picture:** images/update-6/water-tariff-recalculate-before.png
 - **After picture:** images/update-6/water-tariff-recalculate-after.png
+
+### 6. Undo a check-out made by mistake
+- **Category:** Lease Check Out
+- **Type:** New
+- **Page or module:** Leases
+- **Show to:** Management User
+- **Details:** If a lease was checked out by mistake, for example when you meant to renew it, click **Undo Check Out** in its **ACTIONS** menu or on the lease page and enter a **Reason**. The lease goes back to **CURRENT** (or **END** if its end date has passed) and can be renewed again, and its draft refund is cancelled. It works while the refund is a draft or not started; a pending or approved refund must go back to Draft first, and a paid refund can't be undone. Maintenance and deduction charges already added stay invoiced to the tenant, and the window lists them so you can void any that are wrong.
+- **Before picture:** images/update-6/undo-check-out-before.png
+- **After picture:** images/update-6/undo-check-out-after.png
