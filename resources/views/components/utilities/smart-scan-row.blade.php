@@ -24,3 +24,7 @@
 <template x-if="!row.scan && row.savedScan">
     <button type="button" class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" @click="showMeterPhoto(row.savedScan.photoUrl, row, 'Saved reading ' + row.current)">Meter photo</button>
 </template>
+<div x-show="hasPhoto(row) && !row.locked" class="space-y-1">
+    <p x-show="!row.scan && !row.savedScan" class="text-sm text-gray-700">This reading has a photo.</p>
+    <x-form.secondary-button type="button" x-bind:disabled="row.scanBusy" @click="const panel = $el.closest('aside'); if (await removePhoto(row)) panel?.querySelector('input[type=number]')?.focus()">Remove Photo and Type</x-form.secondary-button>
+</div>

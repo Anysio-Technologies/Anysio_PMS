@@ -25,6 +25,15 @@ final class MeterMatcher
         return $near->count() === 1 ? $near->keys()->first() : null;
     }
 
+    /** The one meter with exactly this number, for a row without a number: a near number may just be this row's own meter. */
+    public static function exact(string $serial, Collection $services): ?string
+    {
+        $serial = MeterReading::plainSerial($serial);
+        if (strlen($serial) < 4) return null;
+        $exact = $services->filter(fn ($s) => MeterReading::plainSerial($s->meter_number) === $serial);
+        return $exact->count() === 1 ? $exact->first()->id : null;
+    }
+
     /** True when taking one character out of the longer number gives the shorter one. */
     private static function oneExtraCharacter(string $a, string $b): bool
     {

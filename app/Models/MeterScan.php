@@ -11,8 +11,6 @@ class MeterScan extends Model
 {
     use HasUlids;
 
-    public const DISK = 'local';
-
     protected $fillable = ['management_user_id', 'utility_service_id', 'utility_id', 'scanned_by', 'photo_path', 'cut_path', 'photo_sha256', 'reading', 'usage'];
 
     protected $casts = ['reading' => 'array', 'usage' => 'array'];

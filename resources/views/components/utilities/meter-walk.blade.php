@@ -236,6 +236,7 @@
                 <template x-if="walkReviewRow.scan?.check?.kind === 'wrong' && !walkReviewRow.scan.wrongMeter?.otherId">
                     <x-form.secondary-button type="button" @click="keepScan(walkReviewRow)">It is this meter, fill it in</x-form.secondary-button>
                 </template>
+                <x-form.secondary-button type="button" x-show="hasPhoto(walkReviewRow) && !walkReviewRow.locked" x-bind:disabled="walkReviewRow.scanBusy" @click="walkReviewRemovePhoto()">Remove Photo and Type</x-form.secondary-button>
                 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4">
                     <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus-within:ring-2 focus-within:ring-indigo-500">
                         Retake Photo

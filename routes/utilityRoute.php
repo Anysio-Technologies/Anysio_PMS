@@ -27,6 +27,7 @@ Route::get('/utilities/readings', [UtilityController::class, 'readings'])->name(
 Route::post('/utilities/readings', [UtilityController::class, 'saveReadings'])->name('utilities.readings.save');
 Route::post('/utilities/readings/scan', [UtilityController::class, 'scanMeterPhoto'])->middleware('throttle:40,1')->name('utilities.readings.scan');
 Route::post('/utilities/readings/round-order', [UtilityController::class, 'saveRoundOrder'])->name('utilities.readings.round-order');
+Route::delete('/utilities/readings/scans', [UtilityController::class, 'removeMeterPhoto'])->name('utilities.readings.scans.remove');
 Route::get('/utilities/readings/scans/{meterScan}/{kind}', [UtilityController::class, 'meterScanPhoto'])->whereIn('kind', ['photo', 'cut'])->name('utilities.readings.scans.photo');
 Route::post('/utilities/readings/invoices', [UtilityController::class, 'generateReadingInvoices'])->name('utilities.readings.invoices.generate');
 Route::delete('/utilities/readings/meters', [UtilityController::class, 'deleteReadingMeters'])->name('utilities.readings.meters.delete');

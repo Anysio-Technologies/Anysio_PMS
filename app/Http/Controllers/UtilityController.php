@@ -408,6 +408,19 @@ class UtilityController extends Controller
             'usedBefore' => $this->usedBefore($scan, $data['month'] ?? null)]);
     }
 
+    /** Remove Photo: the meter's photo of this month is let go so its reading is typed instead. The file itself is kept. */
+    public function removeMeterPhoto(Request $request, UtilityReadingService $readingService)
+    {
+        if (!$this->canAccess('utilities.enter readings')) return response()->json(['message' => 'You have no permission.'], 403);
+        $manager = $this->managementAccount($request);
+        if (!$manager) return response()->json(['message' => 'Select a management account first.'], 422);
+        $data = $request->validate(['utility_service_id' => ['required', 'ulid'], 'month' => ['required', 'date_format:Y-m'], 'saved' => ['required', 'boolean']]);
+        $service = UtilityService::forManagement($manager->id)->where('type', 'water')->whereKey($data['utility_service_id'])->first();
+        if (!$service) return response()->json(['message' => 'This meter is unavailable or outside this management account.'], 404);
+        $readingService->removePhoto($manager, $service, $data['month'], (bool) $data['saved']);
+        return response()->json(['message' => 'Photo removed.']);
+    }
+
     /** The same photo file already saved with a reading of another month: an old photo sent again. */
     private function usedBefore(MeterScan $scan, ?string $month): ?array
     {
@@ -422,10 +435,17 @@ class UtilityController extends Controller
     /** A photo taken from a meter's row whose printed number is another meter's: the wrong meter was photographed. */
     private function wrongMeter(MeterScan $scan, UtilityService $service, $meters): ?array
     {
-        $serial = (string) ($scan->reading['serial'] ?? '');
-        if (trim((string) $service->meter_number) === '' || strlen(\App\Services\SmartScan\MeterReading::plainSerial($serial)) < 4
-            || \App\Services\SmartScan\MeterMatcher::match($serial, collect([$service])) !== null) return null;
-        $otherId = \App\Services\SmartScan\MeterMatcher::match($serial, $meters);
+        $serial = \App\Services\SmartScan\MeterReading::serial($scan->reading['serial'] ?? '');
+        if (trim((string) $service->meter_number) === '') {
+            // No number to compare with yet, but the photo shows a number that already belongs to another meter.
+            $otherId = \App\Services\SmartScan\MeterMatcher::exact($serial, $meters->where('id', '!=', $service->id));
+            if (!$otherId) return null;
+        } elseif (strlen(\App\Services\SmartScan\MeterReading::plainSerial($serial)) < 4
+            || \App\Services\SmartScan\MeterMatcher::match($serial, collect([$service])) !== null) {
+            return null;
+        } else {
+            $otherId = \App\Services\SmartScan\MeterMatcher::match($serial, $meters);
+        }
         $other = $otherId ? UtilityService::find($otherId) : null;
         return ['serial' => $serial, 'expected' => $service->meter_number,
             'otherId' => $other?->id, 'otherNumber' => $other?->meter_number, 'otherLocation' => $other?->location_label];
@@ -437,8 +457,8 @@ class UtilityController extends Controller
         $manager = $this->managementAccount($request);
         abort_unless($manager && $meterScan->management_user_id === $manager->id, 404);
         $path = $kind === 'cut' ? $meterScan->cut_path : $meterScan->photo_path;
-        abort_unless($path && Storage::disk(MeterScan::DISK)->exists($path), 404);
-        return Storage::disk(MeterScan::DISK)->response($path, null, ['Cache-Control' => 'private, max-age=86400']);
+        abort_unless($path, 404);
+        return app(\App\Services\FileService::class)->getImageResponse($path);
     }
 
     /** A read photo for the page. Its value is in the account's Meter Reading Format; black and red are the digits as read. */

@@ -2446,6 +2446,86 @@ class UtilitySetupTest extends TestCase
         $this->assertNull($this->service('rb')->round_order);
     }
 
+    public function test_save_readings_button_is_inside_the_save_form(): void
+    {
+        $this->enableWaterEntry();
+        $html = $this->get(route('admin.utilities.readings', ['month' => '2026-11']))->assertOk()->getContent();
+        // Browsers end the outer form at a form inside it, so a nested form leaves Save Readings doing nothing.
+        preg_match_all('/<form\b|<\/form>/', $html, $tags);
+        $depth = 0;
+        foreach ($tags[0] as $tag) {
+            $depth += $tag === '</form>' ? -1 : 1;
+            $this->assertContains($depth, [0, 1], 'A form is nested inside another form.');
+        }
+        $form = substr($html, strpos($html, 'id="water-readings-form"'));
+        $this->assertMatchesRegularExpression('/type="submit"[^<]*(?:<(?!\/button)[^<]*)*Save Readings/', substr($form, 0, strpos($form, '</form>')));
+    }
+
+    public function test_photo_of_another_meter_in_a_row_without_a_number_is_flagged_and_photos_use_the_file_service_folder(): void
+    {
+        $row = $this->enableWaterEntry();
+        $reader = $this->smartScan('a', $this->meterRead(['serial_number' => 'A1S17PA0361648']));
+        DB::table('utility_services')->where('id', $row['id'])->update(['meter_number' => null]);
+        DB::table('utility_services')->where('id', $this->service('ua')->id)->update(['meter_number' => 'A1S17PA0361648', 'billing_method' => 'metered', 'status' => 'active']);
+        $post = fn (int $width) => $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image("p$width.jpg", $width, 30), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])->assertOk();
+        $post(51)->assertJson(['serviceId' => $this->service('ua')->id, 'wrongMeter' => ['serial' => 'A1S17PA0361648', 'otherId' => $this->service('ua')->id]]);
+        $scan = \App\Models\MeterScan::firstOrFail();
+        foreach ([$scan->photo_path, $scan->cut_path] as $path) {
+            $this->assertStringStartsWith('uploads/user_'.$this->ids['a'].'/utilities/meter_photos/', $path);
+            \Illuminate\Support\Facades\Storage::disk('local')->assertExists($path);
+        }
+        // A number no other meter has belongs to this row.
+        $reader->read = $this->meterRead(['serial_number' => 'A1S17PA0361649']);
+        $post(52)->assertJson(['serviceId' => $row['id'], 'wrongMeter' => null]);
+        // A sentence from the model is not a meter number.
+        $this->assertSame('', \App\Services\SmartScan\MeterReading::serial('NONE: the image is a screenshot of page 2, not a water meter'));
+        $this->assertSame('', \App\Services\SmartScan\MeterReading::serial('not visible'));
+        $this->assertSame('No. 2406-00263', \App\Services\SmartScan\MeterReading::serial(' No. 2406-00263 '));
+    }
+
+    public function test_removed_photo_does_not_come_back_and_the_reading_is_typed(): void
+    {
+        $row = $this->enableWaterEntry();
+        $this->smartScan('a', $this->meterRead());
+        $month = '2026-11';
+        Carbon::setTestNow('2026-11-20 09:00:00');
+        $scan = fn (int $width) => $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image("r$width.jpg", $width, 30), 'utility_service_id' => $row['id'], 'month' => $month], ['Accept' => 'application/json'])->assertOk()->json('id');
+        $remove = fn (bool $saved, ?string $id = null) => $this->deleteJson(route('admin.utilities.readings.scans.remove'), ['utility_service_id' => $id ?? $row['id'], 'month' => $month, 'saved' => $saved]);
+        $first = $scan(61); $scan(62);
+        Carbon::setTestNow('2026-12-31 12:00:00');
+        $page = fn () => collect($this->get(route('admin.utilities.readings', ['month' => $month]))->assertOk()->assertSee('Remove Photo and Type')->viewData('readingRows'))->firstWhere('id', $row['id']);
+        $this->assertArrayHasKey('pendingScan', $page());
+        // Another account's meter is refused.
+        $this->initialize('b');
+        $remove(false, $this->service('rb')->id)->assertNotFound();
+        $remove(false)->assertOk();
+        $this->assertArrayNotHasKey('pendingScan', $page(), 'No older photo takes its place either.');
+        $path = \App\Models\MeterScan::findOrFail($first)->photo_path;
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($path);
+
+        // Saved with its reading: only the photo is let go, and the reading can be typed over and saved again.
+        $this->saveReading($this->readingInput($row, ['current' => '12.470', 'scanId' => $first]));
+        $record = $this->service('ra')->records()->firstOrFail();
+        $month = substr((string) $record->period, 0, 7);
+        $remove(false)->assertOk();
+        $this->assertSame($record->id, \App\Models\MeterScan::findOrFail($first)->utility_id, 'A saved photo needs saved: true.');
+        $remove(true)->assertOk();
+        $this->assertNull(\App\Models\MeterScan::findOrFail($first)->utility_id);
+        $saved = $this->readingRow();
+        $this->assertNull($saved['savedScan']);
+        $this->assertSame('12.470', $saved['current']);
+        $this->saveReading($this->readingInput($saved, ['current' => '13.000']));
+        $this->assertSame('13.000', $this->readingRow()['current']);
+
+        // A locked reading (here: a later month is saved; the same for an invoiced one) keeps its photo.
+        \App\Models\MeterScan::whereKey($first)->update(['utility_id' => $record->id, 'utility_service_id' => $row['id']]);
+        $later = $record->fresh()->replicate();
+        $later->fill(['period' => \Carbon\Carbon::parse($month.'-01')->addMonth()->toDateString(), 'entry_key' => hash('sha256', 'later')]);
+        Model::withoutEvents(fn () => $later->save());
+        $remove(true)->assertStatus(422);
+        $this->assertSame($record->id, \App\Models\MeterScan::findOrFail($first)->utility_id);
+    }
+
     public function test_meter_numbers_match_with_one_character_more_or_less_but_not_one_changed(): void
     {
         $meters = collect([(object) ['id' => 'a', 'meter_number' => '240600263'], (object) ['id' => 'b', 'meter_number' => 'WM-24067']]);
