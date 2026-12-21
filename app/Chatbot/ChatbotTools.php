@@ -12,11 +12,20 @@ use InvalidArgumentException;
 /**
  * Every tool the chatbot has in PMS, in one list: adding a class here gives it to the chatbot and shows
  * it on Administration > Chatbot Tools. A tool that is switched off there is not given to the chatbot
- * at all, so the AI cannot use it.
+ * at all, so the AI cannot use it. Reading photos is not a tool of the AI, but has its switch on the same page.
  */
 class ChatbotTools
 {
     private const SETTING = 'chatbot_tools';
+
+    public const PHOTOS = 'read_photos';
+
+    private const PHOTOS_TEXT = [
+        'label' => 'Read photos',
+        'does' => 'Reads a photo the user sends, such as a receipt, a bill or an error message, and answers about it. The photo is not saved. When this is off, the photo button is gone from the chat.',
+        'example' => 'Which invoice is this receipt for? (with a photo)',
+        'who' => 'Everyone who can use the assistant',
+    ];
 
     /** What people read on the page. "who" describes the check in the tool itself; keep the two together. */
     public const ALL = [
@@ -60,7 +69,7 @@ class ChatbotTools
         return array_values(array_filter(array_keys(self::ALL), fn (string $class) => !in_array(app($class)->name(), $off, true)));
     }
 
-    /** @return array<string, array{name: string, label: string, does: string, example: string, who: string, fills: list<string>, form: bool, on: bool}> By tool name. */
+    /** @return array<string, array{name: string, label: string, does: string, example: string, who: string, fills: list<string>, group: 'form'|'lookup'|'photo', on: bool}> By tool name. */
     public function describe(): array
     {
         $off = $this->off();
@@ -69,16 +78,23 @@ class ChatbotTools
             $tool = app($class);
             $tools[$tool->name()] = $text + [
                 'name' => $tool->name(),
-                'form' => $tool instanceof FormTool,
+                'group' => $tool instanceof FormTool ? 'form' : 'lookup',
                 'fills' => $tool instanceof FormTool ? array_values(array_column($tool->fields(), 'label')) : [],
                 'on' => !in_array($tool->name(), $off, true),
             ];
         }
+        $tools[self::PHOTOS] = self::PHOTOS_TEXT + ['name' => self::PHOTOS, 'group' => 'photo', 'fills' => [], 'on' => !in_array(self::PHOTOS, $off, true)];
 
         return $tools;
     }
 
-    /** @return array<string, string> Tool name => label. */
+    /** Photos are read only when the server allows them (CHATBOT_IMAGES) and the switch is on. Runs before the chat is drawn and before a question is answered. */
+    public function applyPhotoSwitch(): void
+    {
+        config(['chatbot.images.enabled' => config('chatbot.images.allowed') && !in_array(self::PHOTOS, $this->off(), true)]);
+    }
+
+    /** @return array<string, string> Name => label, of the tools and of reading photos. */
     public static function labels(): array
     {
         $labels = [];
@@ -86,7 +102,7 @@ class ChatbotTools
             $labels[app($class)->name()] = $text['label'];
         }
 
-        return $labels;
+        return $labels + [self::PHOTOS => self::PHOTOS_TEXT['label']];
     }
 
     /** Switches a tool on or off for everyone. */

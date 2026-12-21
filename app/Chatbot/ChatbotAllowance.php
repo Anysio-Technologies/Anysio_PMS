@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
  *
  * A company is an agent admin or owner admin account: their staff, owners and tenants share its allowance.
  * Platform admins and their staff have no limit.
+ *
+ * A company can also be switched off: then its people do not see the chatbot at all.
  */
 class ChatbotAllowance implements ToolAllowance
 {
@@ -77,6 +79,22 @@ class ChatbotAllowance implements ToolAllowance
         return (string) ($manager ?? $user->id);
     }
 
+    /** Whether this user gets the chatbot: yes, unless the platform admin switched their company off. */
+    public function isOnFor(?User $user): bool
+    {
+        $off = $this->settings()['off'] ?? [];
+
+        return $off === [] || $user === null || !in_array($this->companyOf($user), $off, true);
+    }
+
+    public function switchCompany(string $company, bool $on): void
+    {
+        $settings = $this->settings();
+        $off = array_values(array_diff($settings['off'] ?? [], [$company]));
+        if (!$on) $off[] = $company;
+        $this->save(['off' => $off] + $settings);
+    }
+
     public function used(string $company): int
     {
         return (int) DB::table('chatbot_usages')->where('company_id', $company)->where('month', self::month())->value('used');
@@ -109,16 +127,19 @@ class ChatbotAllowance implements ToolAllowance
     }
 
     /**
-     * Companies that used the chatbot's tools this month or have their own number, most used first.
+     * Companies that used the chatbot's tools this month, have their own number or are switched off, and the
+     * given accounts; most used first.
      *
-     * @return Collection<int, array{id: string, name: string, used: int, limit: int, own: bool}>
+     * @param  iterable<string>  $accounts  ids
+     * @return Collection<int, array{id: string, name: string, used: int, limit: int, own: bool, on: bool}>
      */
-    public function companies(): Collection
+    public function companies(iterable $accounts = []): Collection
     {
         $settings = $this->settings();
         $own = $settings['companies'] ?? [];
         $used = DB::table('chatbot_usages')->where('month', self::month())->pluck('used', 'company_id')->all();
-        $ids = array_map('strval', array_keys($used + $own));
+        $off = $settings['off'] ?? [];
+        $ids = array_values(array_unique(array_map('strval', [...array_keys($used + $own), ...$off, ...$accounts])));
         $names = User::whereIn('id', $ids)->pluck('name', 'id');
 
         return collect($ids)->map(fn (string $id) => [
@@ -127,6 +148,7 @@ class ChatbotAllowance implements ToolAllowance
             'used' => (int) ($used[$id] ?? 0),
             'limit' => (int) ($own[$id] ?? $settings['monthly'] ?? self::DEFAULT),
             'own' => isset($own[$id]),
+            'on' => !in_array($id, $off, true),
         ])->sortBy([['used', 'desc'], ['name', 'asc']])->values();
     }
 

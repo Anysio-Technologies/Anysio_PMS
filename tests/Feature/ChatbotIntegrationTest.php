@@ -31,6 +31,10 @@ class ChatbotIntegrationTest extends TestCase
             $table->string('password')->nullable(); $table->string('role'); $table->text('account_permissions')->nullable();
             $table->timestamp('email_verified_at')->nullable(); $table->rememberToken(); $table->timestamps();
         });
+        Schema::create('settings', function (Blueprint $table) {
+            $table->id(); $table->string('user_id'); $table->string('key'); $table->json('value')->nullable();
+            $table->boolean('is_active')->default(true); $table->timestamps();
+        });
         Schema::create('audit_logs', function (Blueprint $table) {
             $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('event');
             $table->string('auditable_type'); $table->string('auditable_id')->nullable(); $table->longText('old_values')->nullable();
@@ -41,7 +45,7 @@ class ChatbotIntegrationTest extends TestCase
             $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->timestamps();
         });
         Schema::create('tenants', function (Blueprint $table) {
-            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('phone')->nullable();
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('phone')->nullable(); $table->string('created_by')->nullable();
             $table->softDeletes(); $table->timestamps();
         });
         Schema::create('properties', function (Blueprint $table) {
@@ -206,6 +210,14 @@ class ChatbotIntegrationTest extends TestCase
         $this->assertSame('ali', $resolver->user('60123456789')?->getAuthIdentifier());
         $this->assertSame('siti', $resolver->user('60198887777')?->getAuthIdentifier());
         $this->assertNull($resolver->user('60111111111'));
+
+        // Ali's account is switched off on Chatbot Tools: no answer.
+        $allowance = app(\App\Chatbot\ChatbotAllowance::class);
+        $company = $allowance->companyOf(\App\Models\User::find('ali'));
+        $allowance->switchCompany($company, false);
+        $this->assertNull($resolver->user('60123456789'));
+        $allowance->switchCompany($company, true);
+        $this->assertSame('ali', $resolver->user('60123456789')?->getAuthIdentifier());
 
         DB::table('tenants')->insert(['id' => 't-shared', 'user_id' => 'admin', 'phone' => '0123456789']);
         $this->assertNull($resolver->user('60123456789'), 'a number two users share answers no one');

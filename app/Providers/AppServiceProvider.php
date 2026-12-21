@@ -25,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(\Anysio\Chatbot\Chatbot::class, \App\Chatbot\HandbookChatbot::class);
         // WhatsApp (off until CHATBOT_WHATSAPP is set): only tenants, found by their phone number.
         $this->app->singleton(\Anysio\Chatbot\Contracts\WhatsAppUserResolver::class, \App\Chatbot\TenantWhatsAppUsers::class);
+        // A company can be switched off on Administration > Chatbot Tools. Set here, before the package adds its routes.
+        config(['chatbot.routes.middleware' => [...config('chatbot.routes.middleware', ['web', 'auth', 'throttle:30,1']), \App\Http\Middleware\EnsureChatbotIsOn::class]]);
         // The tools the chatbot may call, without those switched off on Administration > Chatbot Tools
         // (local, see app/Chatbot/ChatbotTools.php). Each checks the user's access itself.
         $this->app->afterResolving(\Anysio\Chatbot\ToolRegistry::class, function (\Anysio\Chatbot\ToolRegistry $tools) {
@@ -49,6 +51,13 @@ class AppServiceProvider extends ServiceProvider
             .'For a water meter, say what you read is only a rough reading and that readings are saved on the '
             .'water meter readings page, where Smart Scan (a paid add-on) reads the photo more exactly. For a receipt, payments are recorded on the invoice. '
             .'For damage, a tenant reports it as a maintenance request and staff record it under maintenance.']);
+        // Photos can be switched off on Administration > Chatbot Tools; the layout asks the same before it draws the chat.
+        config(['chatbot.images.allowed' => (bool) config('chatbot.images.enabled', true)]);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Routing\Events\RouteMatched::class, function (\Illuminate\Routing\Events\RouteMatched $event) {
+            if ($event->route->named('chatbot.ask', 'chatbot.ask.stream')) {
+                app(\App\Chatbot\ChatbotTools::class)->applyPhotoSwitch();
+            }
+        });
         // Chatbot questions and data lookups go into the audit log (local, see app/Chatbot/ChatbotAuditLogger.php).
         \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\QuestionAnswered::class, [\App\Chatbot\ChatbotAuditLogger::class, 'questionAnswered']);
         \Illuminate\Support\Facades\Event::listen(\Anysio\Chatbot\Events\QuestionAnswered::class, [\App\Chatbot\ChatbotAllowance::class, 'questionAnswered']);

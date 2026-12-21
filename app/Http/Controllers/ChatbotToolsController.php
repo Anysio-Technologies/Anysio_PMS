@@ -19,16 +19,20 @@ class ChatbotToolsController extends Controller
             return response()->view('errors.403', [], 403);
         }
 
+        $since = now()->subDays(29)->startOfDay();
         $used = AuditLog::query()->where(fn ($q) => $q->where('event', 'like', 'chatbot lookup%')->orWhere('event', 'like', 'chatbot form prepared%'))
-            ->where('created_at', '>=', now()->subDays(29)->startOfDay())->get(['new_values'])
+            ->where('created_at', '>=', $since)->get(['new_values'])
             ->countBy(fn ($log) => $log->new_values['tool'] ?? '');
+        $used[ChatbotTools::PHOTOS] = AuditLog::where('event', 'chatbot question')->where('created_at', '>=', $since)->where('new_values->photo', true)->count();
+
+        $accounts = User::whereIn('role', self::COMPANY_ROLES)->orderBy('name')->get(['id', 'name', 'email']);
 
         return view('adminSide.chatbotTools.index', [
             'tools' => $tools->describe(),
             'used' => $used,
             'monthly' => $allowance->monthly(),
-            'companies' => $allowance->companies(),
-            'accounts' => User::whereIn('role', self::COMPANY_ROLES)->orderBy('name')->get(['id', 'name', 'email']),
+            'companies' => $allowance->companies($accounts->pluck('id')),
+            'accounts' => $accounts,
         ]);
     }
 
@@ -44,6 +48,25 @@ class ChatbotToolsController extends Controller
 
         return redirect()->route('admin.chatbot-tools.index')
             ->with('success', '"'.ChatbotTools::labels()[$tool].'" is now '.($on ? 'on.' : 'off. The chatbot can no longer use it.'));
+    }
+
+    /** Gives one company the chatbot, or takes it away from its staff, owners and tenants. */
+    public function company(Request $request, ChatbotAllowance $allowance)
+    {
+        if (Gate::denies('super-admin')) {
+            return redirect()->back()->with('error', 'You have no permission.');
+        }
+
+        $data = $request->validate([
+            'company' => ['required', Rule::exists('users', 'id')->whereIn('role', self::COMPANY_ROLES)],
+            'on' => ['required', 'boolean'],
+        ]);
+        $allowance->switchCompany($data['company'], (bool) $data['on']);
+        $name = User::whereKey($data['company'])->value('name');
+
+        return redirect()->route('admin.chatbot-tools.index')->with('success', $data['on']
+            ? "{$name} can now use the assistant."
+            : "The assistant is now off for {$name}. Its staff, owners and tenants no longer see it.");
     }
 
     /** The monthly lookups, photos and form fills: for every company, or for one ("company") that gets its own number. */

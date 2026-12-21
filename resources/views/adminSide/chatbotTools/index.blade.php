@@ -10,10 +10,11 @@
 
         <section class="mt-6 rounded-xl border border-gray-100 bg-white shadow-sm" x-data="{ company: @js((string) old('company', '')), number: @js((string) old('company_monthly', '')) }">
             <div class="border-b border-gray-100 px-5 py-4">
-                <h2 class="text-sm font-semibold uppercase text-gray-500">Monthly allowance</h2>
+                <h2 class="text-sm font-semibold uppercase text-gray-500">Companies and monthly allowance</h2>
                 <p class="mt-1 max-w-3xl text-xs text-gray-500">
                     How many lookups, photos and form fills each company has a month. A question that uses a tool or has a photo counts as one. Staff, owners and tenants share their company's number.
                     When it is used up, the assistant still answers from the handbook. Starts again on {{ now()->startOfMonth()->addMonth()->format('j M Y') }}. Platform admins have no limit.
+                    Switch the assistant off for a company and its staff, owners and tenants no longer see it.
                 </p>
             </div>
             <div class="grid gap-6 px-5 py-4 lg:grid-cols-2">
@@ -52,12 +53,28 @@
             <div class="overflow-x-auto border-t border-gray-100">
                 <table class="w-full text-left text-sm">
                     <thead class="text-xs uppercase text-gray-500">
-                        <tr><th class="px-5 py-3 font-semibold">Company</th><th class="px-5 py-3 text-right font-semibold">Used in {{ now()->format('F') }}</th><th class="px-5 py-3 text-right font-semibold">Per month</th><th class="px-5 py-3"></th></tr>
+                        <tr><th class="px-5 py-3 font-semibold">Company</th><th class="px-5 py-3 font-semibold">Assistant</th><th class="px-5 py-3 text-right font-semibold">Used in {{ now()->format('F') }}</th><th class="px-5 py-3 text-right font-semibold">Per month</th><th class="px-5 py-3"></th></tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @forelse ($companies as $company)
                             <tr>
                                 <td class="px-5 py-3 text-slate-900">{{ $company['name'] }}</td>
+                                <td class="px-5 py-3">
+                                    @if ($accounts->contains('id', $company['id']))
+                                        <form method="POST" action="{{ route('admin.chatbot-tools.company') }}" class="flex items-center gap-2"
+                                              x-data="{ saving: false }" @submit="saving = true" @pageshow.window="saving = false">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="company" value="{{ $company['id'] }}">
+                                            <input type="hidden" name="on" value="{{ $company['on'] ? 0 : 1 }}">
+                                            <button type="submit" role="switch" aria-checked="{{ $company['on'] ? 'true' : 'false' }}" aria-label="Assistant for {{ $company['name'] }}" :disabled="saving"
+                                                    class="relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 {{ $company['on'] ? 'bg-indigo-600' : 'bg-gray-200' }}">
+                                                <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform {{ $company['on'] ? 'translate-x-5' : 'translate-x-0' }}"></span>
+                                            </button>
+                                            <span class="{{ $company['on'] ? 'text-slate-700' : 'text-gray-500' }}">{{ $company['on'] ? 'On' : 'Off' }}</span>
+                                        </form>
+                                    @endif
+                                </td>
                                 <td class="px-5 py-3 text-right tabular-nums {{ $company['used'] >= $company['limit'] ? 'font-semibold text-red-600' : 'text-slate-700' }}">
                                     {{ number_format($company['used']) }}{{ $company['used'] >= $company['limit'] ? ' (used up)' : '' }}
                                 </td>
@@ -70,7 +87,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-5 py-4 text-gray-500">No company has used a tool this month.</td></tr>
+                            <tr><td colspan="5" class="px-5 py-4 text-gray-500">No company yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -78,8 +95,9 @@
         </section>
 
         @foreach ([
-            ['Fill in a form', 'The assistant opens the page and fills in what the user said, after the user presses Start. It never saves: the user checks and saves.', collect($tools)->where('form', true)],
-            ['Look up records', 'The assistant reads records the user may already see and explains them. It cannot change anything.', collect($tools)->where('form', false)],
+            ['Fill in a form', 'The assistant opens the page and fills in what the user said, after the user presses Start. It never saves: the user checks and saves.', collect($tools)->where('group', 'form')],
+            ['Look up records', 'The assistant reads records the user may already see and explains them. It cannot change anything.', collect($tools)->where('group', 'lookup')],
+            ['Read photos', 'The assistant looks at the photo first, then answers. Each photo question counts as one of the monthly allowance.', collect($tools)->where('group', 'photo')],
         ] as [$heading, $note, $group])
             <section class="mt-6 rounded-xl border border-gray-100 bg-white shadow-sm">
                 <div class="border-b border-gray-100 px-5 py-4">

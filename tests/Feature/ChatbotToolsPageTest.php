@@ -7,7 +7,7 @@ use Anysio\Chatbot\ToolRegistry;
 use App\Chatbot\ChatbotTools;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\{DB, Gate, Schema};
+use Illuminate\Support\Facades\{Blade, DB, Gate, Schema};
 use Tests\TestCase;
 
 /** Administration > Chatbot Tools: lists every tool, only for the platform admin, and a switched-off tool is really gone. */
@@ -54,7 +54,7 @@ class ChatbotToolsPageTest extends TestCase
 
     public function test_every_tool_is_on_until_it_is_switched_off(): void
     {
-        $this->assertSame(array_keys(ChatbotTools::labels()), $this->registered());
+        $this->assertSame(array_values(array_diff(array_keys(ChatbotTools::labels()), [ChatbotTools::PHOTOS])), $this->registered());
     }
 
     public function test_every_tool_file_is_on_the_page(): void
@@ -81,6 +81,29 @@ class ChatbotToolsPageTest extends TestCase
 
         $this->patch(route('admin.chatbot-tools.update', 'prepare_new_tenant'), ['on' => 1]);
         $this->assertContains('prepare_new_tenant', $this->registered());
+    }
+
+    public function test_photos_can_be_switched_off_and_on(): void
+    {
+        config(['chatbot.system' => 'pms']);
+        $photo = ['question' => 'What is this?', 'image' => 'data:image/png;base64,bm8gcGljdHVyZQ=='];
+        $refused = 'Sending photos is switched off now. Please type your question.';
+
+        $this->as(['super-admin'])->patch(route('admin.chatbot-tools.update', ChatbotTools::PHOTOS), ['on' => 0])->assertSessionHas('success');
+        $this->postJson(route('chatbot.ask'), $photo)->assertJsonPath('errors.image.0', $refused);
+        $this->postJson(route('chatbot.ask.stream'), $photo)->assertJsonPath('errors.image.0', $refused);
+        $this->assertContains('find_lease', $this->registered(), 'the tools stay on');
+        app(ChatbotTools::class)->applyPhotoSwitch();
+        $this->assertStringNotContainsString('type="file"', Blade::render('<x-chatbot.widget />'));
+
+        // On again: the photo is looked at (this one is refused only because it is no picture).
+        $this->patch(route('admin.chatbot-tools.update', ChatbotTools::PHOTOS), ['on' => 1]);
+        $this->assertNotSame($refused, $this->postJson(route('chatbot.ask'), $photo)->assertUnprocessable()->json('errors.image.0'));
+        $this->assertStringContainsString('type="file"', Blade::render('<x-chatbot.widget />'));
+
+        // The server's own setting still wins over the switch.
+        config(['chatbot.images.allowed' => false]);
+        $this->postJson(route('chatbot.ask'), $photo)->assertJsonPath('errors.image.0', $refused);
     }
 
     public function test_only_the_platform_admin_can_open_or_change_it(): void
