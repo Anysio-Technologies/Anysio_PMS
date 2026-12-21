@@ -37,6 +37,17 @@ class InvoiceVoidCheckTool implements Tool
         if (!$invoice) return ChatbotRecords::DENIED;
 
         $status = strtolower((string) $invoice->status);
+        if ($status === Invoice::STATUS_VOID) {
+            return [
+                'invoice_no' => $invoice->invoice_no,
+                'type' => $invoice->type,
+                'status' => $status,
+                'total' => ChatbotRecords::money($invoice->total_amount),
+                'can_be_voided_now' => false,
+                'blockers' => ['The invoice is already void. It cannot be voided again, and voiding cannot be undone.'],
+                'next_step' => 'Nothing to do. It is not owed. If an invoice is still needed, create a new one.',
+            ];
+        }
         $blockers = [];
         if (!in_array($status, ['unpaid', 'partial', 'paid', 'overdue'], true)) {
             $blockers[] = 'The invoice is already void or cannot be voided (status: '.$status.').';

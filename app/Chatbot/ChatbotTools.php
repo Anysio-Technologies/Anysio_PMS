@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Chatbot;
+
+use Anysio\Chatbot\FormTool;
+use Anysio\Chatbot\Services\AnswerCache;
+use App\Chatbot\Tools\{FindLeaseTool, InvoiceVoidCheckTool, LeaseBalanceTool, LeaseDepositTool, PrepareTenantTool};
+use App\Enums\HandbookBook;
+use App\Models\{Setting, User};
+use InvalidArgumentException;
+
+/**
+ * Every tool the chatbot has in PMS, in one list: adding a class here gives it to the chatbot and shows
+ * it on Administration > Chatbot Tools. A tool that is switched off there is not given to the chatbot
+ * at all, so the AI cannot use it.
+ */
+class ChatbotTools
+{
+    private const SETTING = 'chatbot_tools';
+
+    /** What people read on the page. "who" describes the check in the tool itself; keep the two together. */
+    public const ALL = [
+        PrepareTenantTool::class => [
+            'label' => 'Fill in a new tenant',
+            'does' => 'Opens the Create Tenant page and fills in what the user said. The user checks it and presses Save Tenant.',
+            'example' => 'Add a tenant Ali bin Abu, phone 012-345 6789',
+            'who' => 'Users with the Tenant: create permission',
+        ],
+        FindLeaseTool::class => [
+            'label' => 'Find a lease',
+            'does' => 'Finds leases by tenant name, place or invoice number.',
+            'example' => 'Find the lease of Ali',
+            'who' => 'Staff who may open leases, for their own account. Tenants see only their own leases.',
+        ],
+        LeaseDepositTool::class => [
+            'label' => 'Lease deposit',
+            'does' => 'Explains the deposit of a lease: what was charged, what was paid and why a total is 0.00.',
+            'example' => 'Why is the deposit of this lease 0?',
+            'who' => 'Staff who may open leases, for their own account. Tenants see only their own leases.',
+        ],
+        LeaseBalanceTool::class => [
+            'label' => 'Amount owed on a lease',
+            'does' => 'Lists the unpaid invoices of a lease and the total owed.',
+            'example' => 'How much does Ali still owe?',
+            'who' => 'Staff who may open leases and invoices, for their own account. Tenants see only their own.',
+        ],
+        InvoiceVoidCheckTool::class => [
+            'label' => 'Can this invoice be voided',
+            'does' => 'Checks whether an invoice can be voided and what blocks it. It never voids the invoice.',
+            'example' => 'Can I void INV00785?',
+            'who' => 'Staff who may open invoices, for their own account. Tenants see only their own.',
+        ],
+    ];
+
+    /** @return list<class-string> The tools the chatbot gets. */
+    public function enabled(): array
+    {
+        $off = $this->off();
+
+        return array_values(array_filter(array_keys(self::ALL), fn (string $class) => !in_array(app($class)->name(), $off, true)));
+    }
+
+    /** @return array<string, array{name: string, label: string, does: string, example: string, who: string, fills: list<string>, form: bool, on: bool}> By tool name. */
+    public function describe(): array
+    {
+        $off = $this->off();
+        $tools = [];
+        foreach (self::ALL as $class => $text) {
+            $tool = app($class);
+            $tools[$tool->name()] = $text + [
+                'name' => $tool->name(),
+                'form' => $tool instanceof FormTool,
+                'fills' => $tool instanceof FormTool ? array_values(array_column($tool->fields(), 'label')) : [],
+                'on' => !in_array($tool->name(), $off, true),
+            ];
+        }
+
+        return $tools;
+    }
+
+    /** @return array<string, string> Tool name => label. */
+    public static function labels(): array
+    {
+        $labels = [];
+        foreach (self::ALL as $class => $text) {
+            $labels[app($class)->name()] = $text['label'];
+        }
+
+        return $labels;
+    }
+
+    /** Switches a tool on or off for everyone. */
+    public function switch(string $name, bool $on): void
+    {
+        if (!isset(self::labels()[$name])) {
+            throw new InvalidArgumentException("Unknown chatbot tool {$name}.");
+        }
+
+        $off = array_values(array_diff($this->off(), [$name]));
+        if (!$on) $off[] = $name;
+        Setting::updateOrCreate(['user_id' => self::owner()->id, 'key' => self::SETTING], ['value' => ['off' => $off], 'is_active' => true]);
+
+        // Remembered answers may say the chatbot can or cannot do this.
+        foreach (HandbookBook::cases() as $book) {
+            app(AnswerCache::class)->flush(HandbookChatbot::systemOf($book));
+        }
+    }
+
+    /** @return list<string> */
+    private function off(): array
+    {
+        $owner = self::owner();
+        $setting = $owner ? Setting::where('user_id', $owner->id)->where('key', self::SETTING)->first() : null;
+
+        return array_values((array) ($setting?->value['off'] ?? []));
+    }
+
+    /** System-wide settings sit on the first platform admin (as SettingService does for early payment). */
+    public static function owner(): ?User
+    {
+        return User::where('role', User::ROLE_ADMIN)->oldest()->orderBy('id')->first();
+    }
+}

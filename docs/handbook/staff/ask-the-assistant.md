@@ -30,6 +30,16 @@ The assistant can also look up records you may see:
 
 On a lease or invoice page you can simply ask "How much does this tenant still owe?". On other pages, name the tenant, place or invoice number.
 
+## Send a photo
+
+Click the **photo button** next to the question box, or paste a screenshot into it. You can add a question or send only the photo.
+
+- **Receipt**: it reads the amount, date and payer, and compares them with the invoice when you ask. It can't tell whether a receipt is real, so check that the money arrived.
+- **Error screenshot**: it explains what to do.
+- **Bill, meter, damage or business card**: it reads what it can see and tells you the next step.
+
+If a photo is not clear, it asks for another one. The photo itself is not saved. Don't send an IC, passport or bank card: it doesn't read those.
+
 ## What it can't do
 
 - It can't change anything. It can't create, edit, void or pay for you.

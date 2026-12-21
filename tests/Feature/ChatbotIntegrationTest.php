@@ -210,4 +210,30 @@ class ChatbotIntegrationTest extends TestCase
         DB::table('tenants')->insert(['id' => 't-shared', 'user_id' => 'admin', 'phone' => '0123456789']);
         $this->assertNull($resolver->user('60123456789'), 'a number two users share answers no one');
     }
+
+    public function test_renewed_terms_are_one_tenancy_but_two_tenants_are_a_choice(): void
+    {
+        $this->as('ali');
+        DB::table('leases')->where('id', 'lease-ali')->update(['is_current' => false]);
+        $this->lease('lease-ali-2', 't-ali', 'p1', '2027-01-01');
+
+        $found = $this->run_(FindLeaseTool::class, ['query' => 'ali']);
+        $this->assertCount(2, $found['matches']);
+        $this->assertStringContainsString('one renewed tenancy', $found['note']);
+
+        DB::table('leases')->where('id', 'lease-ali-2')->update(['leasable_id' => 'p2']);
+        $this->assertArrayNotHasKey('note', $this->run_(FindLeaseTool::class, ['query' => 'ali']));
+    }
+
+    public function test_a_void_invoice_is_reported_as_done_without_steps(): void
+    {
+        $this->as('ali');
+        DB::table('invoices')->where('id', 'inv-ali')->update(['status' => 'void']);
+
+        $check = $this->run_(InvoiceVoidCheckTool::class, ['invoice_no' => 'INV00011']);
+        $this->assertFalse($check['can_be_voided_now']);
+        $this->assertCount(1, $check['blockers']);
+        $this->assertArrayNotHasKey('balance', $check);
+        $this->assertArrayNotHasKey('reason_rule', $check);
+    }
 }

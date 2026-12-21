@@ -19,7 +19,7 @@ class FindLeaseTool implements Tool
     {
         return 'Find leases the user may see by tenant name, place (property, unit or room) or invoice number. '
             .'Use it when the user names a tenant or place but the page gives no lease_id. Returns up to 5 matches; '
-            .'if several match, ask the user which one.';
+            .'if they are different tenants or places, ask the user which one; for one tenant\'s renewed terms, follow the note.';
     }
 
     public function inputSchema(): array
@@ -52,6 +52,14 @@ class FindLeaseTool implements Tool
             ->values()
             ->all();
 
-        return $matches === [] ? 'No lease this user may see matches "'.$query.'".' : ['matches' => $matches];
+        if ($matches === []) return 'No lease this user may see matches "'.$query.'".';
+
+        // A renewed lease shows up once per term: that is one tenancy, not a choice for the user.
+        $sameTenancy = count($matches) > 1 && count(array_unique(array_map(fn ($match) => $match['tenant'].'|'.$match['place'], $matches))) === 1
+            && count(array_filter($matches, fn ($match) => $match['is_current_term'])) === 1;
+
+        return ['matches' => $matches] + ($sameTenancy
+            ? ['note' => 'These are terms of one renewed tenancy. Do not ask which one: use the lease with is_current_term true, unless the user asked about an earlier term. Its deposit lookup already includes the earlier terms.']
+            : []);
     }
 }

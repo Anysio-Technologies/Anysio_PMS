@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Anysio\Chatbot\Models\Conversation;
+use App\Chatbot\ChatbotTools;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -50,10 +51,11 @@ class ChatbotStatsController extends Controller
         }
         arsort($chapters);
 
+        $labels = ChatbotTools::labels();
         $tools = $lookups->groupBy(fn ($log) => $log->new_values['tool'] ?? 'unknown')
             ->map(fn ($logs, $tool) => [
                 'tool' => $tool,
-                'label' => self::TOOL_LABELS[$tool] ?? $tool,
+                'label' => $labels[$tool] ?? $tool,
                 'times' => $logs->count(),
                 'failed' => $logs->where('event', 'chatbot lookup failed')->count(),
             ])
@@ -109,15 +111,8 @@ class ChatbotStatsController extends Controller
         return view('adminSide.chatbotStats.show', [
             'conversation' => $conversation,
             'asker' => $conversation->user_id ? User::find($conversation->user_id) : null,
-            'toolLabels' => self::TOOL_LABELS,
+            'toolLabels' => ChatbotTools::labels(),
             'deletedOn' => $conversation->created_at->copy()->addDays((int) config('chatbot.history.retention_days', 90)),
         ]);
     }
-
-    public const TOOL_LABELS = [
-        'find_lease' => 'Find a lease',
-        'lease_deposit' => 'Lease deposit',
-        'invoice_void_check' => 'Can this invoice be voided',
-        'lease_balance' => 'Amount owed on a lease',
-    ];
 }
