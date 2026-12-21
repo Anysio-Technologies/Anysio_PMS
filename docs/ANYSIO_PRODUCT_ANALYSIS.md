@@ -34,7 +34,7 @@ Each evidence link names a primary implementation. Related routes, persistence a
 
 | Module | Existing scope and business purpose | Intended access | Overall status | Primary evidence |
 |---|---|---|---|---|
-| Public site and onboarding | Package display, registration, reference-code selection, terms/privacy acceptance; acquire and activate users | Public; A manages packages | Partially implemented; activation security blocker | [WelcomeController](../app/Http/Controllers/WelcomeController.php), [RegisteredUserController::store](../app/Http/Controllers/Auth/RegisteredUserController.php) |
+| Public site and onboarding | Package display, registration, reference-code selection, terms/privacy acceptance; acquire and activate users | Public; A manages packages | Partially implemented; activation security blocker | [RegisteredUserController::store](../app/Http/Controllers/Auth/RegisteredUserController.php) |
 | Authentication and profile | Login/logout, verification, reset/change password, profile/company/bank details, account deactivation | Authenticated users; own profile | Completed paths; registration and effective-account authorization require review | [ProfileController](../app/Http/Controllers/ProfileController.php), [auth routes](../routes/auth.php) |
 | Management dashboard | Expiring/ended leases, pending refunds, maintenance, overdue invoices, hierarchy counts and setup checks | A, permitted M/S | Partially implemented; financial completeness and deployment require verification | [DashboardController::index](../app/Http/Controllers/DashboardController.php) |
 | Owner records | Owner identity/contact/address, company/SSM/bank information, portfolio detail, inactivation/reactivation | A, permitted M/S; primarily agent-managed owners | Completed core paths | [OwnersController](../app/Http/Controllers/OwnersController.php) |
@@ -71,7 +71,6 @@ Each evidence link names a primary implementation. Related routes, persistence a
 
 | Function/subfunction | Actual behavior and business value | Access/status | Implementation and supporting surfaces |
 |---|---|---|---|
-| Public package listing | Welcome page receives available package data; provides a registration entry point | Public; Completed | `WelcomeController::index`; `resources/views/welcome.blade.php`; `RefCodePackage` |
 | New management-account signup | Owner without agent becomes `ownerAdmin`; agent becomes `agentAdmin`; active reference package required; defaults and subscription initialized | Public; Partially implemented | `RegisteredUserController::store`; `SubscriptionService::setupSubscription`; `AccountDefaultsService::initialize`; `routes/auth.php` |
 | Existing owner/tenant activation | Looks up owner IC or tenant IC, updates linked user's email/password and logs in | Public; Partially implemented, P0 | `RegisteredUserController::store`; `Owners`, `Tenants`, `User`; `resources/views/auth/register.blade.php` |
 | Terms/privacy acceptance record | Stores selected document IDs, acceptance flag and time | Signup; Completed recordkeeping | `RegisteredUserController::store`; `DocumentTemplate`; `User::$fillable`; not a compliance certification |
