@@ -3,9 +3,27 @@ import { compressPhoto } from './photo-compression.js';
 
 const decimal = value => (value === '' || value === null || value === undefined || Number.isNaN(Number(value)) ? null : Number(value));
 
-/** The reading as the page shows it: whole cubic metres without leading zeros, then three decimals of litres. */
-export function meterValue(black, red) {
-    return (String(black).replace(/^0+/, '') || '0') + '.' + String(red).slice(0, 3).padEnd(3, '0');
+/**
+ * The account's Meter Reading Format (Settings > Utility), as the server sends it: whole_digits kept from the right
+ * (null for all) and decimals (0 to 3). Same rule as App\Services\SmartScan\ReadingFormat.
+ */
+function readingFormat(format) {
+    const whole = Number(format?.whole_digits) || null;
+    const decimals = format?.decimals === undefined || format?.decimals === null ? 3 : Number(format.decimals);
+    return { whole, decimals };
+}
+
+/** The black digits the format keeps: the last ones when only some are kept. */
+function keptBlack(black, format) {
+    const { whole } = readingFormat(format);
+    return whole ? String(black).slice(-whole) : String(black);
+}
+
+/** The reading as the page shows it: whole cubic metres without leading zeros, then the format's decimals of litres (three by default). */
+export function meterValue(black, red, format = null) {
+    const { decimals } = readingFormat(format);
+    const whole = keptBlack(black, format).replace(/^0+/, '') || '0';
+    return decimals ? whole + '.' + String(red).slice(0, decimals).padEnd(decimals, '0') : whole;
 }
 
 /**
@@ -28,14 +46,15 @@ export function usageCheck(previous, earlierPrevious, value) {
 }
 
 /** For a reading with one or two hidden black digits: the smallest filling that is not below the previous reading. */
-export function suggestion(black, red, previous) {
+export function suggestion(black, red, previous, format = null) {
     const prev = decimal(previous);
-    const hidden = (String(black).match(/\?/g) || []).length;
-    if (prev === null || !hidden || hidden > 2 || String(red).slice(0, 3).includes('?') || !/^[0-9?]+$/.test(String(black))) return null;
+    black = keptBlack(black, format);
+    const hidden = (black.match(/\?/g) || []).length;
+    if (prev === null || !hidden || hidden > 2 || String(red).slice(0, readingFormat(format).decimals).includes('?') || !/^[0-9?]+$/.test(black)) return null;
     let best = null;
     for (let n = 0; n < 10 ** hidden; n++) {
         const digits = String(n).padStart(hidden, '0').split('');
-        const value = meterValue(String(black).replace(/\?/g, () => digits.shift()), red);
+        const value = meterValue(black.replace(/\?/g, () => digits.shift()), red, format);
         if (Number(value) >= prev && (best === null || Number(value) < Number(best))) best = value;
     }
     return best;
@@ -91,6 +110,8 @@ export function smartScan(options = {}) {
             row.scanBusy = true;
             try {
                 this.applyScan(row, await this.postScan(file, row.id));
+                // A reading to check opens its details, with the photo, straight away.
+                if (row.scan && row.scan.check.kind !== 'ok') this.openCheck?.(row);
                 this.persistDraft?.();
             } catch (error) {
                 window.showErrorModal?.(error.message, 'Photo not read');
@@ -127,7 +148,7 @@ export function smartScan(options = {}) {
             else row.current = '';
             const check = result.value === null || result.value === undefined ? { kind: 'unclear', message: 'A digit could not be read' + (result.unclear ? ': ' + result.unclear : '.') }
                 : usageCheck(row.previous, row.monthPrevious !== '' && row.earlierPrevious !== '' ? row.earlierPrevious : '', result.value);
-            row.scan = { ...result, check, suggestion: result.value == null ? suggestion(result.black, result.red, row.previous) : null, open: check.kind !== 'ok' };
+            row.scan = { ...result, check, suggestion: result.value == null ? suggestion(result.black, result.red, row.previous, options.format) : null, open: check.kind !== 'ok' };
         },
         /** The other meter's row, when it is on this page and can still be filled. */
         wrongMeterRow(row) {

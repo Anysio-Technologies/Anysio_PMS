@@ -409,3 +409,42 @@ test('large sites page units with their rooms, repeat the property heading and f
     // Paging and search only change what is shown: hidden edits still save.
     assert.deepEqual(JSON.parse(state.payload).map(row => row.id), ['u5']);
 });
+
+test('status tabs count meters, keep their list while a reading is typed, and the check panel walks flagged meters', () => {
+    const hierarchy = [{ key: 'property-a', label: 'Block A', level: 0, rowId: null },
+        { key: 'unit-1', label: 'A-1', level: 1, rowId: null },
+        { key: 'room-1', label: 'R1', level: 2, rowId: 'r1' }, { key: 'room-2', label: 'R2', level: 2, rowId: 'r2' },
+        { key: 'unit-2', label: 'A-2', level: 1, rowId: 'u2' }, { key: 'unit-3', label: 'A-3', level: 1, rowId: 'u3' }];
+    const rows = [meter({ id: 'r1', propertyId: 'a', location: 'A-1 R1' }), meter({ id: 'r2', propertyId: 'a', current: '9', location: 'A-1 R2' }),
+        meter({ id: 'u2', propertyId: 'a', current: '12', status: 'Saved', location: 'A-2' }),
+        meter({ id: 'u3', propertyId: 'a', current: '60', scan: { check: { kind: 'high', message: 'Check the photo.' } }, location: 'A-3' })];
+    const state = utilityReadings({ readingDate: '2026-11-14', rows, hierarchy });
+    state.init();
+    assert.equal(state.rowStatus(state.rowsById.r1), 'todo');
+    assert.equal(state.rowStatus(state.rowsById.r2), 'check'); // lower than the previous reading
+    assert.equal(state.rowStatus(state.rowsById.u2), 'saved');
+    assert.deepEqual(state.rowBadge(state.rowsById.u3), { status: 'check', label: 'Check usage', classes: 'bg-rose-100 text-rose-800 border-rose-200' });
+    assert.equal(state.statusMessage(state.rowsById.u3), 'Check the photo.');
+    assert.deepEqual({ ...state.statusCounts }, { all: 4, todo: 1, check: 2, done: 1 });
+
+    state.setStatusFilter('todo');
+    assert.deepEqual(state.pagedHierarchy.map(node => node.key), ['property-a', 'unit-1', 'room-1']);
+    state.rowsById.r1.current = '15';
+    assert.equal(state.rowStatus(state.rowsById.r1), 'unsaved');
+    assert.deepEqual(state.pagedHierarchy.map(node => node.key), ['property-a', 'unit-1', 'room-1'], 'the typed meter stays listed');
+    state.setStatusFilter('todo');
+    assert.deepEqual(state.pagedHierarchy, []);
+    state.setStatusFilter('all');
+    assert.equal(state.pagedHierarchy.length, 6);
+
+    state.openCheck(state.rowsById.r2);
+    assert.equal(state.checkRow.id, 'r2');
+    assert.equal(state.nextCheckRow.id, 'u3');
+    state.openNextCheck();
+    assert.equal(state.checkRow.id, 'u3');
+    assert.equal(state.nextCheckRow.id, 'r2', 'wraps round to the first flagged meter');
+    state.rowsById.r2.current = '11';
+    state.rowsById.u3.scan = null;
+    state.openNextCheck();
+    assert.equal(state.checkRow, null, 'closes when nothing is left to check');
+});

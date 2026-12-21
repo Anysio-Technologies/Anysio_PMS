@@ -2041,7 +2041,7 @@ class UtilitySetupTest extends TestCase
         $this->assertSame('2026-11-15', $this->service('ua')->records()->whereDate('period', '2026-11-01')->sole()->curr_reading_date->toDateString());
         $this->assertSame(0, $this->service('pa')->records()->count());
         $this->get(route('admin.utilities.readings', ['month' => '2026-11']))->assertOk()
-            ->assertSee('All meters:')->assertSee('Selected property:')->assertSee('Save Readings')
+            ->assertSee('meters entered')->assertSee('in this property')->assertSee('Save Readings')
             ->assertDontSee('Record meters')->assertDontSee('Save &amp; next', false);
     }
 
@@ -2063,13 +2063,12 @@ class UtilitySetupTest extends TestCase
         $this->assertSame('12/2026', $january['previousMonth']);
         $this->get(route('admin.utilities.readings', ['month' => '2027-01']))->assertOk()
             ->assertSee('11/2026')->assertSee('12/2026')->assertSee('01/2027')
-            ->assertDontSee('2026/2027')
-            ->assertSee('1st previous reading')->assertSee('2nd previous reading')
+            ->assertSee('11/2026 reading')->assertSee('12/2026 reading')
             ->assertDontSee('x-model="row.previous"', false)
             ->assertSee('formatReadingDate(row.previousDate)', false)
             ->assertSee('formatReadingDate(row.earlierPreviousDate)', false);
         $this->get(route('admin.utilities.readings', ['month' => '2027-02']))->assertOk()
-            ->assertSee('2026/2027')->assertSee('02/2027');
+            ->assertSee('12/2026 reading')->assertSee('01/2027 reading')->assertSee('02/2027');
         $input = $this->readingInput($january, ['current' => '18']);
         $input['month'] = '2027-01'; $input['reading_date'] = '2027-01-13';
         $this->saveReading($input);
@@ -2333,6 +2332,32 @@ class UtilitySetupTest extends TestCase
         // The next month's photo is read knowing this meter's 4 black and 3 red wheels.
         $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('next.jpg', 41, 30), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])->assertOk();
         $this->assertSame([4, 3], $reader->wheels[1]);
+    }
+
+    public function test_meter_reading_format_shapes_the_photo_reading_but_keeps_what_was_read(): void
+    {
+        $row = $this->enableWaterEntry();
+        $this->smartScan('a', $this->meterRead(['black_digits' => '1?34', 'red_digits' => '902']));
+        Gate::define('settings.edit utility meter prices', fn () => false);
+        $this->patch(route('admin.settings.update'), ['meter_reading_format' => ['whole_digits' => 3, 'decimals' => 0]])
+            ->assertSessionHas('error', 'You have no permission.');
+        Gate::define('settings.edit utility meter prices', fn () => true);
+        $this->patch(route('admin.settings.update'), ['meter_reading_format' => ['whole_digits' => 12, 'decimals' => 4]])
+            ->assertSessionHasErrors(['meter_reading_format.whole_digits', 'meter_reading_format.decimals']);
+        // With every digit kept, the hidden digit leaves no reading; keeping the last 2 drops it.
+        $first = $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('f.jpg', 40, 30), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['value' => null, 'black' => '1?34', 'red' => '902'])->json();
+        // This test's tables have no audit log, so the save runs without model events.
+        Model::withoutEvents(fn () => $this->patch(route('admin.settings.update'), ['meter_reading_format' => ['whole_digits' => 2, 'decimals' => 0]]))
+            ->assertRedirect()->assertSessionHas('success', 'Meter reading format updated successfully.');
+        $this->assertSame(['whole_digits' => 2, 'decimals' => 0], \App\Services\SmartScan\ReadingFormat::for(User::find($this->ids['a'])));
+        $this->assertNull(\App\Services\SmartScan\ReadingFormat::for(User::find($this->ids['b']))['whole_digits'], 'Another account keeps its own format.');
+        // The same photo sent again follows the new format; the digits read are kept as they were.
+        $this->post(route('admin.utilities.readings.scan'), ['photo' => \Illuminate\Http\UploadedFile::fake()->image('f.jpg', 40, 30), 'utility_service_id' => $row['id']], ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['id' => $first['id'], 'value' => '34', 'black' => '1?34']);
+        $this->assertNull(\App\Models\MeterScan::findOrFail($first['id'])->reading['value']);
+        Gate::define('settings.utility tab', fn () => true);
+        $this->get(route('admin.settings.index', ['tab' => 'utility']))->assertOk()->assertSee('Meter Reading Format')->assertSee('Last 3 digits');
     }
 
     public function test_bulk_photos_match_by_meter_number_and_a_row_photo_of_another_meter_is_flagged(): void

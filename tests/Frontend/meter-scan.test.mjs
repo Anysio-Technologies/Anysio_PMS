@@ -9,6 +9,17 @@ test('meter value drops leading zeros and keeps three decimals', () => {
     assert.equal(meterValue('0328', '7110'), '328.711');
 });
 
+test('meter value follows the account reading format', () => {
+    const lastThree = { whole_digits: 3, decimals: 0 };
+    assert.equal(meterValue('1234', '902', lastThree), '234');
+    assert.equal(meterValue('1034', '902', lastThree), '34');
+    assert.equal(meterValue('1234', '902', { whole_digits: null, decimals: 1 }), '1234.9');
+    assert.equal(meterValue('1234', '902', { whole_digits: null, decimals: 3 }), '1234.902');
+    // A hidden digit outside the kept digits is not filled from the previous reading.
+    assert.equal(suggestion('1?34', '902', '230', { whole_digits: 3, decimals: 0 }), '234');
+    assert.equal(suggestion('1234', '9?2', '230', { whole_digits: 3, decimals: 0 }), null);
+});
+
 test('usage check flags lower and unusually high readings', () => {
     assert.equal(usageCheck('385.293', '365.402', '405.610').kind, 'ok');
     assert.equal(usageCheck('385.293', '365.402', '380.000').kind, 'lower');

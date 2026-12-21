@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Invoice, Lease, MeterScan, Property, Room, Unit, User, Utility, UtilityService};
-use App\Services\SmartScan\SmartScan;
+use App\Services\SmartScan\{ReadingFormat, SmartScan};
 use App\Services\{UtilitySetupService, UtilityReadingService, UtilityInvoiceService};
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Request;
@@ -275,6 +275,7 @@ class UtilityController extends Controller
             }
         }
         $smartScan = ['enabled' => SmartScan::enabledFor($manager), 'available' => app(SmartScan::class)->available()];
+        if ($smartScan['enabled']) $smartScan['format'] = ReadingFormat::for($manager);
         if ($smartScan['enabled']) $readingRows = $this->withPendingScans($readingRows, $manager, $month);
         return view('adminSide.utilities.readings', compact('manager', 'month', 'readingRows', 'readingHierarchy', 'readingDate', 'tariffPlan', 'invoicePreview', 'invoicePreviewToken', 'smartScan'));
     }
@@ -352,10 +353,11 @@ class UtilityController extends Controller
         $smartScan = app(SmartScan::class);
         $meters = $smartScan->meters($manager);
         $services = UtilityService::whereIn('id', $scans->keys())->get()->keyBy('id');
+        $format = ReadingFormat::for($manager);
         foreach ($rows as &$row) {
             $scan = $scans->get($row['id']);
             if (!$scan || !$services->has($row['id'])) continue;
-            $row['pendingScan'] = $this->scanJson($scan, $manager) + ['wrongMeter' => $this->wrongMeter($scan, $services[$row['id']], $meters),
+            $row['pendingScan'] = $this->scanJson($scan, $manager, $format) + ['wrongMeter' => $this->wrongMeter($scan, $services[$row['id']], $meters),
                 'usedBefore' => $this->usedBefore($scan, $month)];
         }
         unset($row);
@@ -439,10 +441,11 @@ class UtilityController extends Controller
         return Storage::disk(MeterScan::DISK)->response($path, null, ['Cache-Control' => 'private, max-age=86400']);
     }
 
-    private function scanJson(MeterScan $scan, User $manager): array
+    /** A read photo for the page. Its value is in the account's Meter Reading Format; black and red are the digits as read. */
+    private function scanJson(MeterScan $scan, User $manager, ?array $format = null): array
     {
         $url = fn (string $kind) => route('admin.utilities.readings.scans.photo', ['meterScan' => $scan, 'kind' => $kind, 'management_user_id' => $manager->id]);
-        return ['id' => $scan->id, 'serviceId' => $scan->utility_service_id] + array_intersect_key($scan->reading, array_flip(['black', 'red', 'serial', 'value', 'unclear']))
-            + ['photoUrl' => $url('photo'), 'cutUrl' => $url('cut')];
+        return ['id' => $scan->id, 'serviceId' => $scan->utility_service_id] + array_intersect_key($scan->reading, array_flip(['black', 'red', 'serial', 'unclear']))
+            + ['value' => ReadingFormat::ofScan($scan->reading, $format ?? ReadingFormat::for($manager)), 'photoUrl' => $url('photo'), 'cutUrl' => $url('cut')];
     }
 }
