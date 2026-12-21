@@ -26,3 +26,19 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** **Water Reading Entry** is easier to read. Property, **Billing month**, **Reading date** and progress now sit in one bar at the top. Each meter is one short line with its **Last reading**, this month's reading, **Usage** and a **Status** (**To do**, **Not saved**, **From photo**, **Saved**, **Invoiced**, or what to check), so lines no longer grow when a reading needs checking. Click a meter's line to open its details: the photo, the reason to check it, the readings of the two months before, the meter event and the provider bill. Use **To do**, **Needs check** and **Done** above the list to see only those meters, and **Next to check** in the details to go through them one by one. With Smart Scan, **Upload Photos** and **Start Walk Round** are at the top of the page.
 - **Before picture:** images/update-6/water-reading-entry-before.png
 - **After picture:** images/update-6/water-reading-entry-after.png
+
+### 3. Smart Scan checks the photo when a meter has no number yet
+- **Category:** Water & Utilities
+- **Type:** Improved
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** When you take a photo in the row of a meter that has no meter number, and the photo shows the number of another of your meters, the row now shows **Wrong meter?** and nothing is filled in. Before, the reading was filled in without a warning. Also, a new photo is now kept with a saved reading when you click **Save Readings**, even when the reading is the same as before.
+
+### 4. Remove a meter photo and type the reading
+- **Category:** Water & Utilities
+- **Type:** New
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** You can now take a photo out of a reading and type the number instead. Click the meter's line to open its details, then click **Remove Photo and Type**. The same button is in the **Walk Round** review window. The photo does not come back when you open the page again, and an invoiced reading keeps its photo. Also fixed: using the same photo in two rows stopped all readings from being saved. A photo now moves to the row where you last used it.
+- **Before picture:** images/update-6/remove-meter-photo-before.png
+- **After picture:** images/update-6/remove-meter-photo-after.png

@@ -44,7 +44,7 @@ Meters without a meter number are fine: the photo belongs to the meter on screen
 
 After the last meter, or when you click **Review**, you see only what needs your attention:
 
-- **Needs a look**: a digit could not be read, the usage looks unusual, the photo was used before or shows another meter. Click the picture (or **Review**) to open it large. Check the reading, type it in **Current Reading** or click **Use** for the likely value, then click **Save Reading**. Click **Retake Photo** to take it again. **Cancel** or **X** closes the window without changing the reading.
+- **Needs a look**: a digit could not be read, the usage looks unusual, the photo was used before or shows another meter. Click the picture (or **Review**) to open it large. Check the reading, type it in **Current Reading** or click **Use** for the likely value, then click **Save Reading**. Click **Retake Photo** to take it again, or **Remove Photo and Type** to type the reading without a photo. **Cancel** or **X** closes the window without changing the reading.
 - **Not done yet**: meters you skipped. Click **Go to Meter** to take their photo.
 - **Saved**: readings already saved. Click a picture to see the photo.
 

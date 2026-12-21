@@ -75,6 +75,7 @@
                         <template x-for="row in rows.filter(r => !r.locked)" :key="row.id"><option :value="row.id" x-text="row.location + (row.meter ? ' (' + row.meter + ')' : '')"></option></template>
                     </select>
                     <x-form.secondary-button type="button" x-bind:disabled="!item.rowId" @click="assignUnmatched(item)">Use for this meter</x-form.secondary-button>
+                    <x-form.secondary-button type="button" @click="scanUnmatched = scanUnmatched.filter(entry => entry !== item)">Remove</x-form.secondary-button>
                 </div>
             </template>
             @if($noNumber->isNotEmpty())

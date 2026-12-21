@@ -177,7 +177,7 @@ function readingsState(config) {
             this.readingDate = config.readingDate || '';
             this.persistDraft();
         },
-        signature(row) { return JSON.stringify([row.previous, row.previousDate, row.current, row.rate, row.eventId, row.reprice, row.billAmount, row.billReference]); },
+        signature(row) { return JSON.stringify([row.previous, row.previousDate, row.current, row.rate, row.eventId, row.reprice, row.billAmount, row.billReference, row.scanId || '']); },
         isDirty(row) {
             if (row.locked) return false;
             // Applying shared dates/rates must not create blank readings for every meter.

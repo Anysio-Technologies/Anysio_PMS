@@ -17,6 +17,7 @@ class FileService
         'user_receipt'   => 'users/receipts',
         'user_invoice'   => 'users/invoices',
         'company_logo'   => 'companies/logos',
+        'meter_photo'    => 'utilities/meter_photos',
     ];
 
     /** Image uploads are named by their real (sniffed) type, not the client's file name. */
@@ -44,6 +45,17 @@ class FileService
         }
         
         return $fullPath; 
+    }
+
+    /** Stores a file made by the system (for example a turned or cut photo) in the same private place as uploads. */
+    public function store(string $contents, string $userId, string $category, string $extension): string
+    {
+        $path = $this->getPath($category, $userId).'/'.Str::uuid().'.'.$extension;
+        if (!Storage::disk($this->disk)->put($path, $contents)) {
+            throw new \RuntimeException('The file could not be saved.');
+        }
+
+        return $path;
     }
 
     public function getStreamResponse(string $path)

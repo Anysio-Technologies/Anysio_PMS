@@ -73,8 +73,16 @@ Readings from photos have a blue box and the status **From photo**. A reading Sm
 - **Digit unclear**: a digit could not be read, so the reading is left blank. Look at the enlarged numbers in the details and type the reading. If the previous reading points to a likely value, click **Use** to fill it in.
 - **Check usage**, **Lower than last** or **Same as last**: the reading is much higher than the month before, lower than the previous one, or exactly the same as the previous one. Compare it with the photo. The same reading is right when no water was used; otherwise check that the photo is new, not last month's.
 - **Photo used before**: this very photo was already saved with another month's reading. Nothing is filled in. Take a new photo of the meter.
-- **Wrong meter?**: a photo taken from a row shows another meter's number. Nothing is filled in. If that number belongs to another of your meters, the message names it: click **Fill (that meter) instead** to put the reading in its row. If no meter in your list has that number, check that you photographed the right meter. If you did, the row's meter number may be typed wrong: click **It is this meter, fill it in**, and correct the number under **Manage Meters**.
-- A photo whose number matches none of your meters is listed under the box. Choose the meter in **Choose meter…** and click **Use for this meter**.
+- **Wrong meter?**: a photo taken from a row shows another meter's number. This is also checked when the row has no meter number yet but the number belongs to another of your meters. Nothing is filled in. If that number belongs to another of your meters, the message names it: click **Fill (that meter) instead** to put the reading in its row. If no meter in your list has that number, check that you photographed the right meter. If you did, the row's meter number may be typed wrong: click **It is this meter, fill it in**, and correct the number under **Manage Meters**.
+- A photo whose number matches none of your meters is listed under the box. Choose the meter in **Choose meter…** and click **Use for this meter**, or click **Remove** to leave the photo out.
+
+### Remove a photo and type the reading
+
+If a photo is wrong or you would rather type the number, click the meter's line to open its details and click **Remove Photo and Type**. The reading that came from the photo is cleared and you can type it in; a number you already typed stays. The photo does not come back when you open the page again. Then click **Save Readings**.
+
+For a reading that is already saved, Anysio asks first. Only the photo is removed: the saved reading stays until you type another one. An invoiced reading keeps its photo. If the photo was of the wrong meter and its number was filled in as this meter's number, correct the number under **Manage Meters**.
+
+One photo belongs to one meter. If you use the same photo in another row, it moves there and leaves the first row. You never need a photo to save a reading: just type the number.
 
 ### Keep only part of the number (Meter Reading Format)
 

@@ -356,6 +356,27 @@ class UtilityReadingService
     }
 
     /**
+     * Lets go of a meter's photos so its reading is typed: the ones not saved yet and, with $saved, the one kept with this
+     * month's reading. The reading, the photo file and what was read from it stay; an invoiced or locked reading keeps its photo.
+     */
+    public function removePhoto(User $manager, UtilityService $service, string $month, bool $saved): void
+    {
+        DB::transaction(function () use ($manager, $service, $month, $saved) {
+            User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
+            if ($saved) {
+                $row = collect($this->rows($manager, $month))->firstWhere('id', $service->id);
+                if (!$row || $row['locked']) {
+                    throw ValidationException::withMessages(['photo' => 'This reading is invoiced or locked, so its photo is kept.']);
+                }
+                if ($row['recordId']) \App\Models\MeterScan::where('management_user_id', $manager->id)->where('utility_id', $row['recordId'])
+                    ->update(['utility_id' => null, 'utility_service_id' => null]);
+            }
+            \App\Models\MeterScan::where('management_user_id', $manager->id)->where('utility_service_id', $service->id)->whereNull('utility_id')
+                ->update(['utility_service_id' => null]);
+        });
+    }
+
+    /**
      * Keeps the Smart Scan photo with the saved reading. A meter with no number gets the one read from a photo taken in
      * its own row, so its later photos can be matched by number.
      */
@@ -363,11 +384,11 @@ class UtilityReadingService
     {
         $scan = \App\Models\MeterScan::where('management_user_id', $manager->id)->whereKey($scanId)->lockForUpdate()->first();
         if (!$scan || ($scan->utility_service_id && $scan->utility_service_id !== $service->id)) {
-            throw ValidationException::withMessages(['readings' => $service->label.': the meter photo belongs to another meter. Take the photo again.']);
+            throw ValidationException::withMessages(['readings' => $service->label.': its photo now belongs to another meter. Open this meter, click Remove Photo and Type, then save again.']);
         }
         \App\Models\MeterScan::where('utility_id', $record->id)->whereKeyNot($scan->id)->update(['utility_id' => null]);
         $scan->update(['utility_service_id' => $service->id, 'utility_id' => $record->id]);
-        $serial = trim((string) ($scan->reading['serial'] ?? ''));
+        $serial = \App\Services\SmartScan\MeterReading::serial($scan->reading['serial'] ?? '');
         if (trim((string) $service->meter_number) === '' && strlen(\App\Services\SmartScan\MeterReading::plainSerial($serial)) >= 4 && !str_contains($serial, '?')
             && !UtilityService::forManagement($manager->id)->where('type', 'water')->where('meter_number', $serial)->exists()) {
             $service->update(['meter_number' => $serial]);

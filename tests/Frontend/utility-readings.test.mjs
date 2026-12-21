@@ -448,3 +448,13 @@ test('status tabs count meters, keep their list while a reading is typed, and th
     state.openNextCheck();
     assert.equal(state.checkRow, null, 'closes when nothing is left to check');
 });
+
+test('a new photo is saved with a reading that did not change', () => {
+    const page = utilityReadings({ rows: [{ id: 'm1', previous: '1.000', previousDate: '2026-11-01', current: '5.000', rate: '', eventId: '', reprice: false,
+        billAmount: '', billReference: '', status: 'Saved', recordId: 'r1', locked: false, tariff: { billable: true, calculation: 'flat', tiers: [{ limit: null, rate: '1' }] } }], readingDate: '2026-12-01' });
+    page.init();
+    assert.equal(page.hasChanges, false);
+    page.applyScan(page.rows[0], { id: 'scan1', value: '5.000' });
+    assert.equal(page.hasChanges, true);
+    assert.equal(JSON.parse(page.payload)[0].scanId, 'scan1');
+});

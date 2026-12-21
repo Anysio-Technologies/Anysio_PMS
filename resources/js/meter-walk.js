@@ -327,13 +327,28 @@ export function meterWalk(options = {}) {
             if (!row) return;
             if (!validReading(value)) { window.showErrorModal?.('Type the reading as a number with up to 3 decimals, for example 1234.567.', 'Reading not saved'); return; }
             // A typed reading replaces any photo of this meter still waiting to be read.
-            this.walkTokens[row.id] = null;
-            this.walkQueue = this.walkQueue.filter(item => item.rowId !== row.id);
-            photos?.remove(row.id).catch(() => {});
+            this.walkDropPhoto(row.id);
             row.current = value; row.scanId = ''; row.scan = null;
             this.persistDraft?.();
             this.walkSave(row.id, true);
             this.walkNext();
+        },
+        /** Forgets a meter's photo in the walk: not sent, read or saved any more. */
+        walkDropPhoto(id) {
+            this.walkTokens[id] = null;
+            this.walkQueue = this.walkQueue.filter(item => item.rowId !== id);
+            photos?.remove(id).catch(() => {});
+            if (this.walkStatus[id] && this.walkStatus[id].state !== 'saved') {
+                const { [id]: dropped, ...rest } = this.walkStatus;
+                this.walkStatus = rest;
+            }
+        },
+        /** Remove Photo in the review window: Cancel must not bring the photo's reading back. */
+        async walkReviewRemovePhoto() {
+            const row = this.walkReviewRow;
+            if (!await this.removePhoto(row)) return;
+            this.walkReviewOriginal = row.current;
+            this.$nextTick?.(() => document.getElementById('meter-walk-review-reading')?.focus());
         },
         walkSave(id, typed = false) {
             this.walkQueue = this.walkQueue.filter(item => !(item.rowId === id && item.kind === 'save'));

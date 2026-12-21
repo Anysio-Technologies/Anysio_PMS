@@ -137,12 +137,14 @@ export function smartScan(options = {}) {
                 // The photo shows another meter's number: keep the row as it was and say which meter it shows.
                 const wrong = result.wrongMeter;
                 const message = wrong.otherLocation
-                    ? 'This photo shows meter ' + wrong.serial + ', which is the meter of ' + wrong.otherLocation + ' (' + wrong.otherNumber + '), not this row\'s meter ' + wrong.expected + '.'
+                    ? 'This photo shows meter ' + wrong.serial + ', which is the meter of ' + wrong.otherLocation + ' (' + wrong.otherNumber + ')' + (wrong.expected ? ', not this row\'s meter ' + wrong.expected + '.' : '. This row has no meter number yet. Check that you photographed the right meter.')
                     : 'This photo shows meter ' + wrong.serial + ', but this row is meter ' + wrong.expected + ', and no meter in your list has number ' + wrong.serial
                         + '. Check that you photographed the right meter. If you did, this row\'s meter number may be typed wrong: correct it under Manage Meters.';
                 row.scan = { ...result, check: { kind: 'wrong', message }, suggestion: null, open: true };
                 return;
             }
+            // One photo belongs to one meter: used here, it leaves the row it was in, or that row could not be saved.
+            for (const other of this.rows) if (other !== row && !other.locked && other.scanId === result.id) this.dropScan(other, result);
             row.scanId = result.id;
             if (result.value !== null && result.value !== undefined) row.current = result.value;
             else row.current = '';
@@ -175,6 +177,39 @@ export function smartScan(options = {}) {
             row.scan = { ...row.scan, numberNote: 'The photo shows meter number ' + wrong.serial + ', but this row is meter ' + wrong.expected
                 + '. You said it is this meter: if the number in the system is wrong, correct it under Manage Meters.', open: true };
             this.persistDraft?.();
+        },
+        hasPhoto(row) { return !!(row && (row.scan || row.scanId || row.savedScan)); },
+        /** Takes an unsaved photo out of the row. A value that came from it goes back to what was saved (or blank); a typed one stays. */
+        dropScan(row, scan = row.scan) {
+            if (row.scanId && scan && [scan.value, scan.suggestion].some(value => value != null && String(value) === String(row.current))) {
+                row.current = row.original ? JSON.parse(row.original)[2] ?? '' : '';
+            }
+            row.scanId = ''; row.scan = null;
+        },
+        /** Remove Photo: the reading is typed instead. The server forgets the photo for this meter, so it does not come back. */
+        async removePhoto(row) {
+            if (!this.hasPhoto(row) || row.locked || row.scanBusy || this.walkStatus?.[row.id]?.state === 'saving') return false;
+            const unsaved = row.scan?.id || row.scanId;
+            const saved = !!row.savedScan && (!unsaved || unsaved === row.savedScan.id);
+            if (saved && !window.confirm('Remove the photo from this saved reading? The reading itself stays until you change it.')) return false;
+            row.scanBusy = true;
+            try {
+                const response = await fetch(options.removeUrl, { method: 'DELETE', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': options.csrf },
+                    body: JSON.stringify({ management_user_id: options.managerId, utility_service_id: row.id, month: options.month, saved }) });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.message || 'The photo could not be removed. Try again.');
+                this.dropScan(row, row.scan || (row.pendingScan?.id === row.scanId ? row.pendingScan : null));
+                row.pendingScan = null;
+                if (saved) row.savedScan = null;
+                this.walkDropPhoto?.(row.id);
+                this.persistDraft?.();
+                return true;
+            } catch (error) {
+                window.showErrorModal?.(error instanceof TypeError ? 'No connection. Try again when you are online.' : error.message, 'Photo not removed');
+                return false;
+            } finally {
+                row.scanBusy = false;
+            }
         },
         useSuggestion(row) {
             if (row.scan?.suggestion) { row.current = row.scan.suggestion; row.scan = { ...row.scan, check: usageCheck(row.previous, '', row.current), open: false }; }

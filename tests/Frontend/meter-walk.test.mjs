@@ -139,3 +139,37 @@ test('a typed reading is kept on the phone until the server has it, then saved',
     assert.equal(JSON.parse(reopened.calls[0].body.get('readings'))[0].current, '123.456');
     assert.deepEqual(JSON.parse(window.localStorage.getItem('meter-walk:' + scope)).typed, {});
 });
+
+test('Remove Photo clears the photo and its reading, keeps a typed one, and one photo is only ever in one row', async () => {
+    const result = { id: 'scan-1', serviceId: 'm1', black: '0105', red: '250', value: '105.250', serial: '', photoUrl: '/p', cutUrl: '/c' };
+    const { state, calls } = walkPage([meter('m1'), meter('m2')], [
+        { status: 200, body: { message: 'Photo removed.' } }, { status: 500, body: { message: 'Busy' } }, { status: 200, body: {} }, { status: 200, body: {} }]);
+    const { m1, m2 } = state.rowsById;
+    state.applyScan(m1, result);
+    assert.equal(await state.removePhoto(m1), true);
+    assert.deepEqual([m1.current, m1.scanId, m1.scan, state.hasPhoto(m1), state.isDirty(m1)], ['', '', null, false, false]);
+    assert.deepEqual(JSON.parse(calls[0].body), { management_user_id: 'mgr', utility_service_id: 'm1', month: '2026-11', saved: false });
+
+    // Refused by the server: the photo stays, so it is not lost by mistake.
+    state.applyScan(m1, result);
+    m1.current = '106';
+    assert.equal(await state.removePhoto(m1), false);
+    assert.equal(m1.scanId, 'scan-1');
+    assert.equal(await state.removePhoto(m1), true);
+    assert.equal(m1.current, '106', 'A typed reading is kept.');
+
+    // The same photo used in another row leaves the first one, which would otherwise block saving every reading.
+    m1.current = '';
+    state.applyScan(m1, result);
+    state.applyScan(m2, result);
+    assert.deepEqual([m1.scanId, m1.current, m2.scanId, m2.current], ['', '', 'scan-1', '105.250']);
+
+    // A saved reading keeps its value; removing its photo asks first.
+    Object.assign(m1, { current: '110.000', savedScan: { id: 'scan-9' } });
+    m1.original = state.signature(m1);
+    window.confirm = () => false;
+    assert.equal(await state.removePhoto(m1), false);
+    window.confirm = () => true;
+    assert.equal(await state.removePhoto(m1), true);
+    assert.deepEqual([m1.current, m1.savedScan, JSON.parse(calls.at(-1).body).saved], ['110.000', null, true]);
+});

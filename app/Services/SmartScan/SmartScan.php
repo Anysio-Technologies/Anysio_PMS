@@ -6,12 +6,12 @@ use App\Models\MeterScan;
 use App\Models\User;
 use App\Models\UserManagement;
 use App\Models\UtilityService;
-use Illuminate\Support\Facades\Storage;
+use App\Services\FileService;
 
 /** Smart Scan, the paid add-on: reads water meter photos for customers whose switch is on. */
 class SmartScan
 {
-    public function __construct(private MeterPhotoReader $reader) {}
+    public function __construct(private MeterPhotoReader $reader, private FileService $files) {}
 
     /** The customer's add-on switch, set by Anysio on Edit Manager. */
     public static function enabledFor(?User $manager): bool
@@ -51,14 +51,12 @@ class SmartScan
             return $meter ? $this->wheels($meter) : null;
         });
         if ($read === null) return null;
-        $folder = 'meter-scans/'.$manager->id;
-        Storage::disk(MeterScan::DISK)->put("$folder/$sha.jpg", $read['photo']);
-        Storage::disk(MeterScan::DISK)->put("$folder/$sha-cut.jpg", $read['cut']);
         return MeterScan::create([
             'management_user_id' => $manager->id,
             'utility_service_id' => $this->meterFor($read['reading']['serial'], $service, $meters),
             'scanned_by' => $by?->id, 'photo_sha256' => $sha,
-            'photo_path' => "$folder/$sha.jpg", 'cut_path' => "$folder/$sha-cut.jpg",
+            'photo_path' => $this->files->store($read['photo'], $manager->id, 'meter_photo', 'jpg'),
+            'cut_path' => $this->files->store($read['cut'], $manager->id, 'meter_photo', 'jpg'),
             'reading' => $read['reading'], 'usage' => $read['usage'],
         ]);
     }
@@ -72,7 +70,8 @@ class SmartScan
         $matched = MeterMatcher::match($serial, $meters);
         if (!$service) return $matched;
         $readable = strlen(MeterReading::plainSerial($serial)) >= 4;
-        if (!$readable || trim((string) $service->meter_number) === '' || MeterMatcher::match($serial, collect([$service])) !== null) return $service->id;
+        if (trim((string) $service->meter_number) === '') return MeterMatcher::exact($serial, $meters->where('id', '!=', $service->id)) ?? $service->id;
+        if (!$readable || MeterMatcher::match($serial, collect([$service])) !== null) return $service->id;
         return $matched;
     }
 

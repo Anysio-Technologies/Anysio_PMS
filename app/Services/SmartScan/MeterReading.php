@@ -13,12 +13,20 @@ final class MeterReading
         $known = $black !== '' && !str_contains($black.substr($red, 0, 3), '?');
         return [
             'black' => $black, 'red' => $red,
-            'serial' => trim((string) ($read['serial_number'] ?? '')),
+            'serial' => self::serial($read['serial_number'] ?? ''),
             'unclear' => trim((string) ($read['unclear'] ?? '')),
             'confidence' => ($read['confidence'] ?? 'low') === 'high' ? 'high' : 'low',
             'value' => $known ? self::value($black, $red) : null,
             'wheels' => [strlen($black), strlen($red)],
         ];
+    }
+
+    /** The number printed on the meter, or empty when the model wrote a sentence instead (for example that it saw no meter). */
+    public static function serial(?string $serial): string
+    {
+        $serial = trim((string) $serial);
+        $plain = self::plainSerial($serial);
+        return strlen($plain) <= 25 && preg_match('/[0-9]/', $plain) ? $serial : '';
     }
 
     public static function value(string $black, string $red): string

@@ -13,7 +13,7 @@
         $oldSelection = json_decode(old('selected_services', '[]'), true);
 
         $readingConfig = ['rows' => $readingRows, 'hierarchy' => $readingHierarchy, 'readingDate' => old('reading_date', $readingDate), 'oldRows' => $oldRows, 'selectedIds' => is_array($oldSelection) ? array_values($oldSelection) : [], 'tariffPlan' => $tariffPlan ?? null, 'building' => old('building', request('building', '')), 'draftKey' => 'utility-readings:'.auth()->id().':'.$manager->id.':'.$month, 'draftScope' => auth()->id().':'.$manager->id.':'.$month, 'savedDraft' => session('utility_reading_draft_saved'),
-            'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'csrf' => csrf_token(), 'managerId' => $manager->id, 'month' => $month,
+            'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'removeUrl' => route('admin.utilities.readings.scans.remove'), 'csrf' => csrf_token(), 'managerId' => $manager->id, 'month' => $month,
                 'saveUrl' => route('admin.utilities.readings.save'), 'orderUrl' => route('admin.utilities.readings.round-order'), 'scope' => auth()->id().':'.$manager->id.':'.$month]];
 
         $propertyOptions = ['' => 'All properties'] + collect($readingHierarchy)->where('level', 0)->mapWithKeys(fn ($node) => [str_replace('property-', '', $node['key']) => $node['label']])->all();
@@ -107,6 +107,29 @@
             {{-- Also for photos saved before the add-on was turned off. --}}
             <x-modals.receipt-preview-modal title="Meter Photo" imageAlt="Water meter photo" :shake-on-backdrop="true" />
 
+            {{-- Status tabs, search and the manage switch. Above the save form: the search is a form, and a form inside another one ends the outer one, which leaves Save Readings doing nothing. --}}
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Show meters">
+                    @foreach(['all' => 'All', 'todo' => 'To do', 'check' => 'Needs check', 'done' => 'Done'] as $tab => $tabLabel)
+                        <button type="button" @click="setStatusFilter('{{ $tab }}')" x-bind:aria-pressed="statusFilter === '{{ $tab }}'"
+                            class="inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            x-bind:class="statusFilter === '{{ $tab }}' ? 'border-indigo-600 bg-indigo-600 text-white' : '{{ $tab === 'check' ? 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50' }}'">
+                            {{ $tabLabel }}
+                            <span class="rounded-full px-2 py-0.5 text-[11px]" x-bind:class="statusFilter === '{{ $tab }}' ? 'bg-white/25' : 'bg-gray-100'" x-text="statusCounts.{{ $tab }}"></span>
+                        </button>
+                    @endforeach
+                </div>
+                <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
+                    {{-- Filters units in the browser as you type; all meters stay loaded. --}}
+                    <div class="min-w-0 basis-full sm:basis-auto sm:flex-1 sm:max-w-sm"><x-form.form method="GET" action="{{ route('admin.utilities.readings') }}" :async="true" :autofocus="false" @submit.prevent="setFilter($event.currentTarget.elements.search.value)" @input="if ($event.target.name === 'search') setFilter($event.target.value)">
+                        <x-table.search :async="true" :compact="true" placeholder="Search unit, room or meter no..." />
+                    </x-form.form></div>
+                    @canany(['super-admin', 'utilities.manage meters', 'utilities.reading history', 'utilities.generate invoices'])
+                        <x-form.secondary-button @click="manageMeters = !manageMeters" x-bind:aria-expanded="manageMeters"><span x-text="manageMeters ? 'Finish managing' : 'Manage meters'"></span></x-form.secondary-button>
+                    @endcanany
+                </div>
+            </div>
+
             <x-form.form id="water-readings-form" method="POST" action="{{ route('admin.utilities.readings.save') }}" :autofocus="false" @submit.capture="submitting = true" class="space-y-4">
 
                 <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
@@ -114,29 +137,6 @@
                 <x-form.text-input type="hidden" name="building" x-bind:value="selectedProperty" />
                 <x-form.text-input type="hidden" name="readings" x-bind:value="payload" />
                 <x-form.text-input type="hidden" name="reading_date" :value="old('reading_date', $readingDate)" x-bind:value="readingDate" />
-
-                {{-- Status tabs, search and the manage switch. --}}
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex flex-wrap gap-2" role="group" aria-label="Show meters">
-                        @foreach(['all' => 'All', 'todo' => 'To do', 'check' => 'Needs check', 'done' => 'Done'] as $tab => $tabLabel)
-                            <button type="button" @click="setStatusFilter('{{ $tab }}')" x-bind:aria-pressed="statusFilter === '{{ $tab }}'"
-                                class="inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                                x-bind:class="statusFilter === '{{ $tab }}' ? 'border-indigo-600 bg-indigo-600 text-white' : '{{ $tab === 'check' ? 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50' }}'">
-                                {{ $tabLabel }}
-                                <span class="rounded-full px-2 py-0.5 text-[11px]" x-bind:class="statusFilter === '{{ $tab }}' ? 'bg-white/25' : 'bg-gray-100'" x-text="statusCounts.{{ $tab }}"></span>
-                            </button>
-                        @endforeach
-                    </div>
-                    <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
-                        {{-- Filters units in the browser as you type; all meters stay loaded. --}}
-                        <div class="min-w-0 basis-full sm:basis-auto sm:flex-1 sm:max-w-sm"><x-form.form method="GET" action="{{ route('admin.utilities.readings') }}" :async="true" :autofocus="false" @submit.prevent="setFilter($event.currentTarget.elements.search.value)" @input="if ($event.target.name === 'search') setFilter($event.target.value)">
-                            <x-table.search :async="true" :compact="true" placeholder="Search unit, room or meter no..." />
-                        </x-form.form></div>
-                        @canany(['super-admin', 'utilities.manage meters', 'utilities.reading history', 'utilities.generate invoices'])
-                            <x-form.secondary-button @click="manageMeters = !manageMeters" x-bind:aria-expanded="manageMeters"><span x-text="manageMeters ? 'Finish managing' : 'Manage meters'"></span></x-form.secondary-button>
-                        @endcanany
-                    </div>
-                </div>
 
                 @if($needsPreviousDate)
                     <details class="rounded-xl border border-gray-200 bg-white p-4">
