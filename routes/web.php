@@ -1,13 +1,13 @@
 <?php
 
-use App\Http\Controllers\{ProfileController, SystemUpdateController, TenantsController, TicketController, WelcomeController, UserController};
+use App\Http\Controllers\{ProfileController, SystemUpdateController, TenantsController, TicketController, UserController};
 use Illuminate\Support\Facades\{Artisan, Route, File, Log, Gate, Auth};
 use Illuminate\Http\Request;
 use Spatie\Permission\PermissionRegistrar;
 
 // 1. 公开路由
-Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
-Route::post('/book-demo', [WelcomeController::class, 'startDemo'])->name('demo.start');
+// No public home page: guests go to sign-in, signed-in users continue to their own landing page.
+Route::redirect('/', '/login')->name('home');
 
 Route::middleware(['auth', 'verified', 'throttle:webpush-manage'])->prefix('push-subscriptions')->name('push-subscriptions.')->group(function () {
     Route::post('/status', [\App\Http\Controllers\PushSubscriptionController::class, 'status'])->name('status');

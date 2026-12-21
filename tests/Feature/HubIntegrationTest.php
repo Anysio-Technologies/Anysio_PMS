@@ -442,7 +442,7 @@ class HubIntegrationTest extends TestCase
     public function test_logout_also_ends_the_hub_session(): void
     {
         $this->actingAs($this->user('01TENANT', 'tenant@mail.test', 'tenant'))->post('/logout')
-            ->assertRedirect('https://hub.test/sso/logout?'.http_build_query(['return_to' => route('welcome')]));
+            ->assertRedirect('https://hub.test/sso/logout?'.http_build_query(['return_to' => route('home')]));
         $this->assertGuest();
     }
 

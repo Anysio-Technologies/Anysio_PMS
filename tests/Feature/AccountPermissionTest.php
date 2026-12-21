@@ -916,6 +916,7 @@ class AccountPermissionTest extends TestCase
         $this->assertSame('dashboard', $landing->routeFor($this->user('system')));
         $this->assertSame('owner-portal.dashboard', $landing->routeFor(new User(['role' => 'owner'])));
         $this->assertSame('tenants.dashboard', $landing->routeFor(new User(['role' => 'tenant'])));
+        $this->assertSame('profile.edit', $landing->routeFor(new User(['role' => 'unknown'])));
     }
 
     public function test_guests_cannot_run_migrations_or_seeders(): void
