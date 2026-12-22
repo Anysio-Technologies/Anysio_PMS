@@ -42,7 +42,13 @@
                 </a>
             </div>
             @unless ($invite['whatsapp'])
-                <p class="text-xs text-gray-500 text-right">No phone number on this record: WhatsApp will ask you to choose the contact.</p>
+                <p class="text-xs text-gray-500 text-right">
+                    @if (filled($invite['phone'] ?? null))
+                        The phone number on this record, {{ $invite['phone'] }}, has no clear country code: WhatsApp will ask you to choose the contact.
+                    @else
+                        No phone number on this record: WhatsApp will ask you to choose the contact.
+                    @endif
+                </p>
             @endunless
         </div>
     </x-modal>
