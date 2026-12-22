@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 class PaymentReminderController extends Controller
 {
     private const SEND = 'invoice.send payment reminder';
+    private const EDIT_TEMPLATES = 'invoice.edit reminder templates';
 
     public function __construct(private readonly PaymentReminderService $reminders) {}
 
@@ -28,6 +29,7 @@ class PaymentReminderController extends Controller
             Auth::id(), $account?->id, Gate::allows('super-admin'), $filters, max(1, $request->integer('page', 1))) + [
                 'filters' => $filters,
                 'canSend' => $this->allowed(self::SEND),
+                'canEditTemplates' => $this->allowed(self::SEND, self::EDIT_TEMPLATES),
                 'settings' => $this->reminders->templates($account),
             ]);
     }
@@ -67,6 +69,22 @@ class PaymentReminderController extends Controller
         return response()->json(['message' => $message] + $result);
     }
 
+    public function whatsapp(Request $request)
+    {
+        if (!$this->allowed('invoice.tab', self::SEND)) return $this->denied();
+        $data = $request->validate([
+            'batch_id' => ['required', 'ulid'],
+            'lease_id' => ['required', 'string', 'max:26'],
+            'language' => ['required', Rule::in(array_keys(config('payment-reminders.languages')))],
+            'balance' => ['required', 'integer', 'min:1'],
+            'message' => ['required', 'string', 'max:2000'],
+        ]);
+        $result = $this->reminders->openWhatsApp($data, $data['batch_id'], $request->user(), get_effective_user(), Gate::allows('super-admin'));
+
+        return $result['url'] ? response()->json(['url' => $result['url']])
+            : response()->json(['message' => 'WhatsApp was not opened: '.$result['reason'].'.'], 422);
+    }
+
     public function history(Lease $lease)
     {
         if (!$this->allowed('invoice.tab')) return $this->denied();
@@ -77,11 +95,16 @@ class PaymentReminderController extends Controller
 
     public function updateTemplates(Request $request)
     {
-        if (!$this->allowed('invoice.tab', self::SEND)) return redirect()->back()->with('error', 'You have no permission.');
+        if (!$this->allowed('invoice.tab', self::SEND, self::EDIT_TEMPLATES)) return redirect()->back()->with('error', 'You have no permission.');
         $languages = array_keys(config('payment-reminders.languages'));
         $rules = ['default_language' => ['required', Rule::in($languages)]];
         foreach (array_keys(config('payment-reminders.stages')) as $stage) {
-            foreach ($languages as $language) $rules["templates.{$stage}.{$language}"] = ['required', 'string', 'max:1500'];
+            foreach ($languages as $language) {
+                $name = config("payment-reminders.stages.{$stage}.label").', '.config("payment-reminders.languages.{$language}");
+                $rules["templates.{$stage}.{$language}"] = ['bail', 'required', 'string', 'max:1500', function ($attribute, $value, $fail) use ($name) {
+                    if ($problem = $this->reminders->placeholderProblem($value)) $fail("{$name}: {$problem}");
+                }];
+            }
         }
         $data = $request->validate($rules, ['required' => 'Every reminder template needs a message.', 'max' => 'A template can have at most 1,500 characters.']);
         $this->reminders->saveTemplates(get_effective_user(), $data);

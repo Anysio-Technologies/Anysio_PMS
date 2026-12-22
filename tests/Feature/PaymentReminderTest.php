@@ -14,6 +14,7 @@ use Tests\TestCase;
 class PaymentReminderTest extends TestCase
 {
     private const SEND = 'invoice.send payment reminder';
+    private const EDIT = 'invoice.edit reminder templates';
     // Pages opened by lease ID need a real ULID.
     private const LEASE = '01KBM000000000000000000TAN';
 
@@ -24,7 +25,7 @@ class PaymentReminderTest extends TestCase
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
         foreach ([
             'users' => ['name', 'role', 'email', 'created_by', 'account_permissions', 'email_verified_at'],
-            'owners' => ['user_id', 'agent_id'], 'tenants' => ['user_id', 'created_by'],
+            'owners' => ['user_id', 'agent_id'], 'tenants' => ['user_id', 'created_by', 'phone'],
             'properties' => ['owner_id', 'created_by', 'name'],
             'units' => ['owner_id', 'property_id', 'unit_no', 'created_by'],
             'rooms' => ['owner_id', 'unit_id', 'room_no', 'created_by'],
@@ -46,7 +47,7 @@ class PaymentReminderTest extends TestCase
         NotificationSchema::create();
         (require database_path('migrations/2026_12_22_000001_create_payment_reminders_table.php'))->up();
 
-        $grants = json_encode(['invoice.tab', self::SEND]);
+        $grants = json_encode(['invoice.tab', self::SEND, self::EDIT]);
         DB::table('users')->insert([
             ['id' => 'agent', 'role' => 'agentAdmin', 'name' => 'Pearl Property', 'account_permissions' => $grants],
             ['id' => 'other-agent', 'role' => 'agentAdmin', 'name' => 'Other Agent', 'account_permissions' => $grants],
@@ -148,7 +149,7 @@ class PaymentReminderTest extends TestCase
 
         $this->assertSame(['old'], $rows->where('preselected', true)->keys()->all());
         // The manager can still choose the others, except a tenant the reminder could never reach.
-        $this->assertSame(['off'], $rows->where('can_send', false)->keys()->all());
+        $this->assertSame(['off'], $rows->where('can_remind', false)->keys()->all());
     }
 
     public function test_drafts_fill_in_the_numbers_and_keep_the_tenants_last_language(): void
@@ -224,6 +225,54 @@ class PaymentReminderTest extends TestCase
         $this->assertSame(['user-aisyah'], DB::table('notification_recipients')->pluck('user_id')->all());
     }
 
+    public function test_whatsapp_opens_the_reviewed_message_and_sends_nothing(): void
+    {
+        $this->invoice('tan', 'INV-2', '2026-11-05', 160000);
+        DB::table('tenants')->where('id', 'tenant-tan')->update(['phone' => '0123456789']);
+        // No app: WhatsApp still reaches them.
+        DB::table('settings')->insert(['user_id' => 'user-tan', 'key' => 'notification_preferences', 'value' => json_encode(['enabled' => false])]);
+        $row = $this->page()['rows']->first();
+        $this->assertSame([false, true, true], [$row->app, $row->can_remind, $row->preselected]);
+
+        $batch = (string) Str::ulid();
+        $open = fn (array $values = []) => $this->as('agent')->postJson(route('admin.payment-reminders.whatsapp'), $values
+            + ['batch_id' => $batch, 'lease_id' => 'tan', 'language' => 'zh', 'balance' => 160000, 'message' => "陈先生 & Co\n请付款"]);
+
+        $this->assertSame('https://wa.me/60123456789?text='.rawurlencode("陈先生 & Co\n请付款"), $open()->assertOk()->json('url'));
+        $open(['message' => 'Edited'])->assertOk();
+        $this->assertDatabaseCount('notifications', 0);
+        $reminder = PaymentReminder::sole();
+        $this->assertSame(['whatsapp', 'Edited', null, 'Opened in WhatsApp'], [$reminder->channel, $reminder->message, $reminder->notification_id, $reminder->channel_label]);
+
+        $open(['balance' => 1])->assertUnprocessable()->assertJsonPath('message', 'WhatsApp was not opened: the amount owed changed, please review it again.');
+        $open(['message' => ' '])->assertUnprocessable();
+        DB::table('tenants')->where('id', 'tenant-tan')->update(['phone' => null]);
+        $open(['batch_id' => (string) Str::ulid()])->assertUnprocessable();
+        DB::table('users')->where('id', 'agent')->update(['account_permissions' => json_encode(['invoice.tab'])]);
+        $open()->assertForbidden();
+        $this->as('other-agent')->postJson(route('admin.payment-reminders.whatsapp'), ['batch_id' => $batch, 'lease_id' => 'tan', 'language' => 'zh', 'balance' => 160000, 'message' => 'x'])->assertUnprocessable();
+        $this->assertDatabaseCount('payment_reminders', 1);
+    }
+
+    public function test_one_review_never_uses_both_channels_for_a_tenant(): void
+    {
+        $this->invoice('tan', 'INV-2', '2026-11-05', 160000);
+        DB::table('tenants')->where('id', 'tenant-tan')->update(['phone' => '0123456789']);
+        $payload = $this->payload([['lease_id' => 'tan', 'balance' => 160000]]);
+        $this->as('agent')->postJson(route('admin.payment-reminders.send'), $payload)->assertOk();
+        $this->as('agent')->postJson(route('admin.payment-reminders.whatsapp'), ['batch_id' => $payload['batch_id']] + $payload['reminders'][0])->assertUnprocessable();
+        $this->assertSame('app', PaymentReminder::sole()->channel);
+    }
+
+    public function test_whatsapp_numbers_get_the_country_code(): void
+    {
+        foreach (['012-345 6789' => '60123456789', '01112345678' => '601112345678', '123456789' => '60123456789', '60123456789' => '60123456789',
+            '+65 9123 4567' => '6591234567', '006591234567' => '6591234567', '12345' => null, '' => null] as $phone => $expected) {
+            $this->assertSame($expected, whatsapp_number((string) $phone), (string) $phone);
+        }
+        $this->assertNull(whatsapp_number(null));
+    }
+
     public function test_an_empty_message_is_refused(): void
     {
         $this->invoice('tan', 'INV-2', '2026-11-05', 160000);
@@ -257,18 +306,59 @@ class PaymentReminderTest extends TestCase
         $this->invoice('tan', 'INV-2', '2026-12-20', 160000);
         $this->invoice('foreign', 'INV-9', '2026-12-20', 500);
         $templates = config('payment-reminders.templates');
-        $templates['early']['ms'] = 'Hai :tenant, :amount.';
+        $templates['early']['ms'] = 'Hai :tenant, :amount, :place.';
 
         $this->as('agent')->put(route('admin.payment-reminders.templates'), ['default_language' => 'ms', 'templates' => $templates])->assertSessionHas('success');
 
         $draft = $this->as('agent')->postJson(route('admin.payment-reminders.drafts'), ['lease_ids' => ['tan']])->json('drafts.0');
-        $this->assertSame(['ms', 'Hai Tan Wei Ming, RM 1,600.00.'], [$draft['language'], $draft['messages']['ms']]);
+        $this->assertSame(['ms', 'Hai Tan Wei Ming, RM 1,600.00, A-1.'], [$draft['language'], $draft['messages']['ms']]);
         $other = $this->as('other-agent')->postJson(route('admin.payment-reminders.drafts'), ['lease_ids' => ['foreign']])->json('drafts.0');
         $this->assertSame('en', $other['language']);
         $this->assertStringStartsWith('Salam Foreign Tenant', $other['messages']['ms']);
 
         $templates['early']['ms'] = '';
         $this->as('agent')->put(route('admin.payment-reminders.templates'), ['default_language' => 'ms', 'templates' => $templates])->assertSessionHasErrors('templates.early.ms');
+    }
+
+    public function test_a_template_with_a_wrong_or_missing_placeholder_is_refused_and_kept_on_screen(): void
+    {
+        $service = app(PaymentReminderService::class);
+        foreach (config('payment-reminders.templates') as $stage => $languages) {
+            foreach ($languages as $language => $text) $this->assertNull($service->placeholderProblem($text), "{$stage} {$language}");
+        }
+        foreach ([':amout for :place, :amount' => ':amout can', ':Amount for :place' => ':Amount can', ':tenants owe :amount for :place' => ':tenants can',
+            ':place 欠 :amount，单号：invoices' => '：invoices can', 'You owe :amount' => ':place must stay', 'Please pay' => ':place and :amount must stay'] as $text => $problem) {
+            $this->assertStringStartsWith($problem, (string) $service->placeholderProblem($text), $text);
+        }
+        $this->assertNull($service->placeholderProblem(':place欠:amount未付。时间：5点。https://example.test'));
+
+        $templates = config('payment-reminders.templates');
+        $templates['late']['zh'] = ':place 欠 :amout';
+        $url = route('admin.payment-reminders.index');
+        $this->as('agent')->from($url)->put(route('admin.payment-reminders.templates'), ['default_language' => 'zh', 'templates' => $templates])
+            ->assertRedirect($url)->assertSessionHasErrors(['templates.late.zh' => '8 to 30 days, 中文: :amout can\'t be filled in. Use only :tenant, :place, :amount, :days, :invoices, :sender.']);
+        $this->assertDatabaseCount('settings', 0);
+        $this->bareLayout();
+        $this->get($url)->assertOk()->assertSee('8 to 30 days, 中文: :amout')->assertSee('\u6b20 :amout', false);
+    }
+
+    public function test_only_people_allowed_to_can_change_the_accounts_wording(): void
+    {
+        DB::table('users')->where('id', 'agent')->update(['account_permissions' => json_encode(['invoice.tab', self::SEND])]);
+        $this->as('agent')->put(route('admin.payment-reminders.templates'), ['default_language' => 'en', 'templates' => config('payment-reminders.templates')])
+            ->assertSessionHas('error', 'You have no permission.');
+        $this->assertDatabaseCount('settings', 0);
+        $this->bareLayout();
+        $this->as('agent')->get(route('admin.payment-reminders.index'))->assertOk()->assertSee('Review Reminders')->assertDontSee('Edit Templates');
+    }
+
+    /** The full app layout needs the whole schema. */
+    private function bareLayout(): void
+    {
+        $layout = sys_get_temp_dir().'/payment-reminder-layout-'.getmypid();
+        @mkdir($layout.'/layouts', 0777, true);
+        file_put_contents($layout.'/layouts/app.blade.php', '{{ $slot }}');
+        \Illuminate\Support\Facades\View::getFinder()->prependLocation($layout);
     }
 
     public function test_history_shows_what_is_still_owed(): void
@@ -292,18 +382,14 @@ class PaymentReminderTest extends TestCase
         $migration->up();
         $migration->up();
 
-        $this->assertSame(['invoice.tab', 'invoice.void', self::SEND], User::find('agent')->account_permissions);
+        $this->assertSame(['invoice.tab', 'invoice.void', self::SEND, self::EDIT], User::find('agent')->account_permissions);
         $this->assertSame(['tenant.tab'], User::find('other-agent')->account_permissions);
     }
 
     public function test_page_renders_the_list_and_hides_sending_without_the_permission(): void
     {
         $this->invoice('tan', 'INV-2', '2026-11-05', 160000);
-        // Render inside a bare layout: the full app layout needs the whole schema.
-        $layout = sys_get_temp_dir().'/payment-reminder-layout-'.getmypid();
-        @mkdir($layout.'/layouts', 0777, true);
-        file_put_contents($layout.'/layouts/app.blade.php', '{{ $slot }}');
-        \Illuminate\Support\Facades\View::getFinder()->prependLocation($layout);
+        $this->bareLayout();
 
         $this->as('agent')->get(route('admin.payment-reminders.index'))->assertOk()
             ->assertSee('Tan Wei Ming')->assertSee('47 days')->assertSee('RM 1,600.00')->assertSee('due 05/11/2026')->assertSee('Review Reminders')->assertSee('Edit Templates');

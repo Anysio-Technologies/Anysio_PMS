@@ -39,6 +39,22 @@ if (!function_exists('get_status_color')) {
     }
 }
 
+if (!function_exists('whatsapp_number')) {
+    /**
+     * wa.me needs the number with its country code: 012-345 6789, and 12-345 6789 without the 0, become 60123456789.
+     * Null when it is too short to be a phone number.
+     */
+    function whatsapp_number(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        if (str_starts_with($digits, '00')) $digits = substr($digits, 2);
+        if (strlen($digits) < 9) return null;
+        if (str_starts_with($digits, '0')) return '6'.$digits;
+
+        return preg_match('/^1\d{8,9}$/', $digits) ? '60'.$digits : $digits;
+    }
+}
+
 /**
  * date format = dd/mm/yyyy
  */

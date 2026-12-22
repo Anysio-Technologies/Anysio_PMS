@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Who is behind on payment, and the reminders a manager reviews and sends. Nothing here sends by itself:
- * send() only runs from the manager's own Send button, and re-checks every tenant at that moment.
+ * send() only runs from the manager's own Send button, and re-checks every tenant at that moment. For WhatsApp the
+ * system only opens a chat with the reviewed words filled in: the manager presses send there.
  */
 class PaymentReminderService
 {
@@ -114,10 +115,12 @@ class PaymentReminderService
                 'recently_reminded' => $reminder && $reminder->created_at->gt(now()->subDays((int) config('payment-reminders.recent_days'))),
                 'payment_pending' => $invoices[$id]->contains(fn ($invoice) => $pendingInvoiceIds->has($invoice->id)),
                 'refund_open' => $openRefunds->has($id),
-                'can_send' => $user !== null && isset($reachable[$id]),
+                'app' => $user !== null && isset($reachable[$id]),
+                'whatsapp' => whatsapp_number($lease->tenant?->phone),
             ];
+            $row->can_remind = $row->app || $row->whatsapp !== null;
             // Ticked for the manager only when nothing suggests waiting. They can still tick the others.
-            $row->preselected = $row->can_send && !$row->recently_reminded && !$row->payment_pending && !$row->refund_open;
+            $row->preselected = $row->can_remind && !$row->recently_reminded && !$row->payment_pending && !$row->refund_open;
 
             return $row;
         })->values();
@@ -128,7 +131,7 @@ class PaymentReminderService
     {
         $templates = $this->templates($account);
 
-        return $this->rows($leaseIds, $this->overdueInvoices($actualId, $account->id, $superAdmin))->filter->can_send
+        return $this->rows($leaseIds, $this->overdueInvoices($actualId, $account->id, $superAdmin))->filter->can_remind
             ->map(fn ($row) => [
                 'lease_id' => $row->lease_id,
                 'tenant' => $row->tenant,
@@ -136,6 +139,8 @@ class PaymentReminderService
                 'balance' => $row->balance,
                 'amount' => $this->money($row->balance),
                 'days' => $row->days,
+                'app' => $row->app,
+                'whatsapp' => $row->whatsapp !== null,
                 // Keep the language this tenant was last written to in.
                 'language' => $this->language($row->last_reminder?->language) ?? $templates['default_language'],
                 'messages' => collect(config('payment-reminders.languages'))->map(fn ($label, $language) => strtr($templates['templates'][$row->stage][$language], [
@@ -164,29 +169,14 @@ class PaymentReminderService
             $tenant = 'A tenant';
             try {
                 $reason = DB::transaction(function () use ($item, $batchId, $sender, $account, $superAdmin, &$tenant) {
-                    // Two presses at the same time wait here, then the second one finds the first one's reminder.
-                    Lease::whereKey($item['lease_id'])->lockForUpdate()->first();
-                    $row = $this->rows([$item['lease_id']], $this->overdueInvoices($sender->id, $account->id, $superAdmin))->first();
-                    if (!$row) return 'nothing is overdue any more';
-                    $tenant = $row->tenant;
-                    if (PaymentReminder::where('batch_id', $batchId)->where('lease_id', $row->lease_id)->exists()) return null;
-                    if ($row->balance !== (int) $item['balance']) return 'the amount owed changed, please review it again';
-                    $notification = $row->can_send ? $this->notify($row, $item['message'], $sender) : null;
+                    [$row, $reason] = $this->recheck($item, $sender, $account, $superAdmin);
+                    $tenant = $row?->tenant ?? $tenant;
+                    if ($row && PaymentReminder::where('batch_id', $batchId)->where('lease_id', $row->lease_id)->exists()) return null;
+                    if ($reason) return $reason;
+                    $notification = $row->app ? $this->notify($row, $item['message'], $sender) : null;
                     if (!$notification) return 'notifications are turned off or there is no app account';
 
-                    PaymentReminder::create([
-                        'batch_id' => $batchId,
-                        'lease_id' => $row->lease_id,
-                        'tenant_user_id' => $row->tenant_user_id,
-                        'sent_by' => $sender->id,
-                        'notification_id' => (string) $notification->id,
-                        'stage' => $row->stage,
-                        'language' => $item['language'],
-                        'days_overdue' => $row->days,
-                        'amount' => $row->balance,
-                        'invoice_ids' => $row->invoices->pluck('id')->all(),
-                        'message' => $item['message'],
-                    ]);
+                    $this->record($row, $item, $batchId, $sender, PaymentReminder::CHANNEL_APP, (string) $notification->id);
 
                     return null;
                 });
@@ -199,6 +189,63 @@ class PaymentReminderService
         }
 
         return compact('sent', 'skipped');
+    }
+
+    /**
+     * The WhatsApp chat with this tenant, with the reviewed message filled in. Kept in the history as opened: only the
+     * manager knows whether they pressed send in WhatsApp.
+     *
+     * @return array{url: ?string, reason: ?string}
+     */
+    public function openWhatsApp(array $item, string $batchId, User $sender, User $account, bool $superAdmin): array
+    {
+        return DB::transaction(function () use ($item, $batchId, $sender, $account, $superAdmin) {
+            [$row, $reason] = $this->recheck($item, $sender, $account, $superAdmin);
+            if (!$reason && $row->whatsapp === null) $reason = 'there is no phone number on the tenant\'s record';
+            if ($reason) return ['url' => null, 'reason' => $reason];
+
+            // Opened again in the same review: one reminder, with the words that were opened last.
+            $reminder = PaymentReminder::where('batch_id', $batchId)->where('lease_id', $row->lease_id)->first();
+            if ($reminder?->channel === PaymentReminder::CHANNEL_APP) return ['url' => null, 'reason' => 'this reminder was already sent in the app'];
+            if ($reminder) $reminder->update(['language' => $item['language'], 'message' => $item['message']]);
+            else $this->record($row, $item, $batchId, $sender, PaymentReminder::CHANNEL_WHATSAPP);
+
+            return ['url' => 'https://wa.me/'.$row->whatsapp.'?text='.rawurlencode($item['message']), 'reason' => null];
+        });
+    }
+
+    /**
+     * Look at the tenant again at the moment of sending: [row, reason not to send]. Holds the lease, so two presses at
+     * the same time wait here and the second one finds the first one's reminder.
+     */
+    private function recheck(array $item, User $sender, User $account, bool $superAdmin): array
+    {
+        Lease::whereKey($item['lease_id'])->lockForUpdate()->first();
+        $row = $this->rows([$item['lease_id']], $this->overdueInvoices($sender->id, $account->id, $superAdmin))->first();
+
+        return [$row, match (true) {
+            !$row => 'nothing is overdue any more',
+            $row->balance !== (int) $item['balance'] => 'the amount owed changed, please review it again',
+            default => null,
+        }];
+    }
+
+    private function record(object $row, array $item, string $batchId, User $sender, string $channel, ?string $notificationId = null): void
+    {
+        PaymentReminder::create([
+            'batch_id' => $batchId,
+            'lease_id' => $row->lease_id,
+            'tenant_user_id' => $row->tenant_user_id,
+            'sent_by' => $sender->id,
+            'notification_id' => $notificationId,
+            'channel' => $channel,
+            'stage' => $row->stage,
+            'language' => $item['language'],
+            'days_overdue' => $row->days,
+            'amount' => $row->balance,
+            'invoice_ids' => $row->invoices->pluck('id')->all(),
+            'message' => $item['message'],
+        ]);
     }
 
     /** Reminders sent for one lease, newest first, with what is still owed on the invoices each one covered. */
@@ -217,6 +264,7 @@ class PaymentReminderService
                 'sent_by' => $reminder->sender?->name ?? 'Deleted user',
                 'amount' => $this->money($reminder->amount),
                 'days' => $reminder->days_overdue,
+                'channel' => $reminder->channel_label,
                 'message' => $reminder->message,
                 'owing' => $owing ? $this->money($owing) : null,
             ];
@@ -239,6 +287,20 @@ class PaymentReminderService
             'default_language' => $this->language($saved['default_language'] ?? null) ?? config('payment-reminders.default_language'),
             'templates' => $templates,
         ];
+    }
+
+    /** What is wrong with the placeholders in an account's own wording, or null when they are fine. */
+    public function placeholderProblem(string $text): ?string
+    {
+        $known = config('payment-reminders.placeholders');
+        // Case matters, and ":tenants" is not ":tenant". A full-width colon (typed on a Chinese keyboard) is not filled in either.
+        preg_match_all('/:[A-Za-z_]+/', $text, $found);
+        preg_match_all('/：(?:'.implode('|', array_map(fn ($word) => substr($word, 1), $known)).')(?![A-Za-z_])/u', $text, $fullWidth);
+        $unknown = array_unique([...array_diff($found[0], $known), ...$fullWidth[0]]);
+        if ($unknown) return implode(', ', $unknown).' can\'t be filled in. Use only '.implode(', ', $known).'.';
+        $missing = array_diff(config('payment-reminders.required_placeholders'), $found[0]);
+
+        return $missing ? implode(' and ', $missing).' must stay in the message, so the tenant knows what they owe.' : null;
     }
 
     public function saveTemplates(User $account, array $data): void

@@ -9,17 +9,26 @@
     $money = fn (int $cents) => 'RM '.number_format($cents / 100, 2);
     $currentStage = $filters['stage'] ?? null;
     $search = trim($filters['search'] ?? '');
+    // After a refused save, open the window again on the message with the problem, with the typed text kept.
+    $templateError = collect($errors->keys())->first(fn ($key) => str_starts_with($key, 'templates.'));
+    [, $openStage, $openLanguage] = $templateError ? explode('.', $templateError) : [null, array_key_first($stages), array_key_first($languages)];
+    $templates = $settings['templates'];
+    foreach (old('templates', []) as $key => $texts) {
+        foreach ($texts as $code => $text) $templates[$key][$code] = (string) $text;
+    }
     $cards = ['' => ['All overdue', $summary['all']]] + collect($stages)->map(fn ($stage, $key) => [$stage['label'], $summary[$key]])->all();
 @endphp
 <x-app-layout>
     <div class="py-12 bg-gray-50 min-h-screen font-sans text-slate-900"
         x-data="paymentReminders(@js([
             'preselected' => $canSend ? $rows->where('preselected', true)->pluck('lease_id')->values() : [],
-            'sendable' => $canSend ? $rows->where('can_send', true)->pluck('lease_id')->values() : [],
-            'stages' => array_keys($stages),
-            'templates' => $settings['templates'],
+            'sendable' => $canSend ? $rows->where('can_remind', true)->pluck('lease_id')->values() : [],
+            'stage' => $openStage,
+            'language' => $openLanguage,
+            'templates' => $templates,
             'standardTemplates' => config('payment-reminders.templates'),
-            'urls' => ['drafts' => route('admin.payment-reminders.drafts'), 'send' => route('admin.payment-reminders.send')],
+            'urls' => ['drafts' => route('admin.payment-reminders.drafts'), 'send' => route('admin.payment-reminders.send'),
+                'whatsapp' => route('admin.payment-reminders.whatsapp')],
             'csrf' => csrf_token(),
         ]))">
         <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
@@ -28,7 +37,7 @@
                     <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Payment Reminders</h1>
                     <p class="mt-2 text-sm text-gray-500">Tenants with invoices past their due date, longest overdue first. You review every reminder before it is sent.</p>
                 </div>
-                @if ($canSend)
+                @if ($canEditTemplates)
                     <x-form.secondary-button @click="$dispatch('open-modal', 'reminder-templates')">Edit Templates</x-form.secondary-button>
                 @endif
             </div>
@@ -80,7 +89,7 @@
                                 <tr class="align-top hover:!bg-indigo-50">
                                     @if ($canSend)
                                         <td class="py-4 ps-6">
-                                            <x-form.checkbox value="{{ $row->lease_id }}" x-model="selected" :disabled="!$row->can_send"
+                                            <x-form.checkbox value="{{ $row->lease_id }}" x-model="selected" :disabled="!$row->can_remind"
                                                 aria-label="Remind {{ $row->tenant }}, {{ $row->place }}" />
                                         </td>
                                     @endif
@@ -98,8 +107,8 @@
                                             @if ($row->refund_open)
                                                 <span class="rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs font-semibold uppercase text-gray-800">Checked out, refund open</span>
                                             @endif
-                                            @unless ($row->can_send)
-                                                <span class="rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs font-semibold uppercase text-gray-800">Notifications off</span>
+                                            @unless ($row->app)
+                                                <span class="rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs font-semibold uppercase text-gray-800">{{ $row->whatsapp ? 'WhatsApp only' : 'Can\'t be reached' }}</span>
                                             @endunless
                                         </div>
                                     </td>
@@ -122,6 +131,7 @@
                                             <button type="button" class="font-medium text-indigo-600 hover:text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                                 @click="openHistory(@js(route('admin.payment-reminders.history', $row->lease)), @js($row->tenant))">{{ $row->last_reminder->created_at->format('d/m/Y') }}</button>
                                             <div class="text-xs text-gray-500">by {{ $row->last_reminder->sender?->name ?? 'Deleted user' }}</div>
+                                            <div class="text-xs text-gray-500">{{ $row->last_reminder->channel_label }}</div>
                                         @else
                                             <span class="text-gray-400">Never</span>
                                         @endif
@@ -148,9 +158,9 @@
                 <div class="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-4">
                     <div>
                         <h2 class="text-lg font-black text-slate-800">Review Reminders</h2>
-                        <p class="mt-1 text-sm text-gray-500">Each tenant gets this in the Anysio app, with a phone or browser alert if they turned it on. You can edit any message.</p>
+                        <p class="mt-1 text-sm text-gray-500"><b>Send Reminders</b> goes to the tenants' Anysio app. <b>Open WhatsApp</b> opens a chat with the message filled in, and you press send there. You can edit any message.</p>
                     </div>
-                    <button type="button" class="text-2xl leading-none text-gray-400 hover:text-gray-600" aria-label="Close" :disabled="sending" @click="$dispatch('close')">&times;</button>
+                    <button type="button" class="text-2xl leading-none text-gray-400 hover:text-gray-600" aria-label="Close" :disabled="sending" @click="closeReview()">&times;</button>
                 </div>
                 <div class="max-h-[60vh] space-y-6 overflow-y-auto px-6 py-4">
                     <template x-for="draft in drafts" :key="draft.lease_id">
@@ -172,24 +182,33 @@
                                 @endforeach
                             </div>
                             <x-form.textarea rows="9" maxlength="2000" x-model="draft.message" x-bind:aria-label="`Message to ${draft.tenant}`" />
+                            <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-xs text-gray-500" aria-live="polite" x-text="draft.opened ? 'Opened in WhatsApp. Press send there. It will not be sent in the app too.'
+                                    : (!draft.app ? 'This tenant can\'t get it in the app. Use WhatsApp.' : (!draft.whatsapp ? 'No phone number on the tenant\'s record, so WhatsApp is not available.' : ''))"></p>
+                                <button type="button" x-show="draft.whatsapp" :disabled="draft.opening || sending || draft.message.trim() === ''" @click="openWhatsApp(draft)"
+                                    class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                                    x-text="draft.opened ? 'Open WhatsApp again' : 'Open WhatsApp'"></button>
+                            </div>
                         </section>
                     </template>
                 </div>
                 <div class="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
-                    <x-form.secondary-button x-bind:disabled="sending" @click="$dispatch('close')">Cancel</x-form.secondary-button>
+                    <x-form.secondary-button x-bind:disabled="sending" @click="closeReview()"><span x-text="openedAny ? 'Done' : 'Cancel'">Cancel</span></x-form.secondary-button>
                     <x-form.primary-button type="button" loading="sending" disabled-when="!canSubmit" @click="send()">
-                        Send <span class="mx-1" x-text="drafts.length"></span> <span x-text="drafts.length === 1 ? 'Reminder' : 'Reminders'"></span>
+                        Send <span class="mx-1" x-text="appDrafts.length"></span> <span x-text="appDrafts.length === 1 ? 'Reminder' : 'Reminders'"></span>
                     </x-form.primary-button>
                 </div>
             </x-modal>
+        @endif
 
+        @if ($canEditTemplates)
             {{-- The account's own wording --}}
-            <x-modal name="reminder-templates" max-width="2xl" :shake-on-backdrop="true" centered>
+            <x-modal name="reminder-templates" :show="$templateError !== null" max-width="2xl" :shake-on-backdrop="true" centered>
                 <x-form.form method="PUT" action="{{ route('admin.payment-reminders.templates') }}" :autofocus="false" :preserve-textarea-enter="true">
                     <div class="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-4">
                         <div>
                             <h2 class="text-lg font-black text-slate-800">Reminder Templates</h2>
-                            <p class="mt-1 text-sm text-gray-500">The wording each review starts from. The system fills in <b>:tenant</b>, <b>:place</b>, <b>:amount</b>, <b>:days</b>, <b>:invoices</b> and <b>:sender</b>.</p>
+                            <p class="mt-1 text-sm text-gray-500">The wording each review starts from. The system fills in <b>:tenant</b>, <b>:place</b>, <b>:amount</b>, <b>:days</b>, <b>:invoices</b> and <b>:sender</b>. Keep <b>:place</b> and <b>:amount</b> in every message.</p>
                         </div>
                         <button type="button" class="text-2xl leading-none text-gray-400 hover:text-gray-600" aria-label="Close" @click="$dispatch('close')">&times;</button>
                     </div>
@@ -215,6 +234,7 @@
                                 <div x-show="stage === @js($key) && language === @js($code)" x-cloak>
                                     <x-form.textarea rows="11" maxlength="1500" name="templates[{{ $key }}][{{ $code }}]"
                                         x-model="templates.{{ $key }}.{{ $code }}" aria-label="{{ $stage['label'] }}, {{ $label }}" />
+                                    <x-form.input-error :messages="$errors->get('templates.'.$key.'.'.$code)" class="mt-1" />
                                 </div>
                             @endforeach
                         @endforeach
@@ -223,7 +243,7 @@
                                 <x-form.input-label for="default-language" value="Language for new tenants" class="mb-1.5" />
                                 <select id="default-language" name="default_language" class="h-[38px] rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                     @foreach ($languages as $code => $label)
-                                        <option value="{{ $code }}" @selected($settings['default_language'] === $code)>{{ $label }}</option>
+                                        <option value="{{ $code }}" @selected(old('default_language', $settings['default_language']) === $code)>{{ $label }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -253,7 +273,7 @@
                                 :class="item.owing ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200'"
                                 x-text="item.owing ? `${item.owing} still owed` : 'Settled'"></span>
                         </div>
-                        <p class="mt-1 text-gray-500"><span x-text="item.amount"></span>, <span x-text="item.days"></span> day(s) overdue when sent</p>
+                        <p class="mt-1 text-gray-500"><span x-text="item.amount"></span>, <span x-text="item.days"></span> day(s) overdue at the time. <span x-text="item.channel"></span></p>
                         <p class="mt-3 whitespace-pre-wrap break-words text-gray-700" x-text="item.message"></p>
                     </article>
                 </template>

@@ -33,7 +33,7 @@ Step by step: [Invoices on a lease](handbook:staff/bill-a-lease), [Bill owners a
 
 ## Late payers
 
-**Billing → Payment Reminders** lists tenants with invoices past their due date, longest overdue first, with the total owed. Staff review a message for each tenant and send it to the tenant's Anysio notifications. Nothing is sent automatically, and every reminder is kept with who sent it. See [Remind tenants to pay](handbook:staff/remind-tenants-to-pay).
+**Billing → Payment Reminders** lists tenants with invoices past their due date, longest overdue first, with the total owed. Staff review a message for each tenant and send it to the tenant's Anysio notifications, or open it in WhatsApp and send it there. Nothing is sent automatically, and every reminder is kept with who sent it. The account's own wording, for each stage and language, is in **Edit Templates** on that page. See [Remind tenants to pay](handbook:staff/remind-tenants-to-pay).
 
 ## Corrections
 
@@ -75,4 +75,4 @@ The look of invoices and receipts comes from document templates. See [Manage doc
 
 ## Permissions
 
-The **Invoice** module has: tab, view invoice, view receipt, view payment proof, send payment reminder, void, and record payment (with edit or remove penalty and processing fee). **Fee types** has: view, create, edit, change status, delete, and one permission per category.
+The **Invoice** module has: tab, view invoice, view receipt, view payment proof, send payment reminder (with edit reminder templates), void, and record payment (with edit or remove penalty and processing fee). **Fee types** has: view, create, edit, change status, delete, and one permission per category.

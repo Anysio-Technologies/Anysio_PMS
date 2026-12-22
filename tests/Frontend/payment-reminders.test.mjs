@@ -2,23 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { paymentReminders, ulid } from '../../resources/js/payment-reminders.js';
 
-const draft = (id, language = 'en') => ({ lease_id: id, tenant: id, language, balance: 100, messages: { en: `en ${id}`, zh: `zh ${id}`, ms: `ms ${id}` } });
+const draft = (id, language = 'en') => ({ lease_id: id, tenant: id, language, balance: 100, app: true, whatsapp: true, messages: { en: `en ${id}`, zh: `zh ${id}`, ms: `ms ${id}` } });
 const setup = (responses = {}) => {
-    const calls = [], events = [], errors = [];
+    const calls = [], events = [], errors = [], tabs = [];
     let reloads = 0;
-    globalThis.window = { showErrorModal: message => errors.push(message), location: { reload: () => { reloads++; } } };
+    globalThis.window = { showErrorModal: message => errors.push(message), location: { reload: () => { reloads++; } },
+        open: () => { const tab = { location: {}, closed: false, close() { this.closed = true; } }; tabs.push(tab); return tab; } };
     globalThis.fetch = async (url, options) => {
         calls.push({ url, body: options.body && JSON.parse(options.body) });
         const { status = 200, ...data } = responses[url] ?? {};
         return { ok: status < 400, status, json: async () => data };
     };
     const state = Object.defineProperties({}, Object.getOwnPropertyDescriptors(paymentReminders({
-        preselected: ['a'], sendable: ['a', 'b'], stages: ['early'], csrf: 'token',
+        preselected: ['a'], sendable: ['a', 'b'], stage: 'early', language: 'en', csrf: 'token',
         templates: { early: { en: 'mine' } }, standardTemplates: { early: { en: 'standard' } },
-        urls: { drafts: '/drafts', send: '/send' },
+        urls: { drafts: '/drafts', send: '/send', whatsapp: '/whatsapp' },
     })));
     state.$dispatch = (name, detail) => events.push([name, detail]);
-    return { state, calls, events, errors, reloads: () => reloads };
+    return { state, calls, events, errors, tabs, reloads: () => reloads };
 };
 
 test('reviewing loads drafts and sends nothing', async () => {
@@ -67,6 +68,39 @@ test('a retry after a failure keeps the same batch', async () => {
     const batches = calls.filter(call => call.url === '/send').map(call => call.body.batch_id);
     assert.equal(batches.length, 2);
     assert.equal(batches[0], batches[1]);
+});
+
+test('WhatsApp opens the edited message and leaves that tenant out of the app send', async () => {
+    const { state, calls, tabs, reloads } = setup({ '/drafts': { drafts: [draft('a'), draft('b')] }, '/whatsapp': { url: 'https://wa.me/60123456789?text=x' } });
+    state.toggleAll();
+    await state.review();
+    state.drafts[0].message = 'edited';
+    await state.openWhatsApp(state.drafts[0]);
+    const { batch_id, ...sent } = calls.at(-1).body;
+    assert.deepEqual(sent, { lease_id: 'a', language: 'en', balance: 100, message: 'edited' });
+    assert.equal(tabs[0].location.href, 'https://wa.me/60123456789?text=x');
+    assert.equal(tabs[0].opener, null);
+    assert.deepEqual(state.appDrafts.map(item => item.lease_id), ['b']);
+    await state.send();
+    assert.deepEqual(calls.at(-1).body.reminders.map(item => item.lease_id), ['b']);
+    assert.equal(calls.at(-1).body.batch_id, batch_id);
+    assert.equal(reloads(), 1);
+});
+
+test('a refused WhatsApp closes the empty tab; closing after an opened one reloads the list', async () => {
+    const responses = { '/drafts': { drafts: [{ ...draft('a'), app: false }] }, '/whatsapp': { status: 422, message: 'Changed.' } };
+    const { state, tabs, errors, events, reloads } = setup(responses);
+    await state.review();
+    assert.equal(state.canSubmit, false);
+    await state.openWhatsApp(state.drafts[0]);
+    assert.equal(tabs[0].closed, true);
+    assert.deepEqual(errors, ['Changed.']);
+    state.closeReview();
+    assert.deepEqual(events.at(-1), ['close-modal', 'review-reminders']);
+    responses['/whatsapp'] = { url: 'https://wa.me/1' };
+    await state.openWhatsApp(state.drafts[0]);
+    state.closeReview();
+    assert.equal(reloads(), 1);
 });
 
 test('an empty message blocks sending and removing everyone closes the review', async () => {

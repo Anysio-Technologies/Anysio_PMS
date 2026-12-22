@@ -4,11 +4,15 @@
  * Payment reminders (Billing -> Payment Reminders). A manager reviews every message before it is sent.
  * The wording is only a starting point: each account can save its own in Edit Templates.
  *
- * Words the system fills in: :tenant, :place, :amount, :days, :invoices, :sender.
+ * The words listed in "placeholders" are filled in by the system. An account's own wording is refused when it has a
+ * mistyped one, or leaves out one of the required ones.
  */
 return [
     // Tenants reminded within this many days start unticked, so nobody is chased twice by accident.
     'recent_days' => 7,
+
+    'placeholders' => [':tenant', ':place', ':amount', ':days', ':invoices', ':sender'],
+    'required_placeholders' => [':place', ':amount'],
 
     'languages' => ['en' => 'English', 'zh' => '中文', 'ms' => 'Bahasa Melayu'],
     'default_language' => 'en',

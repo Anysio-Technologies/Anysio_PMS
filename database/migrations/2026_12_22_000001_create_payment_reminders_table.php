@@ -6,11 +6,12 @@ use Illuminate\Support\Facades\{DB, Schema};
 
 /**
  * Payment reminders a manager reviewed and sent to a tenant: what was said, by whom, and what was owed then.
- * Accounts that can see invoices may send them; staff get it only when their manager ticks it in the staff role.
+ * Accounts that can see invoices may send them and set their own wording; staff get either only when their manager
+ * ticks it in the staff role.
  */
 return new class extends Migration
 {
-    private const PERMISSION = 'invoice.send payment reminder';
+    private const PERMISSIONS = ['invoice.send payment reminder', 'invoice.edit reminder templates'];
 
     public function up(): void
     {
@@ -40,8 +41,9 @@ return new class extends Migration
             ->select(['id', 'account_permissions'])->chunkById(200, function ($users) {
                 foreach ($users as $user) {
                     $grants = json_decode($user->account_permissions ?? '[]', true) ?: [];
-                    if (!in_array('invoice.tab', $grants, true) || in_array(self::PERMISSION, $grants, true)) continue;
-                    DB::table('users')->where('id', $user->id)->update(['account_permissions' => json_encode([...$grants, self::PERMISSION])]);
+                    $updated = array_values(array_unique([...$grants, ...self::PERMISSIONS]));
+                    if (!in_array('invoice.tab', $grants, true) || $updated === $grants) continue;
+                    DB::table('users')->where('id', $user->id)->update(['account_permissions' => json_encode($updated)]);
                 }
             });
     }

@@ -2,13 +2,15 @@
 export function paymentReminders(config) {
     return {
         selected: [...config.preselected], sendable: config.sendable,
-        drafts: [], batchId: null,
+        drafts: [], batchId: null, openedAny: false,
         loadingDrafts: false, sending: false,
         history: [], historyFor: null, loadingHistory: false,
-        stage: config.stages[0], language: 'en', templates: JSON.parse(JSON.stringify(config.templates)),
+        stage: config.stage, language: config.language, templates: JSON.parse(JSON.stringify(config.templates)),
 
         get allSelected() { return this.sendable.length > 0 && this.sendable.every(id => this.selected.includes(id)); },
-        get canSubmit() { return this.drafts.length > 0 && this.drafts.every(draft => draft.message.trim() !== ''); },
+        // Sent in the app by the Send button: not the tenants already opened in WhatsApp, nor those the app can't reach.
+        get appDrafts() { return this.drafts.filter(draft => draft.app && !draft.opened); },
+        get canSubmit() { return this.appDrafts.length > 0 && this.appDrafts.every(draft => draft.message.trim() !== ''); },
         toggleAll() { this.selected = this.allSelected ? [] : [...this.sendable]; },
 
         async review() {
@@ -17,7 +19,7 @@ export function paymentReminders(config) {
             try {
                 const data = await this.request(config.urls.drafts, { lease_ids: this.selected });
                 if (!data.drafts.length) throw new Error('These tenants no longer owe anything overdue. Refresh the page to see the latest list.');
-                this.drafts = data.drafts.map(draft => ({ ...draft, message: draft.messages[draft.language] }));
+                this.drafts = data.drafts.map(draft => ({ ...draft, message: draft.messages[draft.language], opened: false, opening: false }));
                 // One ID per review: sending the same review twice can never remind a tenant twice.
                 this.batchId = ulid();
                 this.$dispatch('open-modal', 'review-reminders');
@@ -37,7 +39,31 @@ export function paymentReminders(config) {
         remove(draft) {
             this.drafts = this.drafts.filter(item => item !== draft);
             this.selected = this.selected.filter(id => id !== draft.lease_id);
-            if (!this.drafts.length) this.$dispatch('close-modal', 'review-reminders');
+            if (!this.drafts.length) this.closeReview();
+        },
+        closeReview() {
+            // Reminders opened in WhatsApp are already recorded: reload to show them in the list.
+            if (this.openedAny) window.location.reload();
+            else this.$dispatch('close-modal', 'review-reminders');
+        },
+        async openWhatsApp(draft) {
+            if (draft.opening || this.sending || draft.message.trim() === '') return;
+            draft.opening = true;
+            // Open the tab inside the click, or the browser blocks it as a pop-up. The address follows once the server agrees.
+            const tab = window.open('', '_blank');
+            if (tab) tab.opener = null;
+            try {
+                const { lease_id, language, balance, message } = draft;
+                const { url } = await this.request(config.urls.whatsapp, { batch_id: this.batchId, lease_id, language, balance, message });
+                draft.opened = this.openedAny = true;
+                if (tab) tab.location.href = url;
+                else window.location.href = url;
+            } catch (error) {
+                tab?.close();
+                window.showErrorModal(error.message, 'WhatsApp not opened');
+            } finally {
+                draft.opening = false;
+            }
         },
         async send() {
             if (this.sending || !this.canSubmit) return;
@@ -45,7 +71,7 @@ export function paymentReminders(config) {
             try {
                 await this.request(config.urls.send, {
                     batch_id: this.batchId,
-                    reminders: this.drafts.map(({ lease_id, language, balance, message }) => ({ lease_id, language, balance, message })),
+                    reminders: this.appDrafts.map(({ lease_id, language, balance, message }) => ({ lease_id, language, balance, message })),
                 });
                 // The page reloads with the result message and the new "last reminded" dates.
                 window.location.reload();
