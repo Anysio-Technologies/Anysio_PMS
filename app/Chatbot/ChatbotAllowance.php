@@ -2,7 +2,7 @@
 
 namespace App\Chatbot;
 
-use Anysio\Chatbot\Contracts\ToolAllowance;
+use Anysio\Chatbot\Contracts\{ReportsToolUsage, ToolAllowance};
 use Anysio\Chatbot\Events\QuestionAnswered;
 use App\Models\{Owners, Setting, Tenants, User};
 use Illuminate\Support\Collection;
@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * A company is an agent admin or owner admin account: their staff, owners and tenants share its allowance.
  * Platform admins and their staff have everything, without a limit.
  */
-class ChatbotAllowance implements ToolAllowance
+class ChatbotAllowance implements ReportsToolUsage, ToolAllowance
 {
     public const DEFAULT = 300;
 
@@ -58,6 +58,25 @@ class ChatbotAllowance implements ToolAllowance
                 ? "Looking up records and reading photos in the chat is used up for this month. It works again from {$again}."
                 : "This company's {$limit} lookups, photos and form fills for this month are used up. They start again on {$again}. The Anysio platform admin can raise the number.";
         });
+    }
+
+    /**
+     * The ring in the chat: how many the company used this month. For an Agent company and its staff; tenants and
+     * owners use the same number but do not see it, it is the company's subscription.
+     */
+    public function usage(int|string|null $userId): ?array
+    {
+        $user = $userId === null ? null : User::find($userId);
+        if (!$user || in_array($user->role, [User::ROLE_TENANT, User::ROLE_OWNER], true)) return null;
+
+        $company = $this->companyOf($user);
+        if ($company === null || $this->planOf($company) !== self::AGENT) return null;
+
+        return [
+            'used' => $this->used($company),
+            'limit' => $this->limitOf($company),
+            'resets' => now()->startOfMonth()->addMonth()->toDateString(),
+        ];
     }
 
     /** Counts a question that used a tool or read a photo. */

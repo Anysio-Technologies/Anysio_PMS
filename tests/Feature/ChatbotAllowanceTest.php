@@ -215,6 +215,20 @@ class ChatbotAllowanceTest extends TestCase
         $this->assertFalse(config('chatbot.images.enabled'));
     }
 
+    public function test_the_ring_shows_an_agent_company_and_its_staff_what_is_used(): void
+    {
+        $allowance = $this->app->make(ChatbotAllowance::class);
+        $this->ask('tom');
+        $this->ask('ann');
+
+        $expected = ['used' => 2, 'limit' => 300, 'resets' => '2027-01-01'];
+        $this->assertSame($expected, $allowance->usage('acme'));
+        $this->assertSame($expected, $allowance->usage('ann'));
+        foreach (['tom' => 'tenant', 'olga' => 'owner', 'admin' => 'no limit', 'desk' => 'no limit', 'beta' => 'Basic', null => 'nobody'] as $user => $why) {
+            $this->assertNull($allowance->usage($user ?: null), $why);
+        }
+    }
+
     public function test_a_broken_count_never_stops_the_chatbot(): void
     {
         Schema::drop('chatbot_usages');

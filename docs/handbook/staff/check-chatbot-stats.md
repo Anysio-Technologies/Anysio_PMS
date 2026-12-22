@@ -9,6 +9,7 @@ summary: See what people ask the Anysio Assistant, which questions it could not 
 sections:
   - read-the-numbers: admin.chatbot-stats.index
   - open-a-question: admin.chatbot-stats.show
+  - decide-what-to-build-next: admin.chatbot-requests.index
 ---
 
 Only the super admin can open **Chatbot Stats**. It shows how people use the [Anysio Assistant](handbook:staff/ask-the-assistant).
@@ -38,3 +39,12 @@ The assistant reads new and changed chapters only after the developer runs `php 
 2. You see the full answer, who asked, the records it looked up, the chapters it used and the **Tokens used**.
 
 A dash under **Tokens** means the number was not recorded. Questions are deleted after 90 days.
+
+## Decide what to build next
+
+1. Open **Administration → Chatbot Requests**.
+2. If there are new questions, click **Group them**. The AI puts questions that ask for the same thing together.
+3. Each line shows what people wanted, how often, how many companies asked, and what it would take. Click a line to read the questions.
+4. Choose a **Decision**, such as **Build next** or **Will not build**, and click **Save**.
+
+This is only a list for you. Nothing is built or switched on by itself.
