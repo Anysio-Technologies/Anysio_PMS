@@ -48,7 +48,7 @@ A check that fails is marked **!** in red. If the receipt shows a different amou
 
 ## Pay from the wallet
 
-If the payer has wallet credit, **Tenant Wallet Available** shows the balance. Tick **Apply Wallet** to use it. The window shows how much wallet is used and the balance left.
+If the payer has wallet credit, **Wallet Available** shows the balance. Tick **Apply Wallet** to use it. The window shows how much wallet is used and the balance left.
 
 ## More than the balance
 

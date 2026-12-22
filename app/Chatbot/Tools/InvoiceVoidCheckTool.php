@@ -34,7 +34,7 @@ class InvoiceVoidCheckTool implements Tool
     public function run(array $input, array $context): array|string
     {
         $invoice = $this->records->invoice($input, $context);
-        if (!$invoice) return ChatbotRecords::DENIED;
+        if (!$invoice) return ChatbotRecords::refusal(ChatbotRecords::DENIED);
 
         $status = strtolower((string) $invoice->status);
         if ($status === Invoice::STATUS_VOID) {

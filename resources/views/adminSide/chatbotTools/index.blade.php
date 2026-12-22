@@ -98,6 +98,7 @@
             ['Fill in a form', 'The assistant opens the page and fills in what the user said, after the user presses Start. It never saves: the user checks and saves.', collect($tools)->where('group', 'form')],
             ['Look up records', 'The assistant reads records the user may already see and explains them. It cannot change anything.', collect($tools)->where('group', 'lookup')],
             ['Read photos', 'The assistant looks at the photo first, then answers. Each photo question counts as one of the monthly allowance.', collect($tools)->where('group', 'photo')],
+            ['When the chat is opened', 'Shown before anything is asked. It is read from the records, without the AI, so it costs nothing.', collect($tools)->where('group', 'today')],
         ] as [$heading, $note, $group])
             <section class="mt-6 rounded-xl border border-gray-100 bg-white shadow-sm">
                 <div class="border-b border-gray-100 px-5 py-4">
@@ -111,16 +112,20 @@
                                 <h3 class="font-semibold text-slate-900">{{ $tool['label'] }}</h3>
                                 <p class="mt-1 text-sm text-slate-700">{{ $tool['does'] }}</p>
                                 <dl class="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[7rem_1fr]">
-                                    <dt class="text-gray-500">Try asking</dt>
-                                    <dd class="text-slate-700">&ldquo;{{ $tool['example'] }}&rdquo;</dd>
+                                    @if ($tool['example'])
+                                        <dt class="text-gray-500">Try asking</dt>
+                                        <dd class="text-slate-700">&ldquo;{{ $tool['example'] }}&rdquo;</dd>
+                                    @endif
                                     @if ($tool['fills'])
                                         <dt class="text-gray-500">Fills in</dt>
                                         <dd class="text-slate-700">{{ implode(', ', $tool['fills']) }}</dd>
                                     @endif
                                     <dt class="text-gray-500">Who can use it</dt>
                                     <dd class="text-slate-700">{{ $tool['who'] }}</dd>
-                                    <dt class="text-gray-500">Last 30 days</dt>
-                                    <dd class="text-slate-700">Used {{ $used[$tool['name']] ?? 0 }} {{ \Illuminate\Support\Str::plural('time', $used[$tool['name']] ?? 0) }}</dd>
+                                    @if ($tool['group'] !== 'today')
+                                        <dt class="text-gray-500">Last 30 days</dt>
+                                        <dd class="text-slate-700">Used {{ $used[$tool['name']] ?? 0 }} {{ \Illuminate\Support\Str::plural('time', $used[$tool['name']] ?? 0) }}</dd>
+                                    @endif
                                 </dl>
                             </div>
                             <form method="POST" action="{{ route('admin.chatbot-tools.update', $tool['name']) }}" class="flex shrink-0 items-center gap-2"

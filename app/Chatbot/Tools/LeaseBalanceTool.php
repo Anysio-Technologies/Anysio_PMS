@@ -28,8 +28,8 @@ class LeaseBalanceTool implements ShowsCards
     public function run(array $input, array $context): array|string
     {
         $lease = $this->records->lease($input, $context);
-        if (!$lease) return ChatbotRecords::DENIED;
-        if (!$this->records->maySeeInvoices()) return ChatbotRecords::NO_INVOICE_ACCESS;
+        if (!$lease) return ChatbotRecords::refusal(ChatbotRecords::DENIED);
+        if (!$this->records->maySeeInvoices()) return ChatbotRecords::refusal(ChatbotRecords::NO_INVOICE_ACCESS);
 
         $open = $this->records->invoices()->where('lease_id', $lease->id)
             ->whereIn('status', [Invoice::STATUS_UNPAID, Invoice::STATUS_PARTIAL, Invoice::STATUS_OVERDUE])

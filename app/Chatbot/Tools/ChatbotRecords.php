@@ -20,11 +20,30 @@ class ChatbotRecords
     public const NO_INVOICE_ACCESS = 'This user may not see invoices, so what is owed is unknown to them. Say they do not have '
         .'permission to view invoices and should ask their manager. Do not say that nothing is owed.';
 
+    public const NO_LEASE_ACCESS = 'This user may not see leases. Say they do not have permission to view leases and should ask '
+        .'their manager. Do not say that there are none.';
+
     /** False for users who may open a lease but not its invoices: an empty invoice list then proves nothing. */
     public function maySeeInvoices(): bool
     {
         return Gate::allows('super-admin') || Gate::allows('is-tenant')
             || (Gate::denies('is-owner') && Gate::allows('invoice.tab'));
+    }
+
+    private const OWNER = 'The chat does not look up records for owners. In their own menu, My Properties shows their places, which are '
+        .'vacant and who rents them, and My Invoices shows their invoices. Tell them to look there. Do not mention a permission or a manager.';
+
+    /** What to say instead of a list to a user who may not see it. */
+    public static function refusal(string $forStaff): string
+    {
+        return Gate::allows('is-owner') && Gate::denies('super-admin') ? self::OWNER : $forStaff;
+    }
+
+    /** False for users who may not open leases: an empty list then proves nothing. */
+    public function maySeeLeases(): bool
+    {
+        return Gate::allows('super-admin') || Gate::allows('is-tenant')
+            || (Gate::denies('is-owner') && Gate::allows('leases.show'));
     }
 
     public function leases(): Builder
@@ -35,7 +54,7 @@ class ChatbotRecords
         if (Gate::allows('is-tenant')) {
             return Lease::query()->whereHas('tenant', fn ($tenant) => $tenant->where('user_id', $user->getKey()));
         }
-        if (Gate::allows('is-owner') || Gate::denies('leases.show')) return Lease::query()->whereRaw('1 = 0');
+        if (!$this->maySeeLeases()) return Lease::query()->whereRaw('1 = 0');
 
         return Invoice::statementLeases(Auth::id(), get_effective_user()?->id, false);
     }

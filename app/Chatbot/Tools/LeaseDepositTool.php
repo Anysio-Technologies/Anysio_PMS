@@ -34,7 +34,7 @@ class LeaseDepositTool implements Tool
     public function run(array $input, array $context): array|string
     {
         $lease = $this->records->lease($input, $context);
-        if (!$lease) return ChatbotRecords::DENIED;
+        if (!$lease) return ChatbotRecords::refusal(ChatbotRecords::DENIED);
 
         $terms = ChatbotRecords::withEarlierTerms($lease);
         $termIds = array_map(fn ($term) => (string) $term->id, $terms);

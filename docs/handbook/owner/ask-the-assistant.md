@@ -14,7 +14,7 @@ The **Anysio Assistant** is a chat box that answers questions about using Anysio
 
 1. Click the round **chat button** at the bottom right of the page.
 2. Type your question, such as "Where do I see my invoices?", and click **Send**. You can ask in English, Chinese or another language.
-3. Read the answer, and ask a follow-up question if you need more. The chat starts again when you open another page.
+3. Read the answer, and ask a follow-up question if you need more. The chat stays when you open another page. It is cleared when you click **New chat** or close the browser tab.
 
 Click **x** to close the chat box.
 

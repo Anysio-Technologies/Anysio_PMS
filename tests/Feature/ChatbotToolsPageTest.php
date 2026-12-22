@@ -54,7 +54,7 @@ class ChatbotToolsPageTest extends TestCase
 
     public function test_every_tool_is_on_until_it_is_switched_off(): void
     {
-        $this->assertSame(array_values(array_diff(array_keys(ChatbotTools::labels()), [ChatbotTools::PHOTOS])), $this->registered());
+        $this->assertSame(array_values(array_diff(array_keys(ChatbotTools::labels()), [ChatbotTools::PHOTOS, ChatbotTools::TODAY])), $this->registered());
     }
 
     public function test_every_tool_file_is_on_the_page(): void
@@ -63,7 +63,8 @@ class ChatbotToolsPageTest extends TestCase
 
         $this->assertEqualsCanonicalizing($files, array_keys(ChatbotTools::ALL));
         foreach (app(ChatbotTools::class)->describe() as $tool) {
-            foreach (['label', 'does', 'example', 'who'] as $text) $this->assertNotEmpty($tool[$text]);
+            // The list at the opening is not asked for, so it has no example.
+            foreach (['label', 'does', 'who', ...($tool['group'] === 'today' ? [] : ['example'])] as $text) $this->assertNotEmpty($tool[$text]);
         }
     }
 

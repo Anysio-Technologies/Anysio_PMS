@@ -12,7 +12,7 @@ use InvalidArgumentException;
 /**
  * Every tool the chatbot has in PMS, in one list: adding a class here gives it to the chatbot and shows
  * it on Administration > Chatbot Tools. A tool that is switched off there is not given to the chatbot
- * at all, so the AI cannot use it. Reading photos is not a tool of the AI, but has its switch on the same page.
+ * at all, so the AI cannot use it. Reading photos and the list at the opening are not tools of the AI, but have their switch on the same page.
  */
 class ChatbotTools
 {
@@ -25,6 +25,16 @@ class ChatbotTools
         'does' => 'Reads a photo the user sends, such as a receipt, a bill or an error message, and answers about it. The photo is not saved. When this is off, the photo button is gone from the chat.',
         'example' => 'Which invoice is this receipt for? (with a photo)',
         'who' => 'Everyone who can use the assistant',
+    ];
+
+    /** The list shown when the chat is opened, see ChatbotToday. */
+    public const TODAY = 'today_list';
+
+    private const TODAY_TEXT = [
+        'label' => "Today's list",
+        'does' => 'When staff open the chat, it lists late invoices, leases that have ended and leases that end in the next 60 days. A click on a line shows the records. The AI is not used and it does not count as one of the monthly number.',
+        'example' => '',
+        'who' => 'Staff on the Agent plan, only what they may see. Not tenants and owners.',
     ];
 
     /** What people read on the page. "who" describes the check in the tool itself; keep the two together. */
@@ -57,7 +67,7 @@ class ChatbotTools
             'label' => 'Who still owes money',
             'does' => 'Counts the unpaid invoices of all leases, adds them up and shows the ones that are due longest.',
             'example' => 'Who still owes rent?',
-            'who' => 'Staff who may open leases and invoices, for their own account. Tenants see only their own.',
+            'who' => 'Staff who may open invoices, for their own account. Tenants see only their own.',
         ],
         EndingLeasesTool::class => [
             'label' => 'Leases that end soon',
@@ -87,7 +97,7 @@ class ChatbotTools
         return array_values(array_filter(array_keys(self::ALL), fn (string $class) => !in_array(app($class)->name(), $off, true)));
     }
 
-    /** @return array<string, array{name: string, label: string, does: string, example: string, who: string, fills: list<string>, group: 'form'|'lookup'|'photo', on: bool}> By tool name. */
+    /** @return array<string, array{name: string, label: string, does: string, example: string, who: string, fills: list<string>, group: 'form'|'lookup'|'photo'|'today', on: bool}> By tool name. */
     public function describe(): array
     {
         $off = $this->off();
@@ -102,6 +112,7 @@ class ChatbotTools
             ];
         }
         $tools[self::PHOTOS] = self::PHOTOS_TEXT + ['name' => self::PHOTOS, 'group' => 'photo', 'fills' => [], 'on' => !in_array(self::PHOTOS, $off, true)];
+        $tools[self::TODAY] = self::TODAY_TEXT + ['name' => self::TODAY, 'group' => 'today', 'fills' => [], 'on' => !in_array(self::TODAY, $off, true)];
 
         return $tools;
     }
@@ -112,7 +123,7 @@ class ChatbotTools
         config(['chatbot.images.enabled' => $inPlan && config('chatbot.images.allowed') && !in_array(self::PHOTOS, $this->off(), true)]);
     }
 
-    /** @return array<string, string> Name => label, of the tools and of reading photos. */
+    /** @return array<string, string> Name => label, of the tools, of reading photos and of the list at the opening. */
     public static function labels(): array
     {
         $labels = [];
@@ -120,7 +131,12 @@ class ChatbotTools
             $labels[app($class)->name()] = $text['label'];
         }
 
-        return $labels + [self::PHOTOS => self::PHOTOS_TEXT['label']];
+        return $labels + [self::PHOTOS => self::PHOTOS_TEXT['label'], self::TODAY => self::TODAY_TEXT['label']];
+    }
+
+    public function isOn(string $name): bool
+    {
+        return !in_array($name, $this->off(), true);
     }
 
     /** Switches a tool on or off for everyone. */

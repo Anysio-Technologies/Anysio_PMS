@@ -73,7 +73,7 @@ Deductions can only be changed while the refund is a draft. Final charges after 
 4. After approval, invoices on this lease can't be added or voided. **Revoke Approval** (with a reason) reopens it.
 5. Pay the tenant from your bank. Then choose the **Refund Bank Account**, enter the **Payment Reference** and click **Proceed to Refund**.
 
-When the refund is complete the window shows **Refund Completed**. Check-out does not create work orders. Raise repairs in **Maintenance** as described above.
+When the refund is complete the window shows **Refund Completed**. Paying the refund does not create work orders. Add damage with **+ Add Charge** before the refund is approved, as described above, or raise the repair in **Maintenance** later.
 
 Recording the refund in Anysio does not transfer the money. Make the bank transfer yourself.
 

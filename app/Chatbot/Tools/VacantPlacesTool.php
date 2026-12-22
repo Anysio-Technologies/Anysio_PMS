@@ -37,7 +37,7 @@ class VacantPlacesTool implements ShowsCards
     public function run(array $input, array $context): array|string
     {
         if (Gate::denies('super-admin') && (Gate::allows('is-tenant') || Gate::allows('is-owner') || Gate::denies('property.tab'))) {
-            return 'This user may not see the list of properties. Say so and do not guess.';
+            return ChatbotRecords::refusal('This user may not see the list of properties. Say so and do not guess.');
         }
 
         $manager = get_effective_user();

@@ -194,7 +194,7 @@
   {
     "question": "What is show road numbers on leases?",
     "expect_sources": [
-      "handbook:staff/show-road-numbers-on-leases"
+      "handbook:staff/show-road-numbers"
     ]
   },
   {

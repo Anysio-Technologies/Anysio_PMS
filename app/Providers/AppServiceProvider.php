@@ -36,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
         });
         // Lookups and form fills per company and month (local, see app/Chatbot/ChatbotAllowance.php).
         $this->app->bind(\Anysio\Chatbot\Contracts\ToolAllowance::class, \App\Chatbot\ChatbotAllowance::class);
+        // What staff see when they open the chat (local, see app/Chatbot/ChatbotToday.php).
+        $this->app->bind(\Anysio\Chatbot\Contracts\ShowsToday::class, \App\Chatbot\ChatbotToday::class);
         // Remembers place managers and their display setting for one request.
         $this->app->scoped(\App\Services\LeasableDisplayService::class);
     }

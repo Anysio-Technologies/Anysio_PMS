@@ -120,15 +120,20 @@ class ChatbotAllowance implements ReportsToolUsage, ToolAllowance
      */
     public function openFor(?User $user): bool
     {
-        // A problem here must not break the page: the user then gets Basic.
-        $plan = rescue(function () use ($user) {
+        $plan = $this->planFor($user);
+        app(ChatbotTools::class)->applyPhotoSwitch($plan === self::AGENT);
+
+        return $plan !== self::OFF;
+    }
+
+    /** The plan of this user's company; platform admins have Agent. A problem here must not break the page: the user then gets Basic. */
+    public function planFor(?User $user): string
+    {
+        return rescue(function () use ($user) {
             $company = $user ? $this->companyOf($user) : null;
 
             return $company === null ? self::AGENT : $this->planOf($company);
         }, self::BASIC);
-        app(ChatbotTools::class)->applyPhotoSwitch($plan === self::AGENT);
-
-        return $plan !== self::OFF;
     }
 
     public function planOf(string $company): string
