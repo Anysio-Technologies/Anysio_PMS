@@ -7,10 +7,10 @@
     $owner = $invoice->isOwnerInvoice() ? $invoice->user : $invoice->lease?->tenant?->user;
     $payment = [
         'id' => $invoice->id, 'invoiceNo' => $invoice->invoice_no, 'dueDate' => $invoice->due_date?->toDateString(),
-        'totalAmount' => number_format($invoice->amount_balance / 100, 2), 'invoiceTotal' => number_format($invoice->total_amount / 100, 2),
-        'previouslyPaid' => number_format($invoice->amount_paid / 100, 2),
+        'totalAmount' => number_format($invoice->amount_balance / 100, 2), 'invoiceTotal' => \App\Support\Money::amount($invoice->total_amount),
+        'previouslyPaid' => \App\Support\Money::amount($invoice->amount_paid),
         'invoiceItems' => $invoice->items->map(fn ($item) => ['id' => $item->id, 'name' => $item->feeType?->name ?? 'Item',
-            'description' => $item->description, 'amount' => number_format($item->amount / 100, 2)])->values()->all(),
+            'description' => $item->description, 'amount' => \App\Support\Money::amount($item->amount)])->values()->all(),
         'walletBalance' => number_format((int) ($owner?->wallet?->balance ?? 0) / 100, 2),
         'actionUrl' => route('admin.invoices.payment', $invoice->id),
     ];

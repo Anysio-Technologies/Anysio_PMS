@@ -41,6 +41,8 @@ A shared source meter is split between tenants and vacant spaces by equal shares
 
 An issued water invoice is corrected from its charge: the invoice is voided and replaced, and any payment goes to the payer's wallet. Wrong physical readings are fixed with a meter event, so history stays intact.
 
+A reading lower than the last one is billed as a credit, shown in brackets, and the credit goes to the payer's wallet. A replaced meter, or one that went past its highest number, needs a meter event instead.
+
 ## Permissions
 
 Utilities has its own permissions: tab, enter readings, manage meters, reading history, generate invoices, manage charges, correct invoices, tariff tab and edit tariffs.

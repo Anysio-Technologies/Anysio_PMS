@@ -109,7 +109,7 @@ class InvoiceTableService
                 'original_invoice' => $original ? [
                     'id' => $original->id, 'invoice_no' => $original->invoice_no,
                     'label' => 'Original invoice',
-                    'amount' => number_format($original->total_amount / 100, 2),
+                    'amount' => \App\Support\Money::amount($original->total_amount),
                     'status' => strtolower($original->status),
                     'document_url' => $canInvoice && $original->documentTemplate
                         ? route('admin.invoices.document-data', $original) : null,
@@ -135,9 +135,11 @@ class InvoiceTableService
                 'period' => $invoice->period?->format('m/Y') ?? '—',
                 'due_date' => $invoice->due_date?->toDateString(),
                 'due_date_formatted' => $invoice->due_date?->format('d/m/Y') ?? '—',
-                'total_amount' => number_format($invoice->total_amount / 100, 2),
-                'amount_paid' => number_format($invoice->amount_paid / 100, 2),
-                'amount_balance' => number_format($invoice->amount_balance / 100, 2),
+                'total_amount' => \App\Support\Money::amount($invoice->total_amount),
+                // Below zero: a credit that went to the payer's wallet.
+                'is_credit' => $invoice->total_amount < 0,
+                'amount_paid' => \App\Support\Money::amount($invoice->amount_paid),
+                'amount_balance' => \App\Support\Money::amount($invoice->amount_balance),
                 'status' => strtolower($invoice->status), 'remarks' => $invoice->remarks ?? '—',
                 'document_template_id' => $canInvoice ? $invoice->document_template_id : null,
                 'template_title' => $canInvoice ? $invoice->documentTemplate?->title : null,

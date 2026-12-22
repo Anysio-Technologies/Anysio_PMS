@@ -2,7 +2,7 @@
     @php
         $snapshot = $reading->calculation_details ?? [];
         [$from, $to] = \App\Services\UtilityAllocationService::interval($reading);
-        $money = fn ($cents) => 'RM '.\App\Services\UtilityDecimal::format((int) $cents, 2);
+        $money = fn ($cents) => \App\Support\Money::rm((int) $cents);
         $shared = $reading->utilityService->billing_scope === 'shared';
         $issued = $reading->invoice_item_id || $reading->allocations->contains(fn ($a) => $a->invoice_item_id);
         $oldShares = json_decode(old('allocations', '[]'), true);
@@ -43,7 +43,7 @@
                         <div><x-form.input-label value="To" /><x-form.date-input id="allocation-to" name="" x-bind:id="'allocation-to-' + index" x-model="row.to_date" /></div>
                         <div x-show="['occupants','percentage'].includes(method) || (method === 'submeter' && !row.lease_id)"><x-form.input-label value="Occupants / percentage / vacancy usage" /><x-form.text-input type="number" step="0.000001" min="0" x-model="row.weight" /></div>
                         <div x-show="method === 'submeter' && row.lease_id"><x-form.input-label value="Connected submeter reading" /><x-form.input-select x-effect="if (selectedValues[0] !== row.submeter_reading_id) selectedValues = [row.submeter_reading_id]" @change="if ($event.detail) row.submeter_reading_id = $event.detail.value || ''" :options="[''=>'Select a reading'] + $submeterOptions" /></div>
-                        <div x-show="method === 'manual'"><x-form.input-label value="Amount (RM)" /><x-form.text-input type="number" step="0.01" min="0" x-model="row.amount" /></div>
+                        <div x-show="method === 'manual'"><x-form.input-label value="Amount (RM)" /><x-form.text-input type="number" step="0.01" :min="$reading->amount < 0 ? null : 0" x-model="row.amount" /></div>
                         <p x-text="result ? money(result[index]) : 'Complete allocation details'"></p><x-form.secondary-button class="text-red-600" @click="rows.splice(index, 1)">Remove share</x-form.secondary-button>
                     </div></template>
                     <x-form.input-label for="allocation-reason" value="Allocation reason / contractual basis" /><x-form.text-input id="allocation-reason" name="reason" :value="old('reason')" required minlength="5" />
@@ -74,13 +74,14 @@
                 <x-form.form :action="route('admin.utilities.corrections.store', $reading)" :autofocus="false" class="space-y-3">
                     <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
                     @if($shared || $allocations->isNotEmpty())<x-form.input-label value="Issued share" /><x-form.input-select name="allocation_id" :value="old('allocation_id')" :options="$allocations->whereNotNull('invoice_item_id')->mapWithKeys(fn ($a) => [$a->id => ($a->lease?->tenant?->user?->name ?? 'Owner').' - '.$money($a->amount)])->all()" />@endif
-                    <x-form.input-label value="Corrected final amount (RM)" /><x-form.text-input type="number" name="amount" :value="old('amount')" min="0" step="0.01" required />
+                    <x-form.input-label value="Corrected final amount (RM)" /><x-form.text-input type="number" name="amount" :value="old('amount')" step="0.01" required />
                     <x-form.input-label value="Correction reason and calculation evidence" /><x-form.text-input name="reason" :value="old('reason')" required minlength="5" />
                     <div class="flex justify-end"><x-form.primary-button loading="loading">Preview Correction</x-form.primary-button></div>
                 </x-form.form>
                 @if($proposal)
                     <div class="border rounded-lg p-4 space-y-3"><h3 class="font-semibold">Correction Preview</h3><p>{{ $proposal->originalItem->invoice->invoice_no }}: {{ $money($proposal->original_snapshot['amount']) }} → {{ $money($proposal->replacement_snapshot['final_amount']) }} (difference {{ $money($proposal->difference) }})</p><p>{{ $proposal->reason }}</p>
-                        <p>The original invoice has {{ $money($proposal->originalItem->invoice->amount_paid) }} paid. Voiding credits that payment to the payer's wallet (tenant or owner). The replacement follows your existing automatic wallet setting.</p>
+                        @if($proposal->originalItem->invoice->amount_paid < 0)<p>The original invoice put a credit of {{ \App\Support\Money::rm(-$proposal->originalItem->invoice->amount_paid) }} into the payer's wallet. Voiding takes it back out before the replacement is issued.</p>
+                        @else<p>The original invoice has {{ $money($proposal->originalItem->invoice->amount_paid) }} paid. Voiding credits that payment to the payer's wallet (tenant or owner). The replacement follows your existing automatic wallet setting.</p>@endif
                         <x-form.form :action="route('admin.utilities.corrections.confirm', [$reading, $proposal])" :autofocus="false" class="space-y-3">
                             <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
                             <label class="flex gap-2"><x-form.checkbox name="acknowledge_void" value="1" required />Void the current invoice and issue this replacement.</label>

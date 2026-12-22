@@ -319,7 +319,7 @@ class InvoiceStatementTest extends TestCase
             'wallet_credit:credit' => ['Wallet credited RM200.00', 'text-slate-800'],
             'payment:partial' => ['Applied RM123.45', 'text-slate-800'],
             'payment:wallet-paid' => ['Applied RM300.00', 'text-slate-800'],
-            'payment:negative' => ['Applied RM-1.23', 'text-slate-800'],
+            'payment:negative' => ['Applied RM(1.23)', 'text-slate-800'],
             'payment:zero' => ['Applied RM0.00', 'text-slate-800'],
             'wallet_other:zero' => ['Wallet movement RM0.00', 'text-slate-800'],
         ] as $id => [$amount, $class]) {

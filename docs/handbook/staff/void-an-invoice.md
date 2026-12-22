@@ -23,9 +23,12 @@ The invoice stays in the list as **VOID**, crossed out, so the history is kept.
 
 If any of the invoice was paid, that amount goes back to the payer's wallet. It can pay other invoices or be refunded at checkout.
 
+A credit invoice, with its total in brackets such as **RM (11.00)**, put money into the payer's wallet. Voiding it takes that money back out.
+
 ## When you can't void
 
 - An invoice that is already void.
+- A credit invoice whose credit is no longer in the wallet, because it was already used. Create a manual invoice for the difference instead.
 - An invoice on a lease whose refund is approved. Revoke the approval first. See [Check out a tenant](handbook:staff/check-out-a-tenant).
 
 To fix a utility invoice, use the correction on the utility charge instead. See [Generate water invoices](handbook:staff/generate-water-invoices).

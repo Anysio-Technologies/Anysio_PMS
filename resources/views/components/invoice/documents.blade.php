@@ -6,7 +6,7 @@
     $invoiceItems = $invoice->items->map(fn ($item) => [
         'name' => $item->feeType?->name ?? 'Item',
         'description' => $item->description,
-        'amount' => number_format(($item->amount ?? 0) / 100, 2),
+        'amount' => \App\Support\Money::amount($item->amount),
     ]);
     $invoiceVariables = app(\App\Services\InvoiceService::class)->getInvoiceVariables($invoice);
     $receipts = $invoice->transactions->filter(fn ($receipt) => $receipt->documentTemplate);

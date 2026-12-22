@@ -97,7 +97,7 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm">
                             <div class="space-y-1">
                                 <div class="text-gray-900 font-semibold">Total: <span class="font-normal" x-text="'RM ' + invoice.total_amount"></span></div>
-                                <div class="text-emerald-600 font-medium text-xs">Paid: <span x-text="'RM ' + invoice.amount_paid"></span></div>
+                                <div class="text-emerald-600 font-medium text-xs"><span x-text="invoice.is_credit ? 'To wallet:' : 'Paid:'"></span> <span x-text="'RM ' + (invoice.is_credit ? invoice.amount_paid.replace(/[()]/g, '') : invoice.amount_paid)"></span></div>
                                 <div class="text-red-600 font-medium text-xs">Balance: <span x-text="'RM ' + invoice.amount_balance"></span></div>
                             </div>
                         </td>

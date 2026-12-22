@@ -172,7 +172,7 @@ class InvoiceController extends Controller
             'content' => $invoice->documentTemplate->html_template,
             'variables' => $this->invoiceService->getInvoiceVariables($invoice),
             'items' => $invoice->items->map(fn ($item) => ['name' => $item->feeType?->name ?? 'Item',
-                'description' => $item->description, 'amount' => number_format($item->amount / 100, 2)])]);
+                'description' => $item->description, 'amount' => \App\Support\Money::amount($item->amount)])]);
     }
 
     public function receiptData(Invoice $invoice, Transaction $transaction)
@@ -187,7 +187,7 @@ class InvoiceController extends Controller
             'content' => $transaction->documentTemplate->html_template,
             'variables' => $this->invoiceService->getInvoiceVariables($invoice),
             'items' => $invoice->items->map(fn ($item) => ['name' => $item->feeType?->name ?? 'Item',
-                'description' => $item->description, 'amount' => number_format($item->amount / 100, 2)]),
+                'description' => $item->description, 'amount' => \App\Support\Money::amount($item->amount)]),
             'extra' => ['receiptNo' => $transaction->receipt_no,
                 'paymentDate' => $transaction->payment_date ? \Carbon\Carbon::parse($transaction->payment_date)->format('d/m/Y') : $transaction->created_at?->format('d/m/Y'),
                 'paidAmount' => number_format($transaction->amount_paid / 100, 2),

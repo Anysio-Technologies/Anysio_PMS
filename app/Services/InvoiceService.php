@@ -6,6 +6,7 @@ use App\Models\{Invoice, Lease, FeeType, User, DocumentTemplate, Tenants, Wallet
 use Carbon\Carbon;
 use Illuminate\Support\Facades\{DB, Log, Auth};
 use Illuminate\Support\HtmlString;
+use App\Support\Money;
 
 class InvoiceService
 {
@@ -105,7 +106,7 @@ class InvoiceService
                     : 'Current invoice status: '.($event->source_type ?? 'Not recorded'),
                 'payment_method' => $event->payment_method,
                 'amount_cents' => $event->amount === null ? null : (int) $event->amount,
-                'amount' => $displayAmount === null ? 'Not recorded' : $verb.' RM'.number_format(($walletEvent ? abs($displayAmount) : $displayAmount) / 100, 2),
+                'amount' => $displayAmount === null ? 'Not recorded' : $verb.' RM'.Money::amount($walletEvent ? abs($displayAmount) : $displayAmount),
                 'amount_class' => 'text-slate-800',
                 'description' => filled($event->description) ? $event->description : null,
                 'invoice_remarks' => $event->event_kind !== 'invoice' && filled($invoice?->remarks) ? $invoice->remarks : null,
@@ -225,6 +226,29 @@ class InvoiceService
             });
         }
         return $summary;
+    }
+
+    /**
+     * Settles a new invoice with nothing to collect. A total below zero (a water credit) goes to the payer's wallet,
+     * and the invoice is Paid with that credit as its paid amount, so it is never chased, penalised or paid.
+     */
+    public function settleCreditInvoice(Invoice $invoice): bool
+    {
+        if ($invoice->total_amount > 0) return false;
+        return DB::transaction(function () use ($invoice) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            // Settled once only: running this again must not credit the wallet twice.
+            if ($invoice->status === Invoice::STATUS_PAID && $invoice->amount_paid === $invoice->total_amount && $invoice->amount_balance === 0) return true;
+            if ($invoice->total_amount < 0) {
+                $payerId = $invoice->payerUserId();
+                if (!$payerId) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['invoices' => 'The credit on '.$invoice->invoice_no.' has no tenant or owner wallet to go to.']);
+                }
+                $this->walletService->credit($payerId, -$invoice->total_amount, 'invoice_credit', $invoice->id, 'Credit from invoice '.$invoice->invoice_no);
+            }
+            $invoice->update(['amount_paid' => $invoice->total_amount, 'amount_balance' => 0, 'status' => Invoice::STATUS_PAID]);
+            return true;
+        });
     }
 
     public function mergeWalletPaymentSummary(?array $combined, array $summary): array
@@ -359,6 +383,16 @@ class InvoiceService
                     $this->walletService->credit($userId, $amountInCents, 'refund', $invoice->id,
                         "Refund from voided invoice #{$invoice->invoice_no}: {$reason}");
                 }
+            }
+
+            // A credit invoice put money into the wallet, so voiding takes it back out.
+            if ($amountInCents < 0 && ($userId = $invoice->payerUserId())) {
+                if ((int) $this->walletService->getBalance($userId) < -$amountInCents) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => 'The RM '.number_format(-$amountInCents / 100, 2)
+                        .' credit from this invoice is no longer in the wallet, so it cannot be voided. Create a manual invoice for the difference instead.']);
+                }
+                $this->walletService->debit($userId, -$amountInCents, 'invoice_credit_reversal', $invoice->id,
+                    "Credit taken back from voided invoice #{$invoice->invoice_no}: {$reason}");
             }
 
             // 2. Void the invoice
@@ -734,9 +768,9 @@ class InvoiceService
             'invoice_duedate' => $dueDate,
             'invoice_status'  => strtoupper($invoice->status),
             'remarks'         => $invoice->remarks ?? '—',
-            'total_amount'    => number_format($invoice->total_amount / 100, 2),
-            'amount_paid'     => number_format($invoice->amount_paid / 100, 2),
-            'amount_balance'  => number_format($invoice->amount_balance / 100, 2),
+            'total_amount'    => Money::amount($invoice->total_amount),
+            'amount_paid'     => Money::amount($invoice->amount_paid),
+            'amount_balance'  => Money::amount($invoice->amount_balance),
 
             'tenant_name'           => $tenantName,
             'user_name'             => $tenantName,
@@ -817,7 +851,7 @@ class InvoiceService
             return [
                 'name' => $subItem->feeType?->name ?? 'Item',
                 'description' => $subItem->description,
-                'amount' => number_format(($subItem->amount ?? 0) / 100, 2),
+                'amount' => Money::amount($subItem->amount),
                 'category' => $subItem->feeType?->category ?? '—',
             ];
         });
@@ -825,7 +859,7 @@ class InvoiceService
         if ($invoiceItems->isEmpty() && $invoice->description) {
             $invoiceItems->push([
                 'description' => $invoice->feeType?->name ?? 'Invoice Charge',
-                'amount' => number_format(($invoice->total_amount ?? 0) / 100, 2),
+                'amount' => Money::amount($invoice->total_amount),
                 'category' => '—',
             ]);
         }
