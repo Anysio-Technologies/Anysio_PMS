@@ -76,3 +76,10 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** A charge can now have a different price for some properties, for example a management fee of RM 50.00 per unit but RM 45.50 in two of your properties. Click **Add Property Price** in the charge and choose one or more properties. **Day** is now **Generate On**, which also has **Last day**, and the new **Invoice For** sets whether the invoice is for the **Same month** or the **Next month**. A line under each charge shows the next date and month. Each fee type is now billed once a month for a place, so changing the day does not bill the same month twice. Also fixed: two charges for the same kind of place, such as a management fee and a sinking fund for units, can now be saved together.
 - **Before picture:** images/update-6/owner-auto-invoices-before.png
 - **After picture:** images/update-6/owner-auto-invoices-after.png
+
+### 9. Payment Reminders: see who is behind and remind them
+- **Category:** Invoice
+- **Type:** New
+- **Page or module:** Payment Reminders
+- **Show to:** Management User
+- **Details:** **Billing** has a new page, **Payment Reminders**. It lists every tenant with an invoice past its due date, the most days late first, with what they owe and when they were last reminded. Tick the tenants, click **Review Reminders** to check or change each message in English, Chinese or Malay, then send. Tenants get it in their Anysio notifications. Nothing is sent until you press send. Tenants you reminded in the last 7 days, or who uploaded a payment slip you have not checked, start unticked. Save your own wording in **Edit Templates**. Staff need the new **send payment reminder** permission in their role to send.

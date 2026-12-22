@@ -17,10 +17,10 @@ class NavigationMenuTest extends TestCase
         return [
             'manager' => [
                 ['dashboard.tab', 'property.tab', 'tenant.tab', 'owner.tab', 'staff.tab', 'leases.tab', 'invoice.tab', 'utilities.tab', 'service-request-tickets', 'maintenance.tab', 'maintenance.view', 'read-handbook'],
-                ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Service Requests', 'Maintenance', 'Handbook'],
+                ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Payment Reminders', 'Utilities', 'Service Requests', 'Maintenance', 'Handbook'],
                 ['People', 'Billing', 'Operations'],
             ],
-            'platform admin' => [['super-admin', 'read-handbook'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Users', 'Packages', 'Audit Log', 'Handbook Chapters', 'Release Notes', 'Handbook'], ['People', 'Billing', 'Administration']],
+            'platform admin' => [['super-admin', 'read-handbook'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Payment Reminders', 'Utilities', 'Users', 'Packages', 'Audit Log', 'Handbook Chapters', 'Release Notes', 'Handbook'], ['People', 'Billing', 'Administration']],
             'restricted staff' => [['staff.tab', 'utilities.tab', 'read-handbook'], ['Staff', 'Utilities', 'Handbook'], ['People', 'Billing']],
             'maintenance without view' => [['maintenance.tab', 'read-handbook'], ['Handbook'], []],
             'maintenance only' => [['maintenance.tab', 'maintenance.view', 'read-handbook'], ['Maintenance', 'Handbook'], ['Operations']],

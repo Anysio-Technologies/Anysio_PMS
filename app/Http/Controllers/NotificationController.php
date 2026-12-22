@@ -42,6 +42,8 @@ class NotificationController extends Controller
             $data['url'] = route($tenant ? 'tenants.leases.show' : 'admin.leases.show', ['lease' => $data['id']], false);
         } elseif (in_array($notification->type, ['invoice_received', 'invoice_generated'], true) && !empty($data['id'])) {
             $data['url'] = $tenant ? route('tenants.invoices.index', [], false) : route('admin.invoices.show', ['invoice' => $data['id']], false);
+        } elseif ($notification->type === 'payment_reminder') {
+            $data['url'] = route('tenants.invoices.index', [], false);
         }
         return $data;
     }

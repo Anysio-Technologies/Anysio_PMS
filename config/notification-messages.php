@@ -68,5 +68,11 @@ return [
             'title' => 'Anysio - Invoice generated',
             'body' => 'Invoice :name has been generated. Open Anysio to review it.',
         ],
+        // The full reviewed message stays in the app; amounts never appear on a lock screen.
+        'payment_reminder' => [
+            'in_app' => ['title' => 'Payment reminder: :name', 'details' => ':message'],
+            'title' => 'Anysio - Payment reminder',
+            'body' => 'You have a payment reminder for :name. Open Anysio to read it.',
+        ],
     ],
 ];

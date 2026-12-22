@@ -30,6 +30,10 @@ Each invoice shows its items, due date, total, what you have paid and what is le
 
 Pay your property manager in the usual way, such as a bank transfer. Once they record your payment, the invoice status changes and a receipt appears. A late payment penalty may be added if you pay after the date shown in your reminder.
 
+## Payment reminders
+
+If an invoice is past its due date, your property manager may send you a payment reminder. Open the bell at the top to read it. Click it to see your invoices. If you have already paid, send your property manager your payment slip.
+
 ## Invoice and receipt documents
 
 Click the invoice number to open the invoice. Click a receipt number to open the receipt for a payment. You can print or save them from there.

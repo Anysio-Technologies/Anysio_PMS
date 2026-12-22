@@ -113,10 +113,11 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 
 | Permission | When ON | When OFF |
 |---|---|---|
-| tab | **Billing → Invoices**, the account statement and the Invoices card on property pages | All three are hidden and blocked |
+| tab | **Billing → Invoices**, **Billing → Payment Reminders** (to look), the account statement and the Invoices card on property pages | All are hidden and blocked |
 | view invoice | Invoice documents open, also from water readings | The document link is hidden and blocked |
 | view receipt | Receipts open | The receipt link is hidden and blocked |
 | view payment proof | Payment slips tenants uploaded open | The slip link is hidden and blocked |
+| send payment reminder | Review and send reminders to tenants, and edit the templates (needs **tab** too) | The list can only be read, with no tick boxes or **Edit Templates** |
 | void | **Void** an invoice | Hidden and refused |
 | record payment | **Record Payment**, also from the Dashboard | Hidden and refused |
 | ↳ edit penalty | The late penalty can be changed while recording a payment | The penalty is read-only |
