@@ -958,7 +958,7 @@ class LeaseController extends Controller
         $this->authorizeLeaseAccess($lease);
 
         $invoices = $leaseService->cancelBlockingInvoices($lease);
-        $money = fn ($cents) => number_format(((int) $cents) / 100, 2);
+        $money = fn ($cents) => \App\Support\Money::amount((int) $cents);
 
         return response()->json([
             'invoices' => $invoices->map(fn ($invoice) => [

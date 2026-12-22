@@ -73,7 +73,7 @@
                                     <td class="px-6 py-4 text-sm tabular-nums text-slate-900">{{ $utility->prev_reading !== null ? number_format((float) $utility->prev_reading, 3) : '—' }}</td>
                                     <td class="px-6 py-4 text-sm tabular-nums text-slate-900">{{ $utility->curr_reading !== null ? number_format((float) $utility->curr_reading, 3) : '—' }}</td>
                                     <td class="px-6 py-4 text-sm tabular-nums text-slate-900">{{ $utility->prev_reading !== null && $utility->curr_reading !== null ? number_format((float) ($utility->consumption ?? ($utility->curr_reading - $utility->prev_reading)), 3) : '—' }}</td>
-                                    <td class="px-6 py-4 text-sm font-semibold tabular-nums text-indigo-600">{{ $utility->amount !== null ? 'RM '.number_format($utility->amount / 100, 2) : '—' }}<x-utilities.invoice-status :record="$utility" /></td>
+                                    <td class="px-6 py-4 text-sm font-semibold tabular-nums text-indigo-600">{{ $utility->amount !== null ? \App\Support\Money::rm($utility->amount) : '—' }}<x-utilities.invoice-status :record="$utility" /></td>
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <div class="text-sm text-slate-900">{{ $utility->created_at?->format('d/m/Y H:i') ?? '—' }}</div>
                                         <div class="mt-1 text-xs text-gray-400">Updated: {{ $utility->updated_at?->format('d/m/Y H:i') ?? '—' }}</div>

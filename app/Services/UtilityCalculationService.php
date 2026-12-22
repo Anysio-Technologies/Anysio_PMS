@@ -25,13 +25,14 @@ class UtilityCalculationService
             }
             return UtilityDecimal::format(UtilityDecimal::add($closing - $previous, $current - $opening), 3);
         }
-        if ($current < $previous) throw ValidationException::withMessages(['readings' => 'Current reading cannot be lower than previous reading without a recorded meter event.']);
+        // Lower than the previous reading: negative usage, billed as a credit.
         return UtilityDecimal::format($current - $previous, 3);
     }
 
     public function calculate(array $definition, ?string $usage, array $options = []): array
     {
         $method = $definition['calculation'];
+        $credit = false;
         $result = ['method' => $method, 'usage' => $usage, 'blocks' => [], 'adjustments' => [],
             'minimum_charge' => $definition['minimum_charge'] ?? '0', 'minimum_applied' => false,
             'rounding' => 'half_up_once_at_total', 'amount' => null];
@@ -41,7 +42,10 @@ class UtilityCalculationService
             $total = UtilityDecimal::product(UtilityDecimal::scaled($amount, 2), 10000000);
         } else {
             if ($usage === null) return $result;
-            $used = UtilityDecimal::scaled($usage, 3); $total = 0; $lower = 0;
+            // Negative usage is priced like the same positive usage, then turned into a credit.
+            $signedUsage = UtilityDecimal::scaled($usage, 3, true);
+            $credit = $signedUsage < 0; $sign = $credit ? -1 : 1;
+            $used = abs($signedUsage); $total = 0; $lower = 0;
             $tiers = $definition['tiers'] ?? [];
             if (!$tiers || !in_array($method, ['blocks', 'flat', 'whole_usage'], true)) {
                 throw ValidationException::withMessages(['tariff' => 'The tariff has no valid rate schedule.']);
@@ -56,23 +60,25 @@ class UtilityCalculationService
                 $rate = UtilityDecimal::scaled($tier['rate'], 6);
                 $charge = UtilityDecimal::product($quantity, $rate);
                 $total = UtilityDecimal::add($total, $charge);
-                if ($quantity > 0) $result['blocks'][] = ['quantity' => UtilityDecimal::format($quantity, 3),
-                    'rate' => UtilityDecimal::format($rate, 6), 'amount_nano_rm' => (string) $charge,
-                    'amount' => UtilityDecimal::cents($charge)];
+                if ($quantity > 0) $result['blocks'][] = ['quantity' => UtilityDecimal::format($sign * $quantity, 3),
+                    'rate' => UtilityDecimal::format($rate, 6), 'amount_nano_rm' => (string) ($sign * $charge),
+                    'amount' => UtilityDecimal::cents($sign * $charge)];
                 if ($method !== 'blocks' && $used <= $upper) break;
                 $lower = $upper;
             }
             foreach (['capacity_rate', 'network_rate'] as $field) {
                 $total = UtilityDecimal::add($total, UtilityDecimal::product($used, UtilityDecimal::scaled($definition[$field] ?? '0', 6)));
             }
+            $total *= $sign;
             $waiver = $definition['fixed_waiver_up_to'] ?? null;
-            if ($waiver === null || $waiver === '' || $used > UtilityDecimal::scaled($waiver, 3)) {
+            if ($waiver === null || $waiver === '' || $signedUsage > UtilityDecimal::scaled($waiver, 3)) {
                 $total = UtilityDecimal::add($total, UtilityDecimal::product(1000, UtilityDecimal::scaled($definition['fixed_charge'] ?? '0', 6)));
             }
         }
         $policy = $definition['minimum_policy'] ?? ($method === 'blocks' || $method === 'whole_usage' ? 'monthly' : 'none');
         $minimum = UtilityDecimal::product(1000, UtilityDecimal::scaled($definition['minimum_charge'] ?? '0', 6));
-        if (($policy === 'monthly' || ($policy === 'positive_usage' && $usage !== null && UtilityDecimal::scaled($usage, 3) > 0)) && $total < $minimum) {
+        // The minimum charge would wipe out a credit, so it is not applied to negative usage.
+        if (!$credit && ($policy === 'monthly' || ($policy === 'positive_usage' && $usage !== null && UtilityDecimal::scaled($usage, 3) > 0)) && $total < $minimum) {
             $total = $minimum; $result['minimum_applied'] = true;
         }
         $cents = UtilityDecimal::cents($total);
@@ -82,7 +88,7 @@ class UtilityCalculationService
             $cents = UtilityDecimal::add($cents, $amount);
             $result['adjustments'][] = ['reason' => $adjustment['reason'], 'amount' => $amount];
         }
-        if ($cents < 0 || $cents > 2147483647) throw ValidationException::withMessages(['amount' => 'The final charge must be within the supported non-negative range.']);
+        if (($cents < 0 && !$credit) || abs($cents) > 2147483647) throw ValidationException::withMessages(['amount' => 'The final charge is outside the supported range. Only a reading lower than the previous one can make it negative.']);
         $result['amount'] = $cents;
         return $result;
     }

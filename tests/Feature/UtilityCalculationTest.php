@@ -38,13 +38,31 @@ class UtilityCalculationTest extends TestCase
         $this->assertSame('8.500', $calculator->consumption('120', '3.5', ['type' => 'replacement', 'old_closing' => '125', 'new_opening' => '0']));
         $this->assertSame('5.000', $calculator->consumption('998', '3', ['type' => 'rollover', 'capacity' => '1000']));
         $this->assertNull($calculator->consumption(null, '0'));
-        foreach ([fn () => $calculator->consumption('10', '9'), fn () => UtilityDecimal::scaled('1e3', 3),
+        foreach ([fn () => UtilityDecimal::scaled('1e3', 3),
             fn () => $calculator->consumption('998', '999', ['type' => 'rollover', 'capacity' => '1000']),
             fn () => $calculator->consumption('120', '3', ['type' => 'reset', 'old_closing' => '119', 'new_opening' => '0']),
             fn () => UtilityDecimal::product(PHP_INT_MAX, 2)] as $invalid) {
             try { $invalid(); $this->fail('Invalid calculation accepted.'); }
             catch (ValidationException $e) { $this->assertNotEmpty($e->errors()); }
         }
+    }
+
+    public function test_lower_reading_is_priced_like_the_same_positive_usage_as_a_credit(): void
+    {
+        $calculator = new UtilityCalculationService;
+        $flat = ['calculation' => 'flat', 'minimum_policy' => 'monthly', 'minimum_charge' => '7.50', 'tiers' => [['limit' => null, 'rate' => '1.1']]];
+        $this->assertSame('-10.000', $usage = $calculator->consumption('100', '90'));
+        $result = $calculator->calculate($flat, $usage);
+        $this->assertSame([-1100, false, '-10.000'], [$result['amount'], $result['minimum_applied'], $result['blocks'][0]['quantity']]);
+        $this->assertSame(-2580, $calculator->calculate($this->sample(), '-30')['amount']); // 20 x 0.75 + 10 x 1.08
+        $this->assertSame(-1, $calculator->calculate(['tiers' => [['limit' => null, 'rate' => '5']], 'minimum_policy' => 'none'] + $flat, '-0.001')['amount']);
+        // A fixed monthly charge is still owed; one that is waived for low usage stays waived.
+        $this->assertSame(-600, $calculator->calculate($flat + ['fixed_charge' => '5'], $usage)['amount']);
+        $this->assertSame(-1100, $calculator->calculate($flat + ['fixed_charge' => '5', 'fixed_waiver_up_to' => '5'], $usage)['amount']);
+        $this->assertSame(['c' => -33, 'a' => -34, 'b' => -33], (new UtilityAllocationService)->distribute(-100, ['c' => 1, 'a' => 1, 'b' => 1]));
+        // An adjustment cannot turn an ordinary charge into a credit.
+        $this->expectException(ValidationException::class);
+        $calculator->calculate($flat, '1', ['adjustments' => [['reason' => 'Goodwill', 'amount' => '-50']]]);
     }
 
     public function test_largest_remainder_rounding_conserves_cents_and_breaks_ties_deterministically(): void

@@ -3,6 +3,7 @@ import { tariffCalculation, scaledDecimal, formatDecimal } from './utility-decim
 
 // Display conversion only; all charge arithmetic is performed with integer BigInt units.
 export function calculateUtilityTariff(profile, usage) {
+    if (Number(usage) < 0) return null; // The price preview is for ordinary usage, not credits.
     const result = tariffCalculation({ ...profile, minimum_policy: profile.minimum_policy ?? 'monthly' }, usage);
     return result ? result.amount / 100 : null;
 }

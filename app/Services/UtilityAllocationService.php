@@ -63,6 +63,8 @@ class UtilityAllocationService
 
     public function distribute(int $total, array $weights): array
     {
+        // A credit is shared exactly like a charge of the same size.
+        if ($total < 0) return array_map(fn ($amount) => -$amount, $this->distribute(-$total, $weights));
         $denominator = 0;
         foreach ($weights as $weight) $denominator = UtilityDecimal::add($denominator, $weight);
         if (!$weights || $denominator <= 0) throw ValidationException::withMessages(['allocations' => 'Allocation weights must have a positive total.']);
@@ -88,7 +90,7 @@ class UtilityAllocationService
             'rows' => ['required', 'array', 'min:1', 'max:2000'],
             'rows.*' => ['array:lease_id,weight,amount,submeter_reading_id,from_date,to_date'],
             'rows.*.lease_id' => ['present', 'nullable', 'ulid'], 'rows.*.weight' => ['nullable', 'numeric', 'gt:0', 'max:1000000000', 'decimal:0,6'],
-            'rows.*.amount' => ['nullable', 'numeric', 'between:0,21474836.47', 'decimal:0,2'],
+            'rows.*.amount' => ['nullable', 'numeric', 'between:-21474836.47,21474836.47', 'decimal:0,2'],
             'rows.*.submeter_reading_id' => ['nullable', 'ulid'], 'rows.*.from_date' => ['required', 'date_format:Y-m-d'],
             'rows.*.to_date' => ['required', 'date_format:Y-m-d'],
         ])->validate();
@@ -101,7 +103,7 @@ class UtilityAllocationService
                 throw ValidationException::withMessages(['allocations' => 'The source charge changed or was already invoiced. Reload and use corrections for issued invoices.']);
             }
             if ($reading->utilityService->billing_scope !== 'shared' || !$reading->prev_reading_date || !$reading->curr_reading_date
-                || $reading->amount === null || $reading->amount < 0 || !data_get($reading->calculation_details, 'tariff.billable', false)
+                || $reading->amount === null || !data_get($reading->calculation_details, 'tariff.billable', false)
                 || data_get($reading->calculation_details, 'schema_version') !== 2 || data_get($reading->calculation_details, 'final_amount') !== $reading->amount) {
                 throw ValidationException::withMessages(['allocations' => 'Save a valid shared source charge and its reading interval before allocating.']);
             }
@@ -148,9 +150,15 @@ class UtilityAllocationService
                             || UtilityAllocation::where('management_user_id', $manager->id)->whereNull('superseded_at')->where('utility_id', '!=', $reading->id)->where('snapshot->submeter_reading_id', $submeter->id)->exists()) {
                             throw ValidationException::withMessages(['allocations' => 'Choose unique, unbilled connected submeter readings matching each lease and date interval.']);
                         }
-                        $submeters[] = $submeter->id; $weight = UtilityDecimal::scaled($submeter->consumption, 3);
+                        $submeters[] = $submeter->id; $weight = UtilityDecimal::scaled($submeter->consumption, 3, true);
                     }
-                } elseif ($data['method'] === 'manual') $manual[$key] = UtilityDecimal::scaled($row['amount'] ?? '', 2);
+                } elseif ($data['method'] === 'manual') {
+                    $manual[$key] = UtilityDecimal::scaled($row['amount'] ?? '', 2, true);
+                    if ($reading->amount < 0 ? $manual[$key] > 0 : $manual[$key] < 0) {
+                        throw ValidationException::withMessages(['allocations' => $reading->amount < 0
+                            ? 'This meter has a credit, so every share must be zero or a minus amount.' : 'A share cannot be a minus amount.']);
+                    }
+                }
                 if ($data['method'] !== 'manual' && $weight <= 0) throw ValidationException::withMessages(['allocations' => 'Allocation weights must be positive.']);
                 $weights[$key] = $weight; $rows[$key] = $row;
             }
