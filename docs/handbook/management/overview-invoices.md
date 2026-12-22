@@ -6,7 +6,7 @@ area: Billing
 sort_order: 200
 status: published
 summary: Where invoices come from, how they are paid and corrected, and the settings behind them.
-routes: admin.invoices.*, admin.fee-types.*
+routes: admin.invoices.*, admin.payment-reminders.*, admin.fee-types.*
 ---
 
 Every charge in Anysio is an invoice. Staff follow up balances and record payments; the settings decide what is created automatically.
@@ -30,6 +30,10 @@ Step by step: [Invoices on a lease](handbook:staff/bill-a-lease), [Bill owners a
 - Tenants and owners each have a **wallet**. Overpayments and money from voided invoices go there.
 - **Auto-pay Invoices from User Wallet** (Settings → Payment) uses wallet credit to pay new invoices, and after an overpayment pays older unpaid invoices on the same lease, oldest first. Money held for a refund is protected.
 - **Pay Older Invoices First** (Settings → Invoice) picks, in the **Invoice Types Paid Oldest First** box, which invoice types are paid in date order (Rent, Deposit, One-time charges, Water bills, Manual invoices, Maintenance, Post-refund adjustments). A selected invoice cannot be paid while an older unpaid selected invoice on the same lease is still open; staff see "Earlier outstanding invoices must be settled first." Types not selected can be paid at any time. All are selected until you change it. For example, keep only **Rent** so rent is collected month by month while maintenance, deposit and water invoices are paid separately.
+
+## Late payers
+
+**Billing → Payment Reminders** lists tenants with invoices past their due date, longest overdue first, with the total owed. Staff review a message for each tenant and send it to the tenant's Anysio notifications, or open it in WhatsApp and send it there. Nothing is sent automatically, and every reminder is kept with who sent it. The account's own wording, for each stage and language, is in **Edit Templates** on that page. See [Remind tenants to pay](handbook:staff/remind-tenants-to-pay).
 
 ## Corrections
 
@@ -71,4 +75,4 @@ The look of invoices and receipts comes from document templates. See [Manage doc
 
 ## Permissions
 
-The **Invoice** module has: tab, view invoice, view receipt, view payment proof, void, and record payment (with edit or remove penalty and processing fee). **Fee types** has: view, create, edit, change status, delete, and one permission per category.
+The **Invoice** module has: tab, view invoice, view receipt, view payment proof, send payment reminder (with edit reminder templates), void, and record payment (with edit or remove penalty and processing fee). **Fee types** has: view, create, edit, change status, delete, and one permission per category.

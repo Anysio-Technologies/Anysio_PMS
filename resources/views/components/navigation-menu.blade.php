@@ -32,6 +32,7 @@
         $link('Leases', 'admin.leases.index', $canAny('leases.tab'), request()->routeIs('admin.leases.*', 'admin.document-templates.*')),
         $group('Billing', [
             $link('Invoices', 'admin.invoices.index', $canAny('invoice.tab'), request()->routeIs('admin.invoices.*')),
+            $link('Payment Reminders', 'admin.payment-reminders.index', $canAny('invoice.tab'), request()->routeIs('admin.payment-reminders.*')),
             $link('Utilities', 'admin.utilities.index', $canAny('utilities.tab') && !$can('is-tenant') && !$can('is-owner'), request()->routeIs('admin.utilities.*')),
         ]),
         $group('Operations', [
