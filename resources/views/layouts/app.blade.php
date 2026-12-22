@@ -565,7 +565,6 @@
 
 @php
     // Tell the chatbot which lease / invoice this page shows (a hint; its tools check access).
-    app(\App\Chatbot\ChatbotTools::class)->applyPhotoSwitch();
     $chatbotLease = request()->route('lease');
     $chatbotInvoice = request()->route('invoice');
     $chatbotContext = array_filter([
@@ -574,8 +573,8 @@
         'invoice_no' => is_object($chatbotInvoice) ? $chatbotInvoice->invoice_no : null,
     ]);
 @endphp
-{{-- A company can be switched off on Administration > Chatbot Tools. Token counts are for platform admins only. --}}
-@if (app(\App\Chatbot\ChatbotAllowance::class)->isOnFor(auth()->user()))
+{{-- Off, Basic or Agent per company: Administration > Chatbot Tools. Token counts are for platform admins only. --}}
+@if (app(\App\Chatbot\ChatbotAllowance::class)->openFor(auth()->user()))
 <x-chatbot.widget title="Anysio Assistant" :context="$chatbotContext" :show-tokens="\Illuminate\Support\Facades\Gate::allows('super-admin')" />
 @endif
 </body>

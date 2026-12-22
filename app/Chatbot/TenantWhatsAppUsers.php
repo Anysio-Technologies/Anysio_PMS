@@ -27,7 +27,7 @@ class TenantWhatsAppUsers implements WhatsAppUserResolver
 
         $user = $tenants->pluck('user')->unique('id')->count() === 1 ? $tenants->first()->user : null;
 
-        return $user && app(ChatbotAllowance::class)->isOnFor($user) ? $user : null;
+        return $user && app(ChatbotAllowance::class)->openFor($user) ? $user : null;
     }
 
     /** Digits with the country code: "012-345 6789" and "+60 12 345 6789" both become "60123456789". */

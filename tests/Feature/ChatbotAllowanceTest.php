@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use Anysio\Chatbot\Contracts\ToolAllowance;
 use Anysio\Chatbot\Events\QuestionAnswered;
 use App\Chatbot\ChatbotAllowance;
-use App\Http\Middleware\EnsureChatbotIsOn;
+use App\Http\Middleware\ApplyChatbotPlan;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -47,6 +47,7 @@ class ChatbotAllowanceTest extends TestCase
         DB::table('staff')->insert([['id' => 's1', 'user_id' => 'ann', 'user_mgnt_id' => 'm-acme'], ['id' => 's2', 'user_id' => 'desk', 'user_mgnt_id' => 'm-admin']]);
         DB::table('tenants')->insert(['id' => 't1', 'user_id' => 'tom', 'created_by' => 'acme']);
         DB::table('owners')->insert(['id' => 'o1', 'user_id' => 'olga', 'agent_id' => 'acme']);
+        app(ChatbotAllowance::class)->setPlan('acme', 'agent');
     }
 
     private function ask(string $user, array $tools = ['find_lease']): void
@@ -106,6 +107,7 @@ class ChatbotAllowanceTest extends TestCase
     public function test_used_up_stops_only_that_company_until_next_month(): void
     {
         app(ChatbotAllowance::class)->setMonthly(2);
+        app(ChatbotAllowance::class)->setPlan('beta', 'agent');
         $this->ask('ann');
         $this->assertNull($this->refusal('acme'));
         $this->ask('tom');
@@ -127,7 +129,7 @@ class ChatbotAllowanceTest extends TestCase
         $this->as(['super-admin'])->put(route('admin.chatbot-tools.allowance'), ['company' => 'acme', 'company_monthly' => 1000])->assertSessionHas('success');
         $this->put(route('admin.chatbot-tools.allowance'), ['monthly' => 200])->assertSessionHas('success');
         $this->assertSame([1000, 200], [$allowance->limitOf('acme'), $allowance->limitOf('beta')]);
-        $this->assertSame([['id' => 'acme', 'name' => 'Acme', 'used' => 0, 'limit' => 1000, 'own' => true, 'on' => true]], $allowance->companies()->all());
+        $this->assertSame(['id' => 'acme', 'name' => 'Acme', 'used' => 0, 'limit' => 1000, 'own' => true, 'plan' => 'agent'], $allowance->companies()->sole());
 
         $this->put(route('admin.chatbot-tools.allowance'), ['company' => 'acme', 'company_monthly' => '']);
         $this->assertSame(200, $allowance->limitOf('acme'));
@@ -137,50 +139,80 @@ class ChatbotAllowanceTest extends TestCase
     public function test_wrong_numbers_other_accounts_and_other_users_are_refused(): void
     {
         $url = route('admin.chatbot-tools.allowance');
+        $before = DB::table('settings')->pluck('value')->all();
         $this->as(['super-admin']);
         foreach (['', -1, 1.5, 'many', 100001] as $wrong) $this->put($url, ['monthly' => $wrong])->assertSessionHasErrors('monthly');
         $this->put($url, ['company' => 'tom', 'company_monthly' => 5])->assertSessionHasErrors('company');
         $this->put($url, ['company' => '', 'company_monthly' => 5])->assertSessionHasErrors('company');
 
         $this->as(['invoice.tab'])->put($url, ['monthly' => 9999])->assertSessionHas('error');
-        $this->assertSame(0, DB::table('settings')->count());
+        $this->assertSame($before, DB::table('settings')->pluck('value')->all());
     }
 
-    public function test_a_company_can_be_switched_off_and_its_people_lose_the_chatbot(): void
+    public function test_a_company_nobody_set_has_basic_handbook_answers_only(): void
     {
         $allowance = app(ChatbotAllowance::class);
-        $url = route('admin.chatbot-tools.company');
-        $on = fn () => array_values(array_filter(['admin', 'desk', 'acme', 'ann', 'tom', 'olga', 'beta'], fn ($id) => $allowance->isOnFor(User::find($id))));
-        $this->assertCount(7, $on());
+        $this->assertSame('basic', $allowance->planOf('beta'));
+        $this->assertStringContainsString('Agent plan', $this->refusal('beta'));
+        $this->assertNull($this->refusal('desk'), 'the platform admin keeps everything');
 
-        $allowance->setCompany('acme', 50);
-        $this->as(['super-admin'])->patch($url, ['company' => 'acme', 'on' => 0])->assertSessionHas('success');
-        $this->assertSame(['admin', 'desk', 'beta'], $on());
-        $allowance->setMonthly(200);
-        $this->assertSame([false, 50, true], [$allowance->isOnFor(User::find('ann')), $allowance->limitOf('acme'), $allowance->isOnFor(User::find('beta'))], 'numbers and switch do not undo each other');
-        $this->assertSame(['acme' => false, 'beta' => true], $allowance->companies(['acme', 'beta'])->pluck('on', 'id')->all());
+        $this->assertNull($this->refusal('ann'), 'acme has Agent');
+        $allowance->setPlan('acme', 'basic');
+        $this->assertStringContainsString('Agent plan', $this->refusal('ann'));
+        $this->assertStringNotContainsString('plan', $this->refusal('tom'), 'a tenant is not told about the plan');
 
-        $this->patch($url, ['company' => 'acme', 'on' => 1]);
-        $this->assertCount(7, $on());
-
-        $this->patch($url, ['company' => 'tom', 'on' => 0])->assertSessionHasErrors('company');
-        $this->as(['invoice.tab'])->patch($url, ['company' => 'acme', 'on' => 0])->assertSessionHas('error');
-        $this->assertCount(7, $on());
+        $this->assertTrue($allowance->openFor(User::find('ann')));
+        $this->assertFalse(config('chatbot.images.enabled'), 'no photos on Basic');
+        $allowance->openFor(User::find('admin'));
+        $this->assertTrue(config('chatbot.images.enabled'));
     }
 
-    public function test_a_page_still_open_is_refused_when_the_company_is_off(): void
+    public function test_the_platform_admin_sets_the_plan_of_a_company(): void
     {
-        app(ChatbotAllowance::class)->switchCompany('acme', false);
-        $through = fn (string $id) => $this->app->make(EnsureChatbotIsOn::class)->handle(
+        $allowance = app(ChatbotAllowance::class);
+        $url = route('admin.chatbot-tools.plan');
+        $allowance->setPlan('acme', 'basic');
+        $allowance->setCompany('acme', 50);
+
+        $this->as(['super-admin'])->patch($url, ['company' => 'acme', 'plan' => 'agent'])->assertSessionHas('success');
+        $allowance->setMonthly(200);
+        $this->assertSame('agent', $allowance->planOf('acme'));
+        $this->assertSame(50, $allowance->limitOf('acme'), 'numbers and plan do not undo each other');
+        $this->assertSame(['acme' => 'agent', 'beta' => 'basic'], $allowance->companies(['acme', 'beta'])->pluck('plan', 'id')->all());
+
+        $this->patch($url, ['company' => 'acme', 'plan' => 'off']);
+        $this->assertSame([false, false, false, true, true], array_map(fn ($id) => $allowance->openFor(User::find($id)), ['acme', 'ann', 'tom', 'beta', 'desk']));
+
+        $this->patch($url, ['company' => 'tom', 'plan' => 'agent'])->assertSessionHasErrors('company');
+        $this->patch($url, ['company' => 'acme', 'plan' => 'gold'])->assertSessionHasErrors('plan');
+        $this->as(['invoice.tab'])->patch($url, ['company' => 'acme', 'plan' => 'agent'])->assertSessionHas('error');
+        $this->assertSame('off', $allowance->planOf('acme'));
+    }
+
+    public function test_a_page_still_open_follows_the_plan(): void
+    {
+        $allowance = app(ChatbotAllowance::class);
+        $allowance->setPlan('acme', 'off');
+        $allowance->setPlan('beta', 'basic');
+        $through = fn (string $id) => $this->app->make(ApplyChatbotPlan::class)->handle(
             tap(Request::create('/chatbot/ask', 'POST'), fn ($request) => $request->setUserResolver(fn () => User::find($id))), fn () => response('answered'));
 
         $this->assertSame(403, $through('ann')->getStatusCode());
         $this->assertStringContainsString('not switched on', $through('ann')->getContent());
         $this->assertSame('answered', $through('beta')->getContent());
+        $this->assertFalse(config('chatbot.images.enabled'));
         foreach (['chatbot.ask', 'chatbot.ask.stream', 'chatbot.feedback'] as $route) {
-            $this->assertContains(EnsureChatbotIsOn::class, app('router')->getRoutes()->getByName($route)->gatherMiddleware(), $route);
+            $this->assertContains(ApplyChatbotPlan::class, app('router')->getRoutes()->getByName($route)->gatherMiddleware(), $route);
             $this->assertContains('auth', app('router')->getRoutes()->getByName($route)->gatherMiddleware(), $route);
         }
+    }
+
+    public function test_a_problem_with_the_plan_never_breaks_a_page(): void
+    {
+        Schema::drop('tenants');
+
+        $this->assertTrue($this->app->make(ChatbotAllowance::class)->openFor(User::find('tom')));
+        $this->assertFalse(config('chatbot.images.enabled'));
     }
 
     public function test_a_broken_count_never_stops_the_chatbot(): void

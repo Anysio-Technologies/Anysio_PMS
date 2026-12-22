@@ -9,19 +9,28 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * How many lookups and form fills a company has per month. One question that used a tool or read
+ * What each company gets of the chatbot: nothing (off), the handbook only (Basic, part of every subscription), or
+ * also lookups, form fills and photos (Agent, paid). The platform admin sets it; a company nobody set has Basic.
+ *
+ * Also how many lookups and form fills an Agent company has per month. One question that used a tool or read
  * a photo counts as one, however many tools it needed. When they are used up the chatbot still answers from the handbook.
  *
  * A company is an agent admin or owner admin account: their staff, owners and tenants share its allowance.
- * Platform admins and their staff have no limit.
- *
- * A company can also be switched off: then its people do not see the chatbot at all.
+ * Platform admins and their staff have everything, without a limit.
  */
 class ChatbotAllowance implements ToolAllowance
 {
     public const DEFAULT = 300;
 
     public const MAX = 100000;
+
+    public const OFF = 'off';
+
+    public const BASIC = 'basic';
+
+    public const AGENT = 'agent';
+
+    public const PLANS = [self::OFF => 'Off', self::BASIC => 'Basic', self::AGENT => 'Agent'];
 
     private const SETTING = 'chatbot_allowance';
 
@@ -33,12 +42,19 @@ class ChatbotAllowance implements ToolAllowance
             $company = $user ? $this->companyOf($user) : null;
             if ($company === null) return null;
 
+            $customer = in_array($user->role, [User::ROLE_TENANT, User::ROLE_OWNER], true);
+            if ($this->planOf($company) !== self::AGENT) {
+                return $customer
+                    ? 'The assistant explains how to use the system. It cannot look up records, fill in forms or read photos here.'
+                    : 'Looking up records, filling in forms and reading photos are part of the Agent plan, which this company does not have. Anysio can add it.';
+            }
+
             $limit = $this->limitOf($company);
             if ($this->used($company) < $limit) return null;
 
             $again = now()->startOfMonth()->addMonth()->format('j F Y');
 
-            return in_array($user->role, [User::ROLE_TENANT, User::ROLE_OWNER], true)
+            return $customer
                 ? "Looking up records and reading photos in the chat is used up for this month. It works again from {$again}."
                 : "This company's {$limit} lookups, photos and form fills for this month are used up. They start again on {$again}. The Anysio platform admin can raise the number.";
         });
@@ -79,20 +95,34 @@ class ChatbotAllowance implements ToolAllowance
         return (string) ($manager ?? $user->id);
     }
 
-    /** Whether this user gets the chatbot: yes, unless the platform admin switched their company off. */
-    public function isOnFor(?User $user): bool
+    /**
+     * Sets up the chatbot for this user, before the chat is drawn and before a question is answered: photos are
+     * there only on Agent. Returns whether the user gets the chatbot at all.
+     */
+    public function openFor(?User $user): bool
     {
-        $off = $this->settings()['off'] ?? [];
+        // A problem here must not break the page: the user then gets Basic.
+        $plan = rescue(function () use ($user) {
+            $company = $user ? $this->companyOf($user) : null;
 
-        return $off === [] || $user === null || !in_array($this->companyOf($user), $off, true);
+            return $company === null ? self::AGENT : $this->planOf($company);
+        }, self::BASIC);
+        app(ChatbotTools::class)->applyPhotoSwitch($plan === self::AGENT);
+
+        return $plan !== self::OFF;
     }
 
-    public function switchCompany(string $company, bool $on): void
+    public function planOf(string $company): string
+    {
+        return $this->settings()['plans'][$company] ?? self::BASIC;
+    }
+
+    /** @param  string  $plan  a key of PLANS */
+    public function setPlan(string $company, string $plan): void
     {
         $settings = $this->settings();
-        $off = array_values(array_diff($settings['off'] ?? [], [$company]));
-        if (!$on) $off[] = $company;
-        $this->save(['off' => $off] + $settings);
+        $settings['plans'][$company] = $plan;
+        $this->save($settings);
     }
 
     public function used(string $company): int
@@ -127,19 +157,18 @@ class ChatbotAllowance implements ToolAllowance
     }
 
     /**
-     * Companies that used the chatbot's tools this month, have their own number or are switched off, and the
-     * given accounts; most used first.
+     * The given accounts, and companies that used the chatbot's tools this month or have their own number or plan;
+     * most used first.
      *
      * @param  iterable<string>  $accounts  ids
-     * @return Collection<int, array{id: string, name: string, used: int, limit: int, own: bool, on: bool}>
+     * @return Collection<int, array{id: string, name: string, used: int, limit: int, own: bool, plan: string}>
      */
     public function companies(iterable $accounts = []): Collection
     {
         $settings = $this->settings();
         $own = $settings['companies'] ?? [];
         $used = DB::table('chatbot_usages')->where('month', self::month())->pluck('used', 'company_id')->all();
-        $off = $settings['off'] ?? [];
-        $ids = array_values(array_unique(array_map('strval', [...array_keys($used + $own), ...$off, ...$accounts])));
+        $ids = array_values(array_unique(array_map('strval', [...array_keys($used + $own + ($settings['plans'] ?? [])), ...$accounts])));
         $names = User::whereIn('id', $ids)->pluck('name', 'id');
 
         return collect($ids)->map(fn (string $id) => [
@@ -148,7 +177,7 @@ class ChatbotAllowance implements ToolAllowance
             'used' => (int) ($used[$id] ?? 0),
             'limit' => (int) ($own[$id] ?? $settings['monthly'] ?? self::DEFAULT),
             'own' => isset($own[$id]),
-            'on' => !in_array($id, $off, true),
+            'plan' => $settings['plans'][$id] ?? self::BASIC,
         ])->sortBy([['used', 'desc'], ['name', 'asc']])->values();
     }
 

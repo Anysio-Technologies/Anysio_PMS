@@ -10,18 +10,18 @@
 
         <section class="mt-6 rounded-xl border border-gray-100 bg-white shadow-sm" x-data="{ company: @js((string) old('company', '')), number: @js((string) old('company_monthly', '')) }">
             <div class="border-b border-gray-100 px-5 py-4">
-                <h2 class="text-sm font-semibold uppercase text-gray-500">Companies and monthly allowance</h2>
-                <p class="mt-1 max-w-3xl text-xs text-gray-500">
-                    How many lookups, photos and form fills each company has a month. A question that uses a tool or has a photo counts as one. Staff, owners and tenants share their company's number.
-                    When it is used up, the assistant still answers from the handbook. Starts again on {{ now()->startOfMonth()->addMonth()->format('j M Y') }}. Platform admins have no limit.
-                    Switch the assistant off for a company and its staff, owners and tenants no longer see it.
-                </p>
+                <h2 class="text-sm font-semibold uppercase text-gray-500">Companies and plans</h2>
+                <ul class="mt-2 max-w-3xl space-y-1 text-xs text-gray-500">
+                    <li><span class="font-semibold text-slate-700">Basic</span> answers from the handbook only. A company has it until you choose another plan. These questions are not counted.</li>
+                    <li><span class="font-semibold text-slate-700">Agent</span> also looks up records, fills in forms and reads photos. A question that uses one of these counts as one of the monthly number, shared by the company's staff, owners and tenants. When it is used up, the assistant still answers from the handbook. Starts again on {{ now()->startOfMonth()->addMonth()->format('j M Y') }}.</li>
+                    <li><span class="font-semibold text-slate-700">Off</span>: its staff, owners and tenants do not see the assistant. Platform admins always have Agent, without a limit.</li>
+                </ul>
             </div>
             <div class="grid gap-6 px-5 py-4 lg:grid-cols-2">
                 <form method="POST" action="{{ route('admin.chatbot-tools.allowance') }}" x-data="{ loading: false }" @submit="loading = true" @pageshow.window="loading = false">
                     @csrf
                     @method('PUT')
-                    <x-form.input-label for="monthly" value="Every company, per month" />
+                    <x-form.input-label for="monthly" value="Every Agent company, per month" />
                     <div class="mt-1 flex items-start gap-3">
                         <div class="w-32">
                             <x-form.text-input id="monthly" name="monthly" type="number" min="0" max="{{ \App\Chatbot\ChatbotAllowance::MAX }}" step="1" required value="{{ old('monthly', $monthly) }}" />
@@ -53,7 +53,7 @@
             <div class="overflow-x-auto border-t border-gray-100">
                 <table class="w-full text-left text-sm">
                     <thead class="text-xs uppercase text-gray-500">
-                        <tr><th class="px-5 py-3 font-semibold">Company</th><th class="px-5 py-3 font-semibold">Assistant</th><th class="px-5 py-3 text-right font-semibold">Used in {{ now()->format('F') }}</th><th class="px-5 py-3 text-right font-semibold">Per month</th><th class="px-5 py-3"></th></tr>
+                        <tr><th class="px-5 py-3 font-semibold">Company</th><th class="px-5 py-3 font-semibold">Plan</th><th class="px-5 py-3 text-right font-semibold">Used in {{ now()->format('F') }}</th><th class="px-5 py-3 text-right font-semibold">Per month</th><th class="px-5 py-3"></th></tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @forelse ($companies as $company)
@@ -61,24 +61,24 @@
                                 <td class="px-5 py-3 text-slate-900">{{ $company['name'] }}</td>
                                 <td class="px-5 py-3">
                                     @if ($accounts->contains('id', $company['id']))
-                                        <form method="POST" action="{{ route('admin.chatbot-tools.company') }}" class="flex items-center gap-2"
-                                              x-data="{ saving: false }" @submit="saving = true" @pageshow.window="saving = false">
+                                        <form method="POST" action="{{ route('admin.chatbot-tools.plan') }}" class="flex items-center gap-2"
+                                              x-data="{ plan: @js($company['plan']), saving: false }" @submit="saving = true" @pageshow.window="saving = false">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="company" value="{{ $company['id'] }}">
-                                            <input type="hidden" name="on" value="{{ $company['on'] ? 0 : 1 }}">
-                                            <button type="submit" role="switch" aria-checked="{{ $company['on'] ? 'true' : 'false' }}" aria-label="Assistant for {{ $company['name'] }}" :disabled="saving"
-                                                    class="relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 {{ $company['on'] ? 'bg-indigo-600' : 'bg-gray-200' }}">
-                                                <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform {{ $company['on'] ? 'translate-x-5' : 'translate-x-0' }}"></span>
-                                            </button>
-                                            <span class="{{ $company['on'] ? 'text-slate-700' : 'text-gray-500' }}">{{ $company['on'] ? 'On' : 'Off' }}</span>
+                                            <select name="plan" x-model="plan" aria-label="Plan of {{ $company['name'] }}" class="h-[38px] rounded-md border-gray-300 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                @foreach (\App\Chatbot\ChatbotAllowance::PLANS as $value => $label)
+                                                    <option value="{{ $value }}" @selected($value === $company['plan'])>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                            <button type="submit" x-show="plan !== @js($company['plan'])" x-cloak :disabled="saving" class="h-[38px] rounded-md bg-indigo-600 px-4 text-xs font-semibold uppercase text-white hover:bg-indigo-700 disabled:opacity-60">Save</button>
                                         </form>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3 text-right tabular-nums {{ $company['used'] >= $company['limit'] ? 'font-semibold text-red-600' : 'text-slate-700' }}">
-                                    {{ number_format($company['used']) }}{{ $company['used'] >= $company['limit'] ? ' (used up)' : '' }}
+                                <td class="px-5 py-3 text-right tabular-nums {{ $company['plan'] === 'agent' && $company['used'] >= $company['limit'] ? 'font-semibold text-red-600' : 'text-slate-700' }}">
+                                    {{ number_format($company['used']) }}{{ $company['plan'] === 'agent' && $company['used'] >= $company['limit'] ? ' (used up)' : '' }}
                                 </td>
-                                <td class="px-5 py-3 text-right tabular-nums text-slate-700">{{ number_format($company['limit']) }}{{ $company['own'] ? ' (own number)' : '' }}</td>
+                                <td class="px-5 py-3 text-right tabular-nums text-slate-700">{{ $company['plan'] === 'agent' ? number_format($company['limit']).($company['own'] ? ' (own number)' : '') : '—' }}</td>
                                 <td class="px-5 py-3 text-right">
                                     @if ($accounts->contains('id', $company['id']))
                                         <button type="button" class="text-indigo-600 hover:underline" aria-label="Change {{ $company['name'] }}"

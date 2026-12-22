@@ -50,8 +50,8 @@ class ChatbotToolsController extends Controller
             ->with('success', '"'.ChatbotTools::labels()[$tool].'" is now '.($on ? 'on.' : 'off. The chatbot can no longer use it.'));
     }
 
-    /** Gives one company the chatbot, or takes it away from its staff, owners and tenants. */
-    public function company(Request $request, ChatbotAllowance $allowance)
+    /** Sets a company's plan: off, Basic or Agent. */
+    public function plan(Request $request, ChatbotAllowance $allowance)
     {
         if (Gate::denies('super-admin')) {
             return redirect()->back()->with('error', 'You have no permission.');
@@ -59,14 +59,16 @@ class ChatbotToolsController extends Controller
 
         $data = $request->validate([
             'company' => ['required', Rule::exists('users', 'id')->whereIn('role', self::COMPANY_ROLES)],
-            'on' => ['required', 'boolean'],
+            'plan' => ['required', Rule::in(array_keys(ChatbotAllowance::PLANS))],
         ]);
-        $allowance->switchCompany($data['company'], (bool) $data['on']);
+        $allowance->setPlan($data['company'], $data['plan']);
         $name = User::whereKey($data['company'])->value('name');
 
-        return redirect()->route('admin.chatbot-tools.index')->with('success', $data['on']
-            ? "{$name} can now use the assistant."
-            : "The assistant is now off for {$name}. Its staff, owners and tenants no longer see it.");
+        return redirect()->route('admin.chatbot-tools.index')->with('success', match ($data['plan']) {
+            ChatbotAllowance::OFF => "The assistant is now off for {$name}. Its staff, owners and tenants no longer see it.",
+            ChatbotAllowance::BASIC => "{$name} is now on Basic: answers from the handbook only.",
+            ChatbotAllowance::AGENT => "{$name} is now on Agent.",
+        });
     }
 
     /** The monthly lookups, photos and form fills: for every company, or for one ("company") that gets its own number. */

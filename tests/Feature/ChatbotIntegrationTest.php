@@ -214,9 +214,9 @@ class ChatbotIntegrationTest extends TestCase
         // Ali's account is switched off on Chatbot Tools: no answer.
         $allowance = app(\App\Chatbot\ChatbotAllowance::class);
         $company = $allowance->companyOf(\App\Models\User::find('ali'));
-        $allowance->switchCompany($company, false);
+        $allowance->setPlan($company, 'off');
         $this->assertNull($resolver->user('60123456789'));
-        $allowance->switchCompany($company, true);
+        $allowance->setPlan($company, 'basic');
         $this->assertSame('ali', $resolver->user('60123456789')?->getAuthIdentifier());
 
         DB::table('tenants')->insert(['id' => 't-shared', 'user_id' => 'admin', 'phone' => '0123456789']);

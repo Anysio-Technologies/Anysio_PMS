@@ -88,10 +88,10 @@ class ChatbotTools
         return $tools;
     }
 
-    /** Photos are read only when the server allows them (CHATBOT_IMAGES) and the switch is on. Runs before the chat is drawn and before a question is answered. */
-    public function applyPhotoSwitch(): void
+    /** Photos are read only when the server allows them (CHATBOT_IMAGES), the switch is on and the company's plan has them. */
+    public function applyPhotoSwitch(bool $inPlan = true): void
     {
-        config(['chatbot.images.enabled' => config('chatbot.images.allowed') && !in_array(self::PHOTOS, $this->off(), true)]);
+        config(['chatbot.images.enabled' => $inPlan && config('chatbot.images.allowed') && !in_array(self::PHOTOS, $this->off(), true)]);
     }
 
     /** @return array<string, string> Name => label, of the tools and of reading photos. */
