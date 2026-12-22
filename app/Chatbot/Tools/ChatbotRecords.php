@@ -90,6 +90,34 @@ class ChatbotRecords
         ];
     }
 
+    public static function leaseUrl(string $id): string
+    {
+        return route(Gate::allows('is-tenant') && Gate::denies('super-admin') ? 'tenants.leases.show' : 'admin.leases.show', $id, absolute: false);
+    }
+
+    /** Whole days since the due date; 0 when it has not passed. */
+    public static function daysLate(Invoice $invoice): int
+    {
+        return $invoice->due_date ? max(0, (int) $invoice->due_date->diffInDays(today(), false)) : 0;
+    }
+
+    /** One unpaid invoice as a card in the chat; staff get it alone in the invoice list, tenants their own list. */
+    public static function invoiceCard(array $invoice, ?string $tenant, ?string $place): array
+    {
+        $isTenant = Gate::allows('is-tenant') && Gate::denies('super-admin');
+
+        return [
+            'title' => $tenant ?: $invoice['invoice_no'],
+            'subtitle' => implode(', ', array_filter([$place, $invoice['invoice_no'], ucfirst(str_replace('_', ' ', (string) $invoice['type']))])),
+            'value' => $invoice['balance'],
+            'note' => $invoice['days_late'] > 0 ? $invoice['days_late'].' '.str('day')->plural($invoice['days_late']).' late'
+                : ($invoice['due_date'] ? 'Due '.\Carbon\CarbonImmutable::parse($invoice['due_date'])->format('j M Y') : null),
+            'alert' => $invoice['days_late'] > 0,
+            'url' => $isTenant ? route('tenants.invoices.index', absolute: false) : route('admin.invoices.index', ['search' => $invoice['invoice_no']], absolute: false),
+            'button' => $isTenant ? 'Open my invoices' : 'Open invoice',
+        ];
+    }
+
     /** The lease and the terms it renewed (parent_lease_id chain), newest first. */
     public static function withEarlierTerms(Lease $lease): array
     {

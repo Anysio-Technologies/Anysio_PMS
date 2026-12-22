@@ -2,10 +2,10 @@
 
 namespace App\Chatbot\Tools;
 
-use Anysio\Chatbot\Contracts\Tool;
+use Anysio\Chatbot\Contracts\ShowsCards;
 use App\Models\Invoice;
 
-class LeaseBalanceTool implements Tool
+class LeaseBalanceTool implements ShowsCards
 {
     public function __construct(private ChatbotRecords $records) {}
 
@@ -42,11 +42,19 @@ class LeaseBalanceTool implements Tool
                 'type' => $invoice->type,
                 'status' => $invoice->status,
                 'due_date' => $invoice->due_date?->format('Y-m-d'),
+                'days_late' => ChatbotRecords::daysLate($invoice),
                 'total' => ChatbotRecords::money($invoice->total_amount),
                 'paid' => ChatbotRecords::money($invoice->amount_paid),
                 'balance' => ChatbotRecords::money($invoice->amount_balance),
             ])->all() ?: 'None: nothing is owed on this lease term.',
             'total_owed' => ChatbotRecords::money($open->sum('amount_balance')),
         ];
+    }
+
+    public function cards(array $result): array
+    {
+        return is_array($result['open_invoices'])
+            ? array_map(fn ($invoice) => ChatbotRecords::invoiceCard($invoice, $result['lease']['tenant'], $result['lease']['place']), $result['open_invoices'])
+            : [];
     }
 }

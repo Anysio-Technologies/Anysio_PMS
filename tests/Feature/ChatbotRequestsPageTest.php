@@ -125,6 +125,17 @@ class ChatbotRequestsPageTest extends TestCase
         $this->assertSame(2, $this->app->make(ChatbotRequests::class)->waiting(), 'what was not sorted waits for the next time');
     }
 
+    public function test_a_question_that_was_answered_after_all_is_not_listed(): void
+    {
+        $this->asked('How much does Ali owe?', more: ['needs_data' => true, 'answer' => 'Ali owes RM 10.00.']);
+
+        $this->assertSame(1, $this->sorted([['id' => null, 'title' => 'Amount owed', 'kind' => 'answered', 'questions' => [1]]]));
+
+        $this->assertStringContainsString('Ali owes RM 10.00.', $this->ai->calls[0]['questions'][0]['answer']);
+        $this->assertSame([], $this->rows());
+        $this->assertSame(0, app(ChatbotRequests::class)->waiting(), 'it is not asked about again');
+    }
+
     public function test_an_answer_that_cannot_be_read_changes_nothing(): void
     {
         $this->asked('one');

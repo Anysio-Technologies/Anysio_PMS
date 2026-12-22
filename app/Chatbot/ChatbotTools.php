@@ -4,7 +4,7 @@ namespace App\Chatbot;
 
 use Anysio\Chatbot\FormTool;
 use Anysio\Chatbot\Services\AnswerCache;
-use App\Chatbot\Tools\{FindLeaseTool, InvoiceVoidCheckTool, LeaseBalanceTool, LeaseDepositTool, PrepareTenantTool};
+use App\Chatbot\Tools\{EndingLeasesTool, FindLeaseTool, InvoiceVoidCheckTool, LeaseBalanceTool, LeaseDepositTool, PrepareTenantTool, UnpaidInvoicesTool, VacantPlacesTool};
 use App\Enums\HandbookBook;
 use App\Models\{Setting, User};
 use InvalidArgumentException;
@@ -52,6 +52,24 @@ class ChatbotTools
             'does' => 'Lists the unpaid invoices of a lease and the total owed.',
             'example' => 'How much does Ali still owe?',
             'who' => 'Staff who may open leases and invoices, for their own account. Tenants see only their own.',
+        ],
+        UnpaidInvoicesTool::class => [
+            'label' => 'Who still owes money',
+            'does' => 'Counts the unpaid invoices of all leases, adds them up and shows the ones that are due longest.',
+            'example' => 'Who still owes rent?',
+            'who' => 'Staff who may open leases and invoices, for their own account. Tenants see only their own.',
+        ],
+        EndingLeasesTool::class => [
+            'label' => 'Leases that end soon',
+            'does' => 'Lists the running leases that end in the next 60 days, or in the period the user names.',
+            'example' => 'Which leases end next month?',
+            'who' => 'Staff who may open leases, for their own account. Tenants see only their own leases.',
+        ],
+        VacantPlacesTool::class => [
+            'label' => 'Vacant rooms and units',
+            'does' => 'Counts and lists the rooms, units and properties that nobody rents now.',
+            'example' => 'Which rooms are vacant?',
+            'who' => 'Staff who may open the Property page, for their own account. Not tenants and owners.',
         ],
         InvoiceVoidCheckTool::class => [
             'label' => 'Can this invoice be voided',

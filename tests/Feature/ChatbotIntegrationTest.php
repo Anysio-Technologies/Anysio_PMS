@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use Anysio\Chatbot\Contracts\Embedder;
 use Anysio\Chatbot\Models\Document;
 use App\Chatbot\TenantWhatsAppUsers;
-use App\Chatbot\Tools\{ChatbotRecords, FindLeaseTool, InvoiceVoidCheckTool, LeaseBalanceTool};
+use App\Chatbot\Tools\{ChatbotRecords, EndingLeasesTool, FindLeaseTool, InvoiceVoidCheckTool, LeaseBalanceTool, UnpaidInvoicesTool, VacantPlacesTool};
 use App\Models\{HandbookChapter, Property, User};
 use App\Services\HandbookService;
 use Illuminate\Database\Schema\Blueprint;
@@ -42,20 +42,20 @@ class ChatbotIntegrationTest extends TestCase
             $table->timestamps();
         });
         Schema::create('owners', function (Blueprint $table) {
-            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->timestamps();
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('agent_id')->nullable(); $table->timestamps();
         });
         Schema::create('tenants', function (Blueprint $table) {
             $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('phone')->nullable(); $table->string('created_by')->nullable();
             $table->softDeletes(); $table->timestamps();
         });
         Schema::create('properties', function (Blueprint $table) {
-            $table->string('id')->primary(); $table->string('name'); $table->string('address')->nullable(); $table->timestamps();
+            $table->string('id')->primary(); $table->string('name'); $table->string('address')->nullable(); $table->string('status')->default('Occupied'); $table->string('owner_id')->nullable(); $table->string('created_by')->nullable(); $table->timestamps();
         });
         Schema::create('units', function (Blueprint $table) {
-            $table->string('id')->primary(); $table->string('unit_no'); $table->string('property_id')->nullable(); $table->string('address')->nullable(); $table->timestamps();
+            $table->string('id')->primary(); $table->string('unit_no'); $table->string('property_id')->nullable(); $table->string('address')->nullable(); $table->string('status')->default('Occupied'); $table->string('owner_id')->nullable(); $table->timestamps();
         });
         Schema::create('rooms', function (Blueprint $table) {
-            $table->string('id')->primary(); $table->string('room_no'); $table->string('unit_id')->nullable(); $table->timestamps();
+            $table->string('id')->primary(); $table->string('room_no'); $table->string('unit_id')->nullable(); $table->string('status')->default('Occupied'); $table->timestamps();
         });
         Schema::create('leases', function (Blueprint $table) {
             $table->string('id')->primary(); $table->string('tenant_id')->nullable(); $table->string('leasable_type')->nullable();
@@ -136,6 +136,96 @@ class ChatbotIntegrationTest extends TestCase
 
         $this->assertSame(ChatbotRecords::DENIED, $this->run_(LeaseBalanceTool::class, ['lease_id' => 'lease-ali']));
         $this->assertSame('No lease this user may see matches "sunrise".', $this->run_(FindLeaseTool::class, ['query' => 'sunrise']));
+    }
+
+    public function test_who_owes_money_is_counted_over_all_leases_the_user_may_see_and_shown_as_cards(): void
+    {
+        $this->travelTo('2026-12-23');
+        DB::table('invoices')->where('id', 'inv-ali')->update(['due_date' => '2026-12-08', 'type' => 'rent']);
+        DB::table('invoices')->where('id', 'inv-siti')->update(['due_date' => '2027-01-07', 'type' => 'rent']);
+        DB::table('invoices')->insert(['id' => 'inv-paid', 'lease_id' => 'lease-ali', 'invoice_no' => 'INV00033', 'status' => 'paid', 'total_amount' => 900, 'due_date' => '2026-12-01']);
+        $this->as('admin');
+
+        $all = $this->run_(UnpaidInvoicesTool::class, []);
+        $this->assertSame([2, 2, 'RM 1,216.00'], [$all['open_invoices'], $all['tenants'], $all['total_owed']]);
+        $this->assertSame(['INV00011', 'INV00022'], array_column($all['shown'], 'invoice_no'), 'the longest due first');
+        $this->assertSame(1, $this->run_(UnpaidInvoicesTool::class, ['late_only' => true])['open_invoices']);
+        $this->assertStringStartsWith('No open invoice of type water', $this->run_(UnpaidInvoicesTool::class, ['type' => 'water']));
+
+        [$late, $due] = app(UnpaidInvoicesTool::class)->cards($all);
+        $this->assertSame(['Ali Tan', 'RM 716.00', '15 days late', true, '/admin/invoices?search=INV00011'], [$late['title'], $late['value'], $late['note'], $late['alert'], $late['url']]);
+        $this->assertSame(['Due 7 Jan 2027', false], [$due['note'], $due['alert']]);
+        $this->assertSame('15 days late', app(LeaseBalanceTool::class)->cards($this->run_(LeaseBalanceTool::class, ['lease_id' => 'lease-ali']))[0]['note']);
+
+        // A tenant: only their own, and the button goes to their own page.
+        $own = $this->as('ali')->run_(UnpaidInvoicesTool::class, []);
+        $this->assertSame(['INV00011'], array_column($own['shown'], 'invoice_no'));
+        $this->assertSame(route('tenants.invoices.index', absolute: false), app(UnpaidInvoicesTool::class)->cards($own)[0]['url']);
+
+        $this->as('owner');
+        $this->assertSame(ChatbotRecords::NO_INVOICE_ACCESS, $this->run_(UnpaidInvoicesTool::class, []));
+    }
+
+    public function test_leases_that_end_soon_leave_out_those_that_are_over(): void
+    {
+        $this->travelTo('2026-12-23');
+        $this->lease('lease-later', 't-siti', 'p2');
+        DB::table('leases')->where('id', 'lease-later')->update(['end_date' => '2027-06-30']);
+        foreach (['Cancelled' => true, 'Check Out' => true, 'New' => false] as $status => $current) {
+            $this->lease('lease-'.$status, 't-siti', 'p2');
+            DB::table('leases')->where('id', 'lease-'.$status)->update(['status' => $status, 'is_current' => $current]);
+        }
+        $this->lease('lease-passed', 't-siti', 'p2');
+        DB::table('leases')->where('id', 'lease-passed')->update(['end_date' => '2026-12-20']);
+        $this->as('admin');
+
+        $soon = $this->run_(EndingLeasesTool::class, []);
+        $this->assertEqualsCanonicalizing(['lease-ali', 'lease-siti'], array_column($soon['shown'], 'lease_id'));
+        $this->assertSame([2, 1], [$soon['leases_ending'], $soon['end_date_passed_but_not_renewed_or_checked_out']]);
+        $card = app(EndingLeasesTool::class)->cards($soon)[0];
+        $this->assertSame(['31 Dec 2026', '8 days left', true, '/admin/leases/'.$soon['shown'][0]['lease_id']], [$card['value'], $card['note'], $card['alert'], $card['url']]);
+
+        $june = $this->run_(EndingLeasesTool::class, ['from' => '2027-06-01', 'to' => '2027-06-30']);
+        $this->assertSame(['lease-later'], array_column($june['shown'], 'lease_id'));
+        $this->assertSame('Give the dates as YYYY-MM-DD.', $this->run_(EndingLeasesTool::class, ['from' => 'next month']));
+
+        $this->as('ali');
+        $this->assertSame(['lease-ali'], array_column($this->run_(EndingLeasesTool::class, [])['shown'], 'lease_id'));
+        $this->as('owner');
+        $this->assertSame(0, $this->run_(EndingLeasesTool::class, [])['leases_ending']);
+    }
+
+    public function test_vacant_places_are_counted_once_and_only_in_the_own_account(): void
+    {
+        foreach (['agent' => ['property.tab', 'room.show'], 'other' => ['property.tab'], 'no-access' => []] as $id => $permissions) {
+            DB::table('users')->insert(['id' => $id, 'name' => $id, 'role' => 'agentAdmin', 'account_permissions' => json_encode($permissions), 'email_verified_at' => now()]);
+        }
+        DB::table('owners')->insert(['id' => 'o1', 'user_id' => 'owner', 'agent_id' => 'agent']);
+        DB::table('properties')->insert([
+            ['id' => 'p3', 'name' => 'Garden', 'status' => 'Vacant', 'owner_id' => 'owner', 'created_by' => 'agent'],
+            ['id' => 'p4', 'name' => 'Bungalow', 'status' => 'Vacant', 'owner_id' => 'owner', 'created_by' => 'agent'],
+        ]);
+        DB::table('units')->insert([
+            ['id' => 'u1', 'unit_no' => 'G-1', 'property_id' => 'p3', 'status' => 'Vacant', 'owner_id' => 'owner'],
+            ['id' => 'u2', 'unit_no' => 'G-2', 'property_id' => 'p3', 'status' => 'vacant', 'owner_id' => 'owner'],
+            ['id' => 'u3', 'unit_no' => 'G-3', 'property_id' => 'p3', 'status' => 'Maintenance', 'owner_id' => 'owner'],
+        ]);
+        DB::table('rooms')->insert([['id' => 'r1', 'room_no' => 'R1', 'unit_id' => 'u1', 'status' => 'Vacant'], ['id' => 'r2', 'room_no' => 'R2', 'unit_id' => 'u1', 'status' => 'Occupied']]);
+
+        $this->as('agent');
+        $vacant = $this->run_(VacantPlacesTool::class, []);
+        $this->assertSame([1, 1, 1], [$vacant['vacant_rooms'], $vacant['vacant_units_without_rooms'], $vacant['vacant_properties_without_units']]);
+        $this->assertSame(['R1', 'G-2', 'Bungalow'], array_column($vacant['shown'], 'name'), 'G-1 is only there through its room');
+        $this->assertSame(['Garden, G-1', '/admin/rooms/r1'], [app(VacantPlacesTool::class)->cards($vacant)[0]['subtitle'], app(VacantPlacesTool::class)->cards($vacant)[0]['url']]);
+        $this->assertNull(app(VacantPlacesTool::class)->cards($vacant)[1]['url'], 'no button to a page this user may not open');
+        $this->assertSame(['Bungalow'], array_column($this->run_(VacantPlacesTool::class, ['property' => 'bunga'])['shown'], 'name'));
+
+        $this->as('other');
+        $this->assertSame([], $this->run_(VacantPlacesTool::class, [])['shown']);
+        foreach (['ali', 'owner', 'no-access'] as $user) {
+            $this->as($user);
+            $this->assertIsString($this->run_(VacantPlacesTool::class, []));
+        }
     }
 
     public function test_nobody_signed_in_sees_nothing(): void

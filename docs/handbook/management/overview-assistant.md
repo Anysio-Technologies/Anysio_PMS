@@ -14,6 +14,7 @@ The **Anysio Assistant** is a chat box on the pages of Anysio. Users open it wit
 
 - Each user gets answers only from the handbook books they may read. A tenant gets the Tenant Guide, never staff or management chapters.
 - Staff can look up only records of their own company that their role may open. What is owed on a lease needs permission to view invoices. See [Staff role permissions](handbook:management/staff-role-permissions).
+- The list of vacant places needs permission to open the **Property** page.
 - Tenants can look up only their own leases and invoices.
 - Owners get answers from the Owner Guide. The assistant does not look up records for them.
 

@@ -27,6 +27,11 @@ The assistant can also look up records you may see:
 - the deposit of a lease and how it was paid
 - whether an invoice can be voided, and what stops it
 - a lease, by tenant name, place or invoice number
+- who still owes money, such as "Who still owes rent?"
+- leases that end soon, such as "Which leases end next month?"
+- vacant rooms, units and properties, such as "Which rooms are vacant?"
+
+Unpaid invoices, leases that end soon and vacant places are shown as cards under the answer. Click **Open invoice**, **Open lease** or **Open room** on a card to go to its page. At most 10 cards are shown; the answer gives the full number.
 
 On a lease or invoice page you can simply ask "How much does this tenant still owe?". On other pages, name the tenant, place or invoice number.
 
