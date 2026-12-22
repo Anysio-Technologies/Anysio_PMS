@@ -48,7 +48,7 @@ Each tenant gets the message in their Anysio notifications, and an alert on thei
 2. Press send in WhatsApp. Anysio does not send it for you.
 3. Go back to Anysio and carry on with the next tenant. Click **Done** when you finish.
 
-It uses the phone number on the tenant's record. A tenant you opened in WhatsApp is left out of **Send Reminders**, so they don't get it twice. The history says **Opened in WhatsApp**, because Anysio can't see whether you pressed send there.
+It uses the phone number on the tenant's record, shown under the message. If Anysio can't tell the country code, for example because the first 0 is missing, it shows the number as saved and WhatsApp asks you to choose the contact. To fix it, correct the number on the tenant's page. A tenant you opened in WhatsApp is left out of **Send Reminders**, so they don't get it twice. The history says **Opened in WhatsApp**, because Anysio can't see whether you pressed send there.
 
 ## See past reminders
 

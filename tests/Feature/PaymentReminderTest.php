@@ -264,13 +264,28 @@ class PaymentReminderTest extends TestCase
         $this->assertSame('app', PaymentReminder::sole()->channel);
     }
 
-    public function test_whatsapp_numbers_get_the_country_code(): void
+    public function test_whatsapp_numbers_keep_their_country_code_and_unclear_ones_are_not_guessed(): void
     {
-        foreach (['012-345 6789' => '60123456789', '01112345678' => '601112345678', '123456789' => '60123456789', '60123456789' => '60123456789',
-            '+65 9123 4567' => '6591234567', '006591234567' => '6591234567', '12345' => null, '' => null] as $phone => $expected) {
-            $this->assertSame($expected, whatsapp_number((string) $phone), (string) $phone);
+        $service = app(PaymentReminderService::class);
+        foreach ([
+            '012-345 6789' => '60123456789', '01112345678' => '601112345678', '60123456789' => '60123456789', '+60 12-345 6789' => '60123456789',
+            '+65 9123 4567' => '6591234567', '6591234567' => '6591234567', '006591234567' => '6591234567', '6281234567890' => '6281234567890',
+        ] as $phone => $number) {
+            $this->assertSame(['number' => $number, 'shown' => '+'.$number], $service->whatsApp((string) $phone), (string) $phone);
         }
-        $this->assertNull(whatsapp_number(null));
+        // Could be Malaysian without the 0, or another country's: shown as saved.
+        foreach (['123456789', '1123456789', '91234567'] as $phone) {
+            $this->assertSame(['number' => null, 'shown' => $phone], $service->whatsApp($phone));
+        }
+        foreach (['12345', '', null] as $phone) $this->assertNull($service->whatsApp($phone));
+
+        $this->invoice('tan', 'INV-2', '2026-11-05', 160000);
+        DB::table('tenants')->where('id', 'tenant-tan')->update(['phone' => '123456789']);
+        $draft = $this->as('agent')->postJson(route('admin.payment-reminders.drafts'), ['lease_ids' => ['tan']])->json('drafts.0');
+        $this->assertSame(['number' => null, 'shown' => '123456789'], $draft['whatsapp']);
+        $url = $this->as('agent')->postJson(route('admin.payment-reminders.whatsapp'), ['batch_id' => (string) Str::ulid(), 'lease_id' => 'tan',
+            'language' => 'en', 'balance' => 160000, 'message' => 'Hi'])->assertOk()->json('url');
+        $this->assertSame('https://wa.me/?text=Hi', $url);
     }
 
     public function test_an_empty_message_is_refused(): void

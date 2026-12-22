@@ -116,7 +116,7 @@ class PaymentReminderService
                 'payment_pending' => $invoices[$id]->contains(fn ($invoice) => $pendingInvoiceIds->has($invoice->id)),
                 'refund_open' => $openRefunds->has($id),
                 'app' => $user !== null && isset($reachable[$id]),
-                'whatsapp' => whatsapp_number($lease->tenant?->phone),
+                'whatsapp' => $this->whatsApp($lease->tenant?->phone),
             ];
             $row->can_remind = $row->app || $row->whatsapp !== null;
             // Ticked for the manager only when nothing suggests waiting. They can still tick the others.
@@ -140,7 +140,7 @@ class PaymentReminderService
                 'amount' => $this->money($row->balance),
                 'days' => $row->days,
                 'app' => $row->app,
-                'whatsapp' => $row->whatsapp !== null,
+                'whatsapp' => $row->whatsapp,
                 // Keep the language this tenant was last written to in.
                 'language' => $this->language($row->last_reminder?->language) ?? $templates['default_language'],
                 'messages' => collect(config('payment-reminders.languages'))->map(fn ($label, $language) => strtr($templates['templates'][$row->stage][$language], [
@@ -210,7 +210,7 @@ class PaymentReminderService
             if ($reminder) $reminder->update(['language' => $item['language'], 'message' => $item['message']]);
             else $this->record($row, $item, $batchId, $sender, PaymentReminder::CHANNEL_WHATSAPP);
 
-            return ['url' => 'https://wa.me/'.$row->whatsapp.'?text='.rawurlencode($item['message']), 'reason' => null];
+            return ['url' => 'https://wa.me/'.$row->whatsapp['number'].'?text='.rawurlencode($item['message']), 'reason' => null];
         });
     }
 
@@ -353,6 +353,35 @@ class PaymentReminderService
         }
 
         return $reachable;
+    }
+
+    /**
+     * The tenant's phone number for WhatsApp, or null when there is none. Records hold digits only, so a country code can
+     * only be told from the number itself. When it can't, "number" is null: WhatsApp then asks the manager to choose the
+     * contact, because a guess could show the debt to a stranger.
+     *
+     * @return array{number: ?string, shown: string}|null
+     */
+    public function whatsApp(?string $phone): ?array
+    {
+        $phone = trim((string) $phone);
+        $digits = preg_replace('/\D/', '', $phone);
+        if (strlen($digits) < 8) return null;
+        $international = str_starts_with($phone, '+') || str_starts_with($digits, '00');
+        if (str_starts_with($digits, '00')) $digits = substr($digits, 2);
+
+        $number = match (true) {
+            $international => $digits,
+            // Malaysian, as the tenant form asks for it: 0123456789.
+            (bool) preg_match('/^0[1-9]\d{7,9}$/', $digits) => '6'.$digits,
+            // Malaysian numbers have 10 digits at most without the 0, so a longer one has its country code.
+            (bool) preg_match('/^[1-9]\d{10,14}$/', $digits) => $digits,
+            // Singapore: 65 and 8 digits.
+            (bool) preg_match('/^65[3689]\d{7}$/', $digits) => $digits,
+            default => null,
+        };
+
+        return ['number' => $number, 'shown' => $number ? '+'.$number : $phone];
     }
 
     private function language(?string $language): ?string

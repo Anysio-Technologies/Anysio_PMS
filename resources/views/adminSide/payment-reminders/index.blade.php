@@ -183,8 +183,7 @@
                             </div>
                             <x-form.textarea rows="9" maxlength="2000" x-model="draft.message" x-bind:aria-label="`Message to ${draft.tenant}`" />
                             <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                <p class="text-xs text-gray-500" aria-live="polite" x-text="draft.opened ? 'Opened in WhatsApp. Press send there. It will not be sent in the app too.'
-                                    : (!draft.app ? 'This tenant can\'t get it in the app. Use WhatsApp.' : (!draft.whatsapp ? 'No phone number on the tenant\'s record, so WhatsApp is not available.' : ''))"></p>
+                                <p class="text-xs text-gray-500" aria-live="polite" x-text="draft.opened ? 'Opened in WhatsApp. Press send there. It will not be sent in the app too.' : whatsAppNote(draft)"></p>
                                 <button type="button" x-show="draft.whatsapp" :disabled="draft.opening || sending || draft.message.trim() === ''" @click="openWhatsApp(draft)"
                                     class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
                                     x-text="draft.opened ? 'Open WhatsApp again' : 'Open WhatsApp'"></button>

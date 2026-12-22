@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { paymentReminders, ulid } from '../../resources/js/payment-reminders.js';
 
-const draft = (id, language = 'en') => ({ lease_id: id, tenant: id, language, balance: 100, app: true, whatsapp: true, messages: { en: `en ${id}`, zh: `zh ${id}`, ms: `ms ${id}` } });
+const draft = (id, language = 'en') => ({ lease_id: id, tenant: id, language, balance: 100, app: true, whatsapp: { number: '60123456789', shown: '+60123456789' }, messages: { en: `en ${id}`, zh: `zh ${id}`, ms: `ms ${id}` } });
 const setup = (responses = {}) => {
     const calls = [], events = [], errors = [], tabs = [];
     let reloads = 0;
@@ -101,6 +101,13 @@ test('a refused WhatsApp closes the empty tab; closing after an opened one reloa
     await state.openWhatsApp(state.drafts[0]);
     state.closeReview();
     assert.equal(reloads(), 1);
+});
+
+test('the manager sees which number WhatsApp will use', () => {
+    const { state } = setup();
+    assert.equal(state.whatsAppNote(draft('a')), 'WhatsApp: +60123456789');
+    assert.match(state.whatsAppNote({ app: true, whatsapp: { number: null, shown: '123456789' } }), /^Phone on record: 123456789\. The country code is not clear/);
+    assert.match(state.whatsAppNote({ app: false, whatsapp: null }), /^This tenant can't get it in the app\. No phone number/);
 });
 
 test('an empty message blocks sending and removing everyone closes the review', async () => {

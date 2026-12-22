@@ -46,6 +46,12 @@ export function paymentReminders(config) {
             if (this.openedAny) window.location.reload();
             else this.$dispatch('close-modal', 'review-reminders');
         },
+        whatsAppNote(draft) {
+            const phone = !draft.whatsapp ? 'No phone number on the tenant\'s record, so WhatsApp is not available.'
+                : draft.whatsapp.number ? `WhatsApp: ${draft.whatsapp.shown}`
+                    : `Phone on record: ${draft.whatsapp.shown}. The country code is not clear, so WhatsApp will ask you to choose the contact.`;
+            return draft.app ? phone : `This tenant can't get it in the app. ${phone}`;
+        },
         async openWhatsApp(draft) {
             if (draft.opening || this.sending || draft.message.trim() === '') return;
             draft.opening = true;

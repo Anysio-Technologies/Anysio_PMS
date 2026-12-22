@@ -78,7 +78,18 @@ class AccountInviteLinkController extends Controller
             'url' => $url,
             'name' => $user->name,
             'expires' => $user->invite_expires_at->format('d/m/Y'),
-            'whatsapp' => whatsapp_number($phone),
+            'whatsapp' => $this->whatsappNumber($phone),
         ]);
+    }
+
+    /** wa.me needs the number with its country code: local numbers such as 012-345 6789 become 6012…. */
+    private function whatsappNumber(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        if (strlen($digits) < 9) {
+            return null;
+        }
+
+        return str_starts_with($digits, '0') ? '6'.$digits : $digits;
     }
 }
