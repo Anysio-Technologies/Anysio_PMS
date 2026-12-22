@@ -1,21 +1,36 @@
 @php
     $ownerBillingKey = \App\Services\OwnerBillingService::SETTING_KEY;
     $ownerBillingTargets = ['property' => 'Property', 'unit' => 'Unit', 'room' => 'Room'];
+    $ownerBillingDays = collect(range(1, 28))->mapWithKeys(fn ($day) => [$day => __('Day').' '.$day])->all()
+        + [\App\Services\OwnerBillingService::LAST_DAY => __('Last day')];
+    $ownerBillingMonths = ['current' => __('Same month'), 'next' => __('Next month')];
+    $ownerBillingProperties = $ownerBillingProperties ?? [];
     // Stored amounts are cents; the form edits RM.
     $ownerBillingRules = old($ownerBillingKey.'.rules', collect(data_get($settings, $ownerBillingKey.'.value.rules', []))
         ->map(fn ($rule) => [
             'targets' => $rule['targets'] ?? [],
             'fee_type_id' => $rule['fee_type_id'] ?? '',
             'amount' => number_format(((int) ($rule['amount'] ?? 0)) / 100, 2, '.', ''),
+            'property_prices' => collect($rule['property_prices'] ?? [])->only(array_keys($ownerBillingProperties))
+                ->map(fn ($cents, $id) => ['property_id' => $id, 'amount' => number_format($cents / 100, 2, '.', '')])->values()->all(),
             'billing_day' => $rule['billing_day'] ?? 1,
+            'bill_for' => $rule['bill_for'] ?? 'current',
         ])->all()) ?: [];
-    // Alpine rows: the shared select binds arrays, so the fee type is a one-item array.
+    // Alpine rows: the shared select binds arrays, so single choices are one-item arrays.
     $ownerBillingRows = collect($ownerBillingRules)->values()->map(fn ($rule, $i) => [
         'uid' => $i + 1,
         'targets' => array_values((array) ($rule['targets'] ?? [])),
         'fee' => filled($rule['fee_type_id'] ?? null) ? [(string) $rule['fee_type_id']] : [],
         'amount' => $rule['amount'] ?? '',
-        'billing_day' => $rule['billing_day'] ?? 1,
+        // Properties with the same price share one row.
+        'prices' => collect(is_array($rule['property_prices'] ?? null) ? $rule['property_prices'] : [])
+            ->groupBy(fn ($price) => (string) ($price['amount'] ?? ''))->values()->map(fn ($group, $j) => [
+                'uid' => $j + 1,
+                'properties' => $group->pluck('property_id')->filter()->map(fn ($id) => (string) $id)->unique()->values()->all(),
+                'amount' => $group->first()['amount'] ?? '',
+            ])->all(),
+        'day' => [(string) ($rule['billing_day'] ?? 1)],
+        'billFor' => [(string) ($rule['bill_for'] ?? 'current')],
     ])->all();
     $ownerBillingActive = filter_var(old('is_active.'.$ownerBillingKey, data_get($settings, $ownerBillingKey.'.is_active', true)), FILTER_VALIDATE_BOOLEAN);
 @endphp
@@ -24,8 +39,26 @@
     editingOwnerBilling: @js($errors->has($ownerBillingKey.'*')),
     ownerBillingActive: @js($ownerBillingActive),
     rules: @js($ownerBillingRows),
-    nextUid: {{ count($ownerBillingRows) + 1 }},
-    addRule() { this.rules.push({ uid: this.nextUid++, targets: ['unit'], fee: [], amount: '', billing_day: 1 }); },
+    nextUid: {{ max(count($ownerBillingRows), collect($ownerBillingRows)->max(fn ($row) => count($row['prices'])) ?? 0) + 1 }},
+    today: @js(today(config('app.timezone'))->format('Y-m-d')),
+    addRule() { this.rules.push({ uid: this.nextUid++, targets: ['unit'], fee: [], amount: '', prices: [], day: ['1'], billFor: ['current'] }); },
+    addPrice(rule) { rule.prices.push({ uid: this.nextUid++, properties: [], amount: '' }); },
+    {{-- One entry per property; a row without a property is still sent, so saving reports it instead of dropping it. --}}
+    pricesJson(rule) {
+        return JSON.stringify(rule.prices.flatMap(price => (price.properties.length ? price.properties : [''])
+            .map(id => ({ property_id: id, amount: price.amount }))));
+    },
+    nextRun(rule) {
+        const [year, month, date] = this.today.split('-').map(Number);
+        const on = offset => rule.day[0] === 'last' ? new Date(year, month + offset, 0) : new Date(year, month - 1 + offset, Number(rule.day[0] || 1));
+        const run = on(0) > new Date(year, month - 1, date) ? on(0) : on(1);
+        const billed = new Date(run.getFullYear(), run.getMonth() + (rule.billFor[0] === 'next' ? 1 : 0), 1);
+        const pad = value => String(value).padStart(2, '0');
+        return {
+            date: `${pad(run.getDate())}/${pad(run.getMonth() + 1)}/${run.getFullYear()}`,
+            month: `${pad(billed.getMonth() + 1)}/${billed.getFullYear()}`,
+        };
+    },
     removeRule(index) { this.rules.splice(index, 1); },
 }">
 <x-form.form method="POST" action="{{ route('admin.settings.update') }}" class="space-y-6">
@@ -52,7 +85,7 @@
             <div class="mt-6 space-y-6">
                 <div class="flex items-center justify-between gap-4">
                     <x-form.input-label id="owner_billing_active_label" for="owner_billing_active" :value="__('Auto-generate Owner Invoices')"
-                        info="{{ __('When enabled, invoices are generated every day the rules below are due. Invoices are never generated twice for the same place, fee type and date.') }}" />
+                        info="{{ __('When enabled, invoices are generated every day the rules below are due. Invoices are never generated twice for the same place, fee type and month.') }}" />
                     <input type="hidden" name="is_active[{{ $ownerBillingKey }}]" value="0">
                     <button type="button" role="switch" aria-labelledby="owner_billing_active_label"
                         :disabled="!editingOwnerBilling" :aria-checked="ownerBillingActive"
@@ -74,43 +107,84 @@
                 {{-- One compact row per charge; the header labels apply to every row on wider screens. --}}
                 <div x-show="rules.length > 0" class="space-y-2">
                     <div class="hidden md:grid md:grid-cols-12 md:gap-3 px-1">
-                        <x-form.input-label class="md:col-span-4" :value="__('Generate For')" :required="true" />
-                        <x-form.input-label class="md:col-span-4" :value="__('Fee Type')" :required="true" />
-                        <x-form.input-label class="md:col-span-2" :value="__('Price (RM)')" :required="true" />
-                        <x-form.input-label class="md:col-span-1" :value="__('Day')" :required="true"
-                            info="{{ __('Monthly on this day (1 to 28), for example 1 = every 1st of the month.') }}" />
+                        <x-form.input-label class="md:col-span-3" :value="__('Generate For')" :required="true" />
+                        <x-form.input-label class="md:col-span-3" :value="__('Fee Type')" :required="true" />
+                        <x-form.input-label class="md:col-span-2" :value="__('Price (RM)')" :required="true"
+                            info="{{ __('The price for every property, except the ones listed under Property Prices.') }}" />
+                        <x-form.input-label class="md:col-span-2" :value="__('Generate On')" :required="true"
+                            info="{{ __('The day of each month the invoice is generated.') }}" />
+                        <x-form.input-label class="md:col-span-2" :value="__('Invoice For')" :required="true"
+                            info="{{ __('The month the invoice is for: the month it is generated in, or the month after.') }}" />
                     </div>
 
                     <template x-for="(rule, index) in rules" :key="rule.uid">
-                        <div class="grid grid-cols-1 gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3 md:grid-cols-12 md:items-start">
-                            <div class="md:col-span-4">
-                                <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Generate For') }}</span>
-                                <x-form.input-select :multiple="true" :options="$ownerBillingTargets" x-model="rule.targets"
-                                    disabledWhen="!editingOwnerBilling" />
-                                <template x-for="target in rule.targets" :key="target">
-                                    <input type="hidden" :name="`{{ $ownerBillingKey }}[rules][${index}][targets][]`" :value="target" :disabled="!editingOwnerBilling">
+                        <div class="space-y-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
+                            <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start">
+                                <div class="md:col-span-3">
+                                    <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Generate For') }}</span>
+                                    <x-form.input-select :multiple="true" :options="$ownerBillingTargets" x-model="rule.targets"
+                                        disabledWhen="!editingOwnerBilling" />
+                                    <template x-for="target in rule.targets" :key="target">
+                                        <input type="hidden" :name="`{{ $ownerBillingKey }}[rules][${index}][targets][]`" :value="target" :disabled="!editingOwnerBilling">
+                                    </template>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Fee Type') }}</span>
+                                    <x-form.input-select :options="$ownerBillingFeeTypes ?? []" x-model="rule.fee"
+                                        disabledWhen="!editingOwnerBilling" placeholder="{{ __('Select fee type') }}" />
+                                    <input type="hidden" :name="`{{ $ownerBillingKey }}[rules][${index}][fee_type_id]`" :value="rule.fee[0] || ''" :disabled="!editingOwnerBilling">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Price (RM)') }}</span>
+                                    <x-form.text-input type="number" min="0.01" step="0.01" required x-model="rule.amount" aria-label="{{ __('Price (RM)') }}"
+                                        x-bind:name="`{{ $ownerBillingKey }}[rules][${index}][amount]`" x-bind:disabled="!editingOwnerBilling" />
+                                </div>
+                                <div class="md:col-span-2">
+                                    <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Generate On') }}</span>
+                                    <x-form.input-select :options="$ownerBillingDays" x-model="rule.day" disabledWhen="!editingOwnerBilling" />
+                                    <input type="hidden" :name="`{{ $ownerBillingKey }}[rules][${index}][billing_day]`" :value="rule.day[0] || ''" :disabled="!editingOwnerBilling">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Invoice For') }}</span>
+                                    <x-form.input-select :options="$ownerBillingMonths" x-model="rule.billFor" disabledWhen="!editingOwnerBilling" />
+                                    <input type="hidden" :name="`{{ $ownerBillingKey }}[rules][${index}][bill_for]`" :value="rule.billFor[0] || ''" :disabled="!editingOwnerBilling">
+                                </div>
+                            </div>
+
+                            {{-- Properties that pay a different price; sent as one JSON field. --}}
+                            <div class="space-y-2">
+                                <input type="hidden" :name="`{{ $ownerBillingKey }}[rules][${index}][property_prices]`" :value="pricesJson(rule)" :disabled="!editingOwnerBilling">
+                                <p x-show="rule.prices.length > 0" class="text-xs font-medium uppercase text-gray-600">{{ __('Property Prices') }}</p>
+                                <template x-for="(price, priceIndex) in rule.prices" :key="price.uid">
+                                    <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start">
+                                        <div class="md:col-span-4">
+                                            <x-form.input-select :multiple="true" :options="$ownerBillingProperties" x-model="price.properties" :lazyOptions="true"
+                                                disabledWhen="!editingOwnerBilling" placeholder="{{ __('Select properties') }}" />
+                                        </div>
+                                        <div class="md:col-span-2">
+                                            <x-form.text-input type="number" min="0.01" step="0.01" required x-model="price.amount"
+                                                aria-label="{{ __('Property price (RM)') }}" placeholder="{{ __('Price (RM)') }}" x-bind:disabled="!editingOwnerBilling" />
+                                        </div>
+                                        <div class="md:col-span-2">
+                                            <button type="button" x-show="editingOwnerBilling" x-cloak @click="rule.prices.splice(priceIndex, 1)"
+                                                class="inline-flex h-[38px] items-center justify-center rounded-md px-2 text-sm font-medium text-rose-600 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                                                aria-label="{{ __('Remove property price') }}">{{ __('Remove') }}</button>
+                                        </div>
+                                    </div>
                                 </template>
                             </div>
-                            <div class="md:col-span-4">
-                                <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Fee Type') }}</span>
-                                <x-form.input-select :options="$ownerBillingFeeTypes ?? []" x-model="rule.fee"
-                                    disabledWhen="!editingOwnerBilling" placeholder="{{ __('Select fee type') }}" />
-                                <input type="hidden" :name="`{{ $ownerBillingKey }}[rules][${index}][fee_type_id]`" :value="rule.fee[0] || ''" :disabled="!editingOwnerBilling">
-                            </div>
-                            <div class="md:col-span-2">
-                                <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Price (RM)') }}</span>
-                                <x-form.text-input type="number" min="0.01" step="0.01" required x-model="rule.amount" aria-label="{{ __('Price (RM)') }}"
-                                    x-bind:name="`{{ $ownerBillingKey }}[rules][${index}][amount]`" x-bind:disabled="!editingOwnerBilling" />
-                            </div>
-                            <div class="md:col-span-1">
-                                <span class="mb-1 block text-xs font-medium uppercase text-gray-600 md:hidden">{{ __('Day of Month') }}</span>
-                                <x-form.text-input type="number" min="1" max="28" step="1" required x-model="rule.billing_day" aria-label="{{ __('Day of month') }}"
-                                    x-bind:name="`{{ $ownerBillingKey }}[rules][${index}][billing_day]`" x-bind:disabled="!editingOwnerBilling" />
-                            </div>
-                            <div class="md:col-span-1 flex md:justify-end">
-                                <button type="button" x-show="editingOwnerBilling" x-cloak @click="removeRule(index)"
-                                    class="inline-flex h-[38px] items-center justify-center rounded-md px-2 text-sm font-medium text-rose-600 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                                    aria-label="{{ __('Remove charge') }}">{{ __('Remove') }}</button>
+
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <p class="text-sm text-gray-500">
+                                    {{ __('Next: generated on') }} <span class="font-medium text-gray-700" x-text="nextRun(rule).date"></span>
+                                    {{ __('for') }} <span class="font-medium text-gray-700" x-text="nextRun(rule).month"></span>
+                                </p>
+                                <div class="flex items-center gap-3" x-show="editingOwnerBilling" x-cloak>
+                                    @if ($ownerBillingProperties)
+                                    <x-form.secondary-button size="sm" @click="addPrice(rule)">{{ __('Add Property Price') }}</x-form.secondary-button>
+                                    @endif
+                                    <x-form.secondary-button size="sm" @click="removeRule(index)">{{ __('Remove Charge') }}</x-form.secondary-button>
+                                </div>
                             </div>
                         </div>
                     </template>

@@ -135,7 +135,7 @@ class UtilityInvoiceService
             }
             $consumption = $legacySnapshot['usage'] ?? $record->consumption;
             $method = $snapshot['method'] ?? data_get($snapshot, 'tariff.calculation');
-            $unbilledShares = $record->allocations->contains(fn ($a) => $a->lease_id && $a->amount > 0 && !$a->invoice_item_id);
+            $unbilledShares = $record->allocations->contains(fn ($a) => $a->lease_id && $a->amount !== 0 && !$a->invoice_item_id);
             if ($issuedInvoices->has($record->id) && !$unbilledShares) {
                 $generated[] = $this->locationFields($service) + ['reading_id' => $record->id, 'from' => $from, 'to' => $to,
                     'consumption' => $consumption, 'amount' => $record->amount, 'invoices' => $issuedInvoices->get($record->id)];
@@ -152,7 +152,7 @@ class UtilityInvoiceService
             elseif (!data_get($snapshot, 'tariff.billable', false)) $reason = 'The applied official tariff needs verification or a contractual custom tariff';
             elseif (!in_array($method, ['fixed', 'actual_bill']) && ($record->prev_reading === null || $record->curr_reading === null
                 || $consumption === null || $record->curr_reading_date?->gt(today()))) $reason = 'Complete valid physical meter readings before billing';
-            elseif ($record->amount <= 0) $reason = 'No positive amount to collect';
+            elseif ($record->amount === 0) $reason = 'The amount is zero, so there is nothing to invoice';
             elseif (in_array($record->id, $usedSubmeters, true)) $reason = 'This submeter is already used by a shared-source allocation';
             elseif ($payerMode === 'owner_all') [$candidates, $reason] = $this->ownerShare($service, $manager, $from, $to, $snapshot['final_amount']);
             elseif ($service->billing_scope === 'shared') {
@@ -161,7 +161,7 @@ class UtilityInvoiceService
                 elseif ($allocations->sum('amount') !== $record->amount || $allocations->contains(fn ($a) => $a->revision !== $record->allocation_revision
                     || !hash_equals(UtilityAllocationService::sourceHash($record), data_get($a->snapshot, 'source_hash', '')))) $reason = 'Allocation source changed; review and reallocate before billing';
                 else foreach ($allocations as $allocation) {
-                    if (!$allocation->lease_id || $allocation->amount <= 0 || $allocation->invoice_item_id) continue;
+                    if (!$allocation->lease_id || $allocation->amount === 0 || $allocation->invoice_item_id) continue;
                     $lease = $leaseMap->get($allocation->lease_id);
                     if (!$this->eligibleLease($lease, $manager, $allocation->from_date->toDateString(), $allocation->to_date->toDateString())) {
                         $reason = 'An allocated lease does not cover its approved interval'; break;
@@ -284,7 +284,8 @@ class UtilityInvoiceService
                         Utility::findOrFail($entry['reading_id'])->update($attributes);
                     }
                 }
-                $payment = $invoiceService->applyWalletToNewInvoice($invoice, $manager);
+                // A credit has nothing to collect; anything else follows the automatic wallet setting.
+                $payment = $invoiceService->settleCreditInvoice($invoice) ? null : $invoiceService->applyWalletToNewInvoice($invoice, $manager);
                 if ($payment) $summary = $invoiceService->mergeWalletPaymentSummary($summary, $payment);
                 foreach ($refunds as $refund) app(RefundService::class)->refreshSettlement($refund);
             }

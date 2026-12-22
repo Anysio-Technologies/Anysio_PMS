@@ -17,7 +17,7 @@ Leases that end soon show **PENDING ACTION** on the Leases list. How early depen
 1. Open **Leases** and click the lease.
 2. Under **Lease Progression**, click **RENEW LEASE**. You can also use **ACTIONS → Renew Lease** on the Leases list.
 
-**RENEW LEASE** is shown only for the current term, and not after it is cancelled, checked out or refunded.
+**RENEW LEASE** is shown only for the current term, and not after it is cancelled, checked out or refunded. If the lease was checked out by mistake, use **UNDO CHECK OUT** first. See [Check out a tenant](handbook:staff/check-out-a-tenant).
 
 ![The lease page with Renew Lease under Lease Progression](lease-progression.png)
 

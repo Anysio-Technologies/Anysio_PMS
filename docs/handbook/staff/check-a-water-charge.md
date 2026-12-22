@@ -44,7 +44,7 @@ When the invoice is already issued:
 2. Click **Preview Correction**. The preview shows the old and new amount and the difference.
 3. Tick **Void the current invoice and issue this replacement.** and click **Confirm Correction**.
 
-The old invoice is voided and replaced. Any amount already paid goes to the payer's wallet. The original readings stay in the history.
+The old invoice is voided and replaced. Any amount already paid goes to the payer's wallet. For a credit, enter a minus amount such as -11.00. The old credit is taken out of the wallet and the new one is added. The original readings stay in the history.
 
 ## Reading history
 

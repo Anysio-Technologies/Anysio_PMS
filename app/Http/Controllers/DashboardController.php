@@ -318,6 +318,7 @@ class DashboardController extends Controller
                 ->orderBy('leases.is_pending_renewal', $direction),
             'refund_status' => Refund::select('refunds.status')
                 ->whereColumn('refunds.lease_id', 'leases.id')
+                ->where('refunds.status', '!=', \App\Enums\RefundStatus::CANCELLED)
                 ->latest('refunds.created_at')
                 ->limit(1),
         ];

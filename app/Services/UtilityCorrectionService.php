@@ -43,7 +43,7 @@ class UtilityCorrectionService
     {
         $this->authorize($manager, $reading);
         $data = Validator::make($input, ['allocation_id' => ['nullable', 'ulid'],
-            'amount' => ['required', 'numeric', 'between:0,21474836.47', 'decimal:0,2'],
+            'amount' => ['required', 'numeric', 'between:-21474836.47,21474836.47', 'decimal:0,2'],
             'reason' => ['required', 'string', 'min:5', 'max:2000']])->validate();
         return DB::transaction(function () use ($manager, $reading, $data) {
             User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
@@ -57,7 +57,7 @@ class UtilityCorrectionService
             }
             $invoice = $item->invoice;
             abort_unless($this->managesInvoice($manager, $invoice), 403);
-            $amount = UtilityDecimal::scaled($data['amount'], 2);
+            $amount = UtilityDecimal::scaled($data['amount'], 2, true);
             if ($amount === (int) $item->amount) throw ValidationException::withMessages(['amount' => 'The corrected amount must differ from the current invoice item.']);
             return UtilityCorrection::create(['management_user_id' => $manager->id, 'utility_id' => $reading->id,
                 'utility_allocation_id' => $allocation?->id, 'original_invoice_item_id' => $item->id,
@@ -94,7 +94,7 @@ class UtilityCorrectionService
             $completed = $refunds->first(fn ($r) => $r->status === \App\Enums\RefundStatus::PAID);
             $items = $invoice->items()->orderBy('id')->get();
             $total = $items->sum('amount') - $item->amount + $proposal->replacement_snapshot['final_amount'];
-            if ($total < 0 || $total > 4294967295) throw ValidationException::withMessages(['amount' => 'The replacement invoice total is outside the supported range.']);
+            if (abs($total) > 4294967295) throw ValidationException::withMessages(['amount' => 'The replacement invoice total is outside the supported range.']);
             app(InvoiceService::class)->voidInvoice($invoice, 'Utility correction '.$proposal->id.': '.$proposal->reason);
             do { $number = app(DocumentSequenceService::class)->generateInvoiceNumber($manager); }
             while (Invoice::withTrashed()->where('invoice_no', $number)->exists());
@@ -125,7 +125,7 @@ class UtilityCorrectionService
                     'original_snapshot' => ['amount' => $old->amount], 'replacement_snapshot' => ['final_amount' => $new->amount, 'method' => 'unchanged_invoice_carry_forward'],
                     'difference' => 0, 'reason' => 'Carried unchanged during correction '.$proposal->id, 'status' => 'issued']);
             }
-            app(InvoiceService::class)->applyWalletToNewInvoice($replacement, $manager);
+            if (!app(InvoiceService::class)->settleCreditInvoice($replacement)) app(InvoiceService::class)->applyWalletToNewInvoice($replacement, $manager);
             foreach ($refunds as $refund) app(RefundService::class)->refreshSettlement($refund);
             return $replacement;
         }, 3);

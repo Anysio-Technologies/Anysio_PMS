@@ -12,6 +12,13 @@ window.replaceDocumentTemplateVariables = replaceTemplateVariables;
 window.fillDocumentTemplateImages = fillTemplateImages;
 import './lease-invoice-documents';
 import Alpine from 'alpinejs';
+// Date fields call these globals when Alpine starts, so they must be set before Alpine.start().
+import flatpickr from 'flatpickr';
+import monthSelectPlugin from 'flatpickr/dist/plugins/monthSelect';
+window.flatpickr = flatpickr;
+window.monthSelectPlugin = monthSelectPlugin;
+// The chart library is 1 MB: download it only when someone opens a chart.
+window.loadApexCharts = () => import('apexcharts').then(module => module.default);
 import { receiptPreviewHistoryDirective } from './receipt-preview-history';
 Alpine.directive('receipt-preview-history', receiptPreviewHistoryDirective);
 import { smartReceipt } from './smart-receipt';
@@ -63,7 +70,10 @@ enableHandbookImageZoom();
 Alpine.start();
 
 import { initAjaxSearch } from './ajax-search';
-import { createAgreementEditor, updateBlocks } from './editor/init';
+// Document previews need only the page layout. The template editor itself (GrapesJS, over 1 MB) is loaded by
+// <x-ui.editor>; never import ./editor/init here, or every page downloads it.
+import { documentHtml, printDocument, resizeDocumentPaper } from './editor/document-layout';
+window.documentLayout = { documentHtml, printDocument, resizeDocumentPaper };
 
 document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.querySelector('#table-search-input');
@@ -72,8 +82,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-window.createAgreementEditor = createAgreementEditor;
-window.updateBlocks = updateBlocks;
 import './customer-service';
 import './tenant-lease-navigation';
 

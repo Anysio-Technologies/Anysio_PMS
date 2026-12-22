@@ -1,9 +1,9 @@
-# Update 6: Simpler Water Reading Entry and Meter Reading Format
+# Update 6: Simpler water readings, Undo Check Out and faster pages
 
 Changes made after Update 5. Not on the server yet.
 
-**Title:** Simpler Water Reading Entry and Meter Reading Format
-**Summary:** Water Reading Entry now shows one short line per meter, with details in a side panel. With Smart Scan, you can choose which digits of a meter reading are filled in.
+**Title:** Simpler water readings, Undo Check Out and faster pages
+**Summary:** Water Reading Entry now shows one short line per meter, and Smart Scan can fill in only the digits you record. A lease checked out by mistake can be put back with Undo Check Out, owner auto invoices can have a price per property, and pages open faster on older laptops and slow internet.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -51,3 +51,37 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** Saved readings keep the tariff they were saved with, so a tariff you set afterwards did not show in **Preview Invoices**. The page and the preview now tell you how many saved readings still use an earlier tariff. Click **Recalculate** to use the current one for all of them. The readings and their dates stay the same, and invoices already generated do not change.
 - **Before picture:** images/update-6/water-tariff-recalculate-before.png
 - **After picture:** images/update-6/water-tariff-recalculate-after.png
+
+### 6. Undo a check-out made by mistake
+- **Category:** Lease Check Out
+- **Type:** New
+- **Page or module:** Leases
+- **Show to:** Management User
+- **Details:** If a lease was checked out by mistake, for example when you meant to renew it, click **Undo Check Out** in its **ACTIONS** menu or on the lease page and enter a **Reason**. The lease goes back to **CURRENT** (or **END** if its end date has passed) and can be renewed again, and its draft refund is cancelled. It works while the refund is a draft or not started; a pending or approved refund must go back to Draft first, and a paid refund can't be undone. Maintenance and deduction charges already added stay invoiced to the tenant, and the window lists them so you can void any that are wrong.
+- **Before picture:** images/update-6/undo-check-out-before.png
+- **After picture:** images/update-6/undo-check-out-after.png
+
+### 7. Pages open faster
+- **Category:** General
+- **Type:** Improved
+- **Page or module:** All pages
+- **Show to:** System Admin, Management User, Tenant, Owner
+- **Details:** Pages now download much less, so they open sooner on older laptops and slow internet. The biggest difference is on **Leases**, the **Dashboard** and **Settings**. In the lease list, **View Agreement** now loads the agreement when you click it, so it may take a moment to appear.
+
+### 8. Owner Auto Invoices: a price per property, and choose the day and month
+- **Category:** Invoice
+- **Type:** Improved
+- **Page or module:** Settings (Payment, Owner Auto Invoices)
+- **Show to:** Management User
+- **Details:** A charge can now have a different price for some properties, for example a management fee of RM 50.00 per unit but RM 45.50 in two of your properties. Click **Add Property Price** in the charge and choose one or more properties. **Day** is now **Generate On**, which also has **Last day**, and the new **Invoice For** sets whether the invoice is for the **Same month** or the **Next month**. A line under each charge shows the next date and month. Each fee type is now billed once a month for a place, so changing the day does not bill the same month twice. Also fixed: two charges for the same kind of place, such as a management fee and a sinking fund for units, can now be saved together.
+- **Before picture:** images/update-6/owner-auto-invoices-before.png
+- **After picture:** images/update-6/owner-auto-invoices-after.png
+
+### 9. Lower water readings are billed as a credit
+- **Category:** Water & Utilities
+- **Type:** Improved
+- **Page or module:** Utilities (Water Reading Entry, Preview Invoices) and Invoices
+- **Show to:** Management User
+- **Details:** When the new reading is lower than the last one, Anysio now works out the usage as a minus and bills it as a credit, instead of leaving the amount empty. For example, 100 then 90 is -10 m³, and at RM 1.10 the invoice shows **RM (11.00)**. Brackets mean money back to the payer. The credit goes into the tenant's or owner's wallet and the invoice is marked **PAID**. The tariff's minimum charge is not applied to a credit. Until you save it, the reading shows **Lower than last** so you can check it, and **Preview Invoices** lists the credits before you generate. If a meter was replaced or went past its highest number, record a meter event instead.
+- **Before picture:** images/update-6/water-credit-before.png
+- **After picture:** images/update-6/water-credit-after.png

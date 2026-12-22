@@ -67,7 +67,7 @@ class NotificationService
         $recipientId = $subscription ? $invoice->user_id : $invoice->lease?->tenant?->user_id;
         $data = [
             'id' => $invoice->id, 'name' => $invoice->invoice_no,
-            'amount' => number_format($invoice->total_amount / 100, 2),
+            'amount' => \App\Support\Money::amount($invoice->total_amount),
             'status' => ucfirst($invoice->status),
             'url' => $subscription ? route('admin.invoices.show', $invoice) : route('tenants.invoices.index'),
             'management_user_id' => !$subscription && $invoice->lease ? app(LeaseManagementResolver::class)->resolve($invoice->lease)?->id : null,

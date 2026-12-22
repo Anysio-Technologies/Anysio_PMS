@@ -796,30 +796,95 @@ class UtilitySetupTest extends TestCase
         $this->saveReading($this->readingInput($this->readingRow(), ['current' => '99']));
     }
 
-    public function test_lower_actual_reading_is_saved_for_review_without_a_billable_charge(): void
+    public function test_lower_reading_is_saved_with_negative_usage_and_a_credit(): void
     {
         $row = $this->enableWaterEntry();
         $this->saveReading($this->readingInput($row, ['current' => '9']));
         $record = $this->service('ra')->records()->firstOrFail();
         $this->assertSame('9.000', $record->curr_reading);
-        $this->assertSame('10.125', $record->prev_reading);
-        $this->assertNull($record->consumption);
-        $this->assertNull($record->amount);
-        $this->assertStringContainsString('lower than previous', $record->calculation_details['review_reason']);
-        $preview = app(UtilityInvoiceService::class)->preview(User::findOrFail($this->ids['a']), '2026-11');
-        $this->assertSame([], $preview['entries']);
-        $this->assertStringContainsString('lower than previous', $preview['skipped'][0]['reason']);
-        try {
-            app(UtilityInvoiceService::class)->generate(User::findOrFail($this->ids['a']), '2026-11', $preview['digest']);
-            $this->fail('An unresolved lower reading must not generate an invoice');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('invoices', $exception->errors());
-        }
-        $this->saveReading($this->readingInput($this->readingRow(), ['current' => '12.470']));
-        $record->refresh();
-        $this->assertSame('2.345', $record->consumption);
-        $this->assertSame(586, $record->amount);
+        $this->assertSame('-1.125', $record->consumption);
+        $this->assertSame(-281, $record->amount); // -1.125 m3 x RM 2.50 = -RM 2.8125
         $this->assertArrayNotHasKey('review_reason', $record->calculation_details);
+        $this->saveReading($this->readingInput($this->readingRow(), ['current' => '12.470']));
+        $this->assertSame(['2.345', 586], [$record->refresh()->consumption, $record->amount]);
+    }
+
+    public function test_lower_reading_saved_before_credits_existed_is_offered_for_recalculation(): void
+    {
+        $this->saveReading($this->readingInput($this->enableWaterEntry(), ['current' => '9', 'rate' => '']));
+        $record = $this->service('ra')->records()->sole();
+        DB::table('utilities')->where('id', $record->id)->update(['consumption' => null, 'amount' => null,
+            'calculation_details' => json_encode(array_replace($record->calculation_details, ['final_amount' => null, 'amount' => null, 'usage' => null, 'review_reason' => 'Current reading is lower than previous reading.']))]);
+        $this->assertTrue($this->readingRow()['calculationNeedsRepair']);
+        $this->assertSame(1, Model::withoutEvents(fn () => app(UtilityReadingService::class)->applyCurrentTariff(User::findOrFail($this->ids['a']), '2026-11')));
+        $this->assertSame(['-1.125', -84], [$record->refresh()->consumption, $record->amount]); // RM 0.75 per m3, no RM 7.50 minimum
+        $this->assertFalse($this->readingRow()['calculationNeedsRepair']);
+    }
+
+    private function walletTables(): void
+    {
+        (require database_path('migrations/2026_01_03_145020_create_transactions_table.php'))->up();
+        (require database_path('migrations/2026_01_03_145021_create_wallets_table.php'))->up();
+        (require database_path('migrations/2026_01_03_145022_create_wallet_transactions_table.php'))->up();
+        Schema::table('wallets', fn (Blueprint $table) => $table->string('reserved_refund_id')->nullable());
+    }
+
+    private function creditInvoice(): Invoice
+    {
+        $this->walletTables();
+        $row = $this->invoiceableWaterReading();
+        $this->saveReading($this->readingInput($row, ['previous' => $row['previous'], 'current' => '0.125', 'rate' => '1.1']));
+        $page = $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]))->assertOk()
+            ->assertSee('RM (11.00)')->assertSee('1 credit:')->assertSee('-10 m³ × RM 1.1 = RM (11)');
+        Model::withoutEvents(fn () => $this->post(route('admin.utilities.readings.invoices.generate'), ['preview_token' => $page->viewData('invoicePreviewToken')]))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        return Invoice::sole();
+    }
+
+    public function test_credit_invoice_is_negative_paid_and_credits_the_tenant_wallet_once(): void
+    {
+        $invoice = $this->creditInvoice();
+        $this->assertSame([-1100, -1100, 0, 'paid'], [$invoice->total_amount, $invoice->amount_paid, $invoice->amount_balance, $invoice->status]);
+        $this->assertSame(-1100, (int) $invoice->items()->sole()->amount);
+        $this->assertStringContainsString('-10.000 m3', $invoice->items()->sole()->description);
+        $this->assertSame(1100, (int) DB::table('wallets')->where('user_id', $this->ids['water-user'])->value('balance'));
+        $movement = DB::table('wallet_transactions')->sole();
+        $this->assertSame(['invoice_credit', $invoice->id, 1100], [$movement->type, $movement->reference_id, (int) $movement->amount]);
+        $this->assertTrue(app(\App\Services\InvoiceService::class)->settleCreditInvoice($invoice));
+        $this->assertSame(1, DB::table('wallet_transactions')->count());
+        $this->assertSame('0.125', $this->readingRow('2026-12')['previous']);
+        $this->assertSame(0, app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11')['lease_count']);
+    }
+
+    public function test_correcting_a_credit_invoice_replaces_the_wallet_credit(): void
+    {
+        $invoice = $this->creditInvoice();
+        foreach (['utilities.correct invoices', 'utilities.manage charges', 'utilities.reading history'] as $permission) Gate::define($permission, fn () => true);
+        $manager = User::findOrFail($this->ids['a']);
+        $reading = $this->service('ra')->records()->sole();
+        $service = app(\App\Services\UtilityCorrectionService::class);
+        $issued = Model::withoutEvents(fn () => $service->confirm($manager, $reading, $service->propose($manager, $reading,
+            ['amount' => '-5.00', 'reason' => 'Agreed smaller credit']), ['acknowledge_void' => '1']))->fresh();
+        $this->assertSame('void', $invoice->fresh()->status);
+        $this->assertSame([-500, -500, 0, 'paid'], [$issued->total_amount, $issued->amount_paid, $issued->amount_balance, $issued->status]);
+        $this->assertSame(500, (int) DB::table('wallets')->where('user_id', $this->ids['water-user'])->value('balance'));
+        $this->get(route('admin.utilities.charges.show', $reading))->assertOk()->assertSee('RM (11.00)');
+    }
+
+    public function test_voiding_a_credit_invoice_takes_the_credit_back_and_is_refused_once_it_is_spent(): void
+    {
+        $invoice = $this->creditInvoice();
+        $wallet = DB::table('wallets')->where('user_id', $this->ids['water-user']);
+        $void = fn () => Model::withoutEvents(fn () => app(\App\Services\InvoiceService::class)->voidInvoice($invoice->fresh(), 'Wrong reading'));
+        (clone $wallet)->update(['balance' => 1099]);
+        try { $void(); $this->fail('A spent credit must not be taken back.'); }
+        catch (ValidationException $exception) { $this->assertStringContainsString('no longer in the wallet', $exception->errors()['invoice'][0]); }
+        $this->assertSame('paid', $invoice->fresh()->status);
+        (clone $wallet)->update(['balance' => 1100]);
+        $void();
+        $this->assertSame('void', $invoice->fresh()->status);
+        $this->assertSame(0, (int) (clone $wallet)->value('balance'));
+        $this->assertSame(0, (int) DB::table('wallet_transactions')->sum('amount'));
     }
 
     public function test_recalculation_repairs_legacy_saved_details_and_clears_the_repair_flag(): void
@@ -1699,7 +1764,7 @@ class UtilitySetupTest extends TestCase
         $this->saveReading($this->readingInput($this->readingRow(), ['current' => '1']));
         $record = $this->service('ra')->records()->firstOrFail();
         $this->assertSame('1.000', $record->curr_reading);
-        $this->assertNull($record->amount);
+        $this->assertSame(-250, $record->amount);
         $this->assertSame('2.000', $this->service('ra')->opening_reading);
     }
 

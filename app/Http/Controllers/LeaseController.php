@@ -38,8 +38,12 @@ class LeaseController extends Controller
 
         // 1. 预加载多态关联与租客关联
         $query = Lease::with([
-            // Rooms show their unit's road number.
-            'leasable' => fn ($morphTo) => $morphTo->morphWith([Room::class => ['unit']]),
+            // Rooms show their unit's road number; every row shows the place's owner.
+            'leasable' => fn ($morphTo) => $morphTo->morphWith([
+                Room::class => ['unit.owner.owner'],
+                Unit::class => ['owner.owner'],
+                Property::class => ['owner'],
+            ]),
             'tenant.user',
         ]);
 
@@ -407,7 +411,7 @@ class LeaseController extends Controller
             if (is_array($submittedRefundContext)) {
                 $refundContext = $submittedRefundContext;
             } elseif ($lease) {
-                $refund = $lease->refunds()
+                $refund = $lease->openRefunds()
                     ->with('items.feeType')
                     ->latest('created_at')
                     ->first();
@@ -921,6 +925,30 @@ class LeaseController extends Controller
             && ($invoices->whereNotNull('settlement_refund_id')->isEmpty() || Gate::allows('leases.create refund adjustment'));
     }
 
+    /** View Agreement in a lease list: the agreement is loaded when it is opened, not printed into every row. */
+    public function agreementContent(Lease $lease, LeaseService $leaseService)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('leases.view agreement')) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->authorizeLeaseAccess($lease);
+
+        $lease->loadMissing(['charges.feeType', 'tenant.user', 'documentTemplate']);
+        $template = $lease->documentTemplate;
+        if (!$template || blank($template->html_template)) {
+            return response()->json(['message' => 'This lease has no agreement content.'], 404);
+        }
+
+        // Tenant and owner details: never keep a copy in a browser or proxy cache.
+        return response()->json([
+            'title' => $template->title,
+            'content' => $template->html_template,
+            'replacements' => $leaseService->getAgreementVariables($lease),
+            'rental_breakdown' => !$lease->stamping_status && !$lease->stamping_cert_path,
+            'rental_basis' => $leaseService->getAgreementRentalBasis($lease),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
     /** Cancel Lease window: the unpaid invoices that would be voided, as JSON. */
     public function cancelPreview(Lease $lease, LeaseService $leaseService)
     {
@@ -930,7 +958,7 @@ class LeaseController extends Controller
         $this->authorizeLeaseAccess($lease);
 
         $invoices = $leaseService->cancelBlockingInvoices($lease);
-        $money = fn ($cents) => number_format(((int) $cents) / 100, 2);
+        $money = fn ($cents) => \App\Support\Money::amount((int) $cents);
 
         return response()->json([
             'invoices' => $invoices->map(fn ($invoice) => [
@@ -950,6 +978,43 @@ class LeaseController extends Controller
             'total_paid' => $money($invoices->sum('amount_paid')),
             'can_void' => $this->canVoidInvoices($invoices),
         ]);
+    }
+
+    /** Undo Check Out window: the status the lease goes back to and the check-out charges it keeps, as JSON. */
+    public function undoCheckoutPreview(Lease $lease, LeaseService $leaseService)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('leases.check out lease')) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->authorizeLeaseAccess($lease);
+
+        try {
+            $leaseService->assertCheckoutCanBeUndone($lease);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'returns_to' => $leaseService->statusBeforeCheckout($lease) === 'End' ? 'END' : 'CURRENT',
+            'charges' => $leaseService->keptCheckoutCharges($lease),
+        ]);
+    }
+
+    public function undoCheckout(Request $request, Lease $lease, LeaseService $leaseService)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('leases.check out lease')) {
+            return redirect()->back()->with('error', 'You have no permission.');
+        }
+        $this->authorizeLeaseAccess($lease);
+        $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+
+        try {
+            $leaseService->undoCheckout($lease, $validated['reason'], get_effective_user());
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', 'Check-out undone. The lease is back to its previous status.');
     }
 
     public function cancel(Request $request, Lease $lease, LeaseService $leaseService)

@@ -77,6 +77,22 @@ When the refund is complete the window shows **Refund Completed**. Check-out doe
 
 Recording the refund in Anysio does not transfer the money. Make the bank transfer yourself.
 
+## Undo a check-out
+
+Use this when a lease was checked out by mistake, for example when you meant to renew it. Opening the Check Out window changes nothing: the lease becomes **CHECK OUT** only when the refund is saved as a draft or set as pending.
+
+1. Open the lease and click **UNDO CHECK OUT** under **Lease Progression**. You can also use **ACTIONS → Undo Check Out** on the Leases list.
+2. Read what will happen, enter the **Reason** and click **Undo Check Out**.
+
+The lease goes back to **CURRENT** (or **END** if its end date has passed) with the same dates and charges, and you can renew it as usual. The draft refund is cancelled and kept in the records with your reason.
+
+- The button shows only while the refund is a draft or not started. If the refund is pending, use **Return to Draft** first; if it is approved, use **Revoke Approval** first. A paid refund can't be undone.
+- Maintenance and deduction charges you added stay invoiced to the tenant. The window lists them. Void any that are wrong. See [Invoices on a lease](handbook:staff/bill-a-lease).
+- Automatic recurring invoices are not created while a lease is checked out. If a billing date passed in that time, check the lease's invoices for a missing one.
+- It can't be undone if the place already has another current lease, or if your package has no lease left.
+
+It needs the same permission as **CHECK OUT**.
+
 ## Refund statement
 
 Click **VIEW REFUND STATEMENT** on the lease to see or print the settlement for the tenant.

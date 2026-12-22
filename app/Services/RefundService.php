@@ -83,7 +83,7 @@ class RefundService {
         if ($this->hasCompletedRefund($lease)) {
             throw ValidationException::withMessages(['lease' => 'This tenant has already checked out. '.$afterCheckout]);
         }
-        $status = $lease->refunds()->latest('created_at')->value('status');
+        $status = $lease->openRefunds()->latest('created_at')->value('status');
         $status = $status instanceof \BackedEnum ? $status->value : $status;
         if ($status && $status !== RefundStatus::DRAFT->value) {
             throw ValidationException::withMessages(['lease' => "Return the refund to Draft before adding or removing {$what}."]);
@@ -202,8 +202,7 @@ class RefundService {
 
         return DB::transaction(function () use ($lease, $data, $items, $actualUser, $effectiveUser) {
             $lease = Lease::whereKey($lease->id)->lockForUpdate()->firstOrFail();
-            $refund = Refund::where('lease_id', $lease->id)
-                ->latest('created_at')->lockForUpdate()->first();
+            $refund = $lease->openRefunds()->latest('created_at')->lockForUpdate()->first();
             if ($refund && $refund->status !== RefundStatus::DRAFT) {
                 throw ValidationException::withMessages(['refund' => 'Only a Draft refund can be edited or submitted. Return it to Draft first; completed refunds cannot be reopened.']);
             }
@@ -428,7 +427,7 @@ class RefundService {
     public function rejectRefund(Lease $lease, array $data = []): Refund
     {
         return DB::transaction(function () use ($lease, $data) {
-            $refund = $lease->refunds()->latest()->lockForUpdate()->first();
+            $refund = $lease->openRefunds()->latest()->lockForUpdate()->first();
             if (!$refund || $refund->status !== RefundStatus::PENDING) {
                 throw ValidationException::withMessages(['refund' => 'Only a pending refund can be returned to Draft.']);
             }

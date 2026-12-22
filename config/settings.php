@@ -55,7 +55,8 @@ return [
         'recurring_feq_days' => 1,
     ],
     // Auto-generated owner invoices for active properties, units and rooms.
-    // Each rule: targets (property|unit|room), fee_type_id, amount (cents), billing_day (1-28).
+    // Each rule: targets (property|unit|room), fee_type_id, amount (cents), property_prices (property ID => cents),
+    // billing_day (1-28 or 'last'), bill_for (current|next month).
     'owner_billing_config' => [
         'rules' => [],
     ],

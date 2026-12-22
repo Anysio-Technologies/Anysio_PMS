@@ -1,6 +1,6 @@
 import { smartScan } from './meter-scan.js';
 import { meterWalk } from './meter-walk.js';
-import { tariffCalculation, scaledDecimal } from './utility-decimal.js';
+import { tariffCalculation, scaledDecimal, formatDecimal, formatMoney } from './utility-decimal.js';
 
 const draftFields = ['previous', 'previousDate', 'current', 'rate', 'revision', 'eventId', 'reprice', 'billAmount', 'billReference', 'scanId'];
 const draftFingerprint = row => JSON.stringify(draftFields.map(field => field === 'reprice' ? !!row[field] : String(row[field] ?? '')));
@@ -46,15 +46,14 @@ export function calculateWaterReading(row) {
                 usage = closing - previous + current - opening;
             }
         } else usage = current - previous;
-        if (usage < 0n) return { usage: null, amount: null, error: 'This reading can be saved. It is lower than the previous reading and needs review before invoicing.' };
-        formatted = `${usage / 1000n}.${String(usage % 1000n).padStart(3, '0')}`;
+        formatted = formatDecimal(usage, 3);
     }
     if (row.rate !== '' && row.rate !== null) {
         if (usage === null) return { usage: formatted, amount: null, error: '' };
         const rate = scaledReading(row.rate, 6);
         if (rate === null) return { usage: formatted, amount: null, error: 'Enter a valid rate (up to 6 decimals).' };
-        const cents = (usage * rate + 5000000n) / 10000000n;
-        if (cents > 2147483647n) return { usage: formatted, amount: null, error: 'Calculated amount exceeds the supported limit.' };
+        const cents = usage < 0n ? -((-usage * rate + 5000000n) / 10000000n) : (usage * rate + 5000000n) / 10000000n;
+        if (cents > 2147483647n || cents < -2147483647n) return { usage: formatted, amount: null, error: 'Calculated amount exceeds the supported limit.' };
         return { usage: formatted, amount: Number(cents), error: '' };
     }
     if (!row.tariff) return { usage: formatted, amount: null, error: '' };
@@ -265,7 +264,7 @@ function readingsState(config) {
             const kind = row.scan?.check?.kind || '';
             if (['lower', 'high', 'wrong', 'reused'].includes(kind)) return 'check';
             if (['unclear', 'same'].includes(kind)) return 'unclear';
-            if (!row.locked && this.entryError(row)) return 'check';
+            if (!row.locked && (this.entryError(row) || this.unsavedCredit(row))) return 'check';
             const method = this.profile(row)?.calculation;
             if (method === 'fixed') return 'fixed';
             if (method === 'actual_bill' && !row.locked && (row.billAmount === '' || row.billAmount == null)) return 'bill';
@@ -275,15 +274,30 @@ function readingsState(config) {
         },
         rowBadge(row) {
             const status = this.rowStatus(row);
-            const label = ['check', 'unclear'].includes(status) && scanLabels[row.scan?.check?.kind] ? scanLabels[row.scan.check.kind] : readingStatuses[status].label;
+            const label = ['check', 'unclear'].includes(status) && scanLabels[row.scan?.check?.kind] ? scanLabels[row.scan.check.kind]
+                : status === 'check' && !this.entryError(row) ? scanLabels.lower : readingStatuses[status].label;
             return { status, label, classes: readingStatuses[status].badge };
+        },
+        /** A lower reading is billed as a credit; until it is saved the page asks for a second look, in case it was typed wrong. */
+        isCredit(row) {
+            const usage = this.calculation(row).usage;
+            return usage !== null && usage.startsWith('-');
+        },
+        unsavedCredit(row) { return this.isDirty(row) && this.isCredit(row); },
+        creditMessage(row) {
+            const { usage, amount } = this.calculation(row);
+            return 'Lower than the last reading (' + row.previous + '). Usage is ' + usage + ' m³'
+                + (amount !== null && amount < 0 ? ', so the invoice will show a credit of ' + this.money(amount) : '')
+                + '. If this is right, save it. If the meter was replaced, reset or went past its highest number, record a meter event instead.';
         },
         needsCheck(row) { return readingStatuses[this.rowStatus(row)].tab === 'check'; },
         /** What the check panel says about the meter: the photo check, or why the reading can't be used. */
         statusMessage(row) {
             if (!row) return '';
-            if (row.scan?.check?.message && row.scan.check.kind !== 'ok') return row.scan.check.message;
+            if (row.scan?.check?.message && row.scan.check.kind !== 'ok' && row.scan.check.kind !== 'lower') return row.scan.check.message;
             if (!row.locked && this.entryError(row)) return this.entryError(row);
+            if (!row.locked && this.isCredit(row)) return this.creditMessage(row);
+            if (row.scan?.check?.kind === 'lower') return row.scan.check.message;
             if (this.rowStatus(row) === 'bill') return 'Enter the provider bill amount and reference for this meter.';
             return '';
         },
@@ -355,7 +369,7 @@ function readingsState(config) {
         },
         get ready() { return this.rows.filter(row => !row.locked && this.calculation(row).amount !== null && !this.error(row)).length; },
         get total() { return this.rows.reduce((sum, row) => sum + (this.calculation(row).amount ?? 0), 0); },
-        money(cents) { return new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(cents / 100); },
+        money: formatMoney,
         formatReadingDate(value) { return value ? value.split('-').reverse().join('/') : '—'; },
         get payload() {
             const visibleIds = new Set(this.visibleRows.map(row => row.id));
@@ -380,6 +394,9 @@ export function utilityAllocationEditor(sourceAmount, from, to, leases, submeter
         addLease() { this.rows.push({ lease_id: '', weight: '1', amount: '', from_date: from, to_date: to, submeter_reading_id: '' }); },
         useAllLeases() { this.rows = leases.map(lease => ({ lease_id: lease.id, weight: '1', amount: '', from_date: lease.from, to_date: lease.to, submeter_reading_id: '' })); },
         get result() {
+            // A credit is shared exactly like a charge of the same size.
+            const credit = Number(sourceAmount) < 0, source = BigInt(sourceAmount) * (credit ? -1n : 1n);
+            const signed = amounts => amounts.map(amount => credit ? -Number(amount) : Number(amount));
             const keys = this.rows.map(row => row.lease_id || 'landlord');
             if (!keys.length || new Set(keys).size !== keys.length) return null;
             let weights = this.rows.map(row => {
@@ -396,19 +413,19 @@ export function utilityAllocationEditor(sourceAmount, from, to, leases, submeter
                 return 1n;
             });
             if (this.method === 'manual') {
-                const amounts = this.rows.map(row => scaledDecimal(row.amount, 2));
-                return amounts.some(a => a === null) || amounts.reduce((a, b) => a + b, 0n) !== BigInt(sourceAmount) ? null : amounts.map(Number);
+                const amounts = this.rows.map(row => scaledDecimal(row.amount, 2, credit));
+                return amounts.some(a => a === null || (credit && a > 0n)) || amounts.reduce((a, b) => a + b, 0n) !== BigInt(sourceAmount) ? null : amounts.map(Number);
             }
             if (weights.some(w => w === null || w <= 0n)) return null;
             const total = weights.reduce((a, b) => a + b, 0n);
             if (this.method === 'percentage' && total !== 100000000n) return null;
-            const amounts = weights.map(w => BigInt(sourceAmount) * w / total);
-            const remaining = Number(BigInt(sourceAmount) - amounts.reduce((a, b) => a + b, 0n));
-            const indices = weights.map((w, index) => ({ index, remainder: BigInt(sourceAmount) * w % total, key: keys[index] }));
+            const amounts = weights.map(w => source * w / total);
+            const remaining = Number(source - amounts.reduce((a, b) => a + b, 0n));
+            const indices = weights.map((w, index) => ({ index, remainder: source * w % total, key: keys[index] }));
             indices.sort((a, b) => a.remainder === b.remainder ? (a.key < b.key ? -1 : 1) : (a.remainder > b.remainder ? -1 : 1));
             indices.slice(0, remaining).forEach(item => amounts[item.index]++);
-            return amounts.map(Number);
+            return signed(amounts);
         },
-        money(cents) { return new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(cents / 100); },
+        money: formatMoney,
     };
 }

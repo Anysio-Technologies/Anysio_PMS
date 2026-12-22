@@ -166,7 +166,7 @@ class UtilityReadingService
             'id' => $service->id, 'recordId' => $record?->id, 'chargeUrl' => $record ? route('admin.utilities.charges.show', ['utility' => $record, 'management_user_id' => $service->management_user_id]) : null, 'billingScope' => $service->billing_scope ?? 'individual',
             'savedTariff' => $savedTariff, 'eventId' => $record?->utility_meter_event_id ?? '', 'reprice' => false,
             'calculationNeedsRepair' => $record && (data_get($record->calculation_details, 'schema_version') !== 2
-                || data_get($record->calculation_details, 'final_amount') !== $record->amount),
+                || data_get($record->calculation_details, 'final_amount') !== $record->amount || $this->isUnpricedLowerReading($record)),
             'events' => $events->map(fn ($e) => array_replace($e->only(['id', 'type', 'old_closing', 'new_opening', 'capacity', 'reason']), ['event_date' => $e->event_date->toDateString()]))->all(),
             'billAmount' => data_get($record?->calculation_details, 'provider_bill_amount', ''),
             'billReference' => data_get($record?->calculation_details, 'bill_reference', ''),
@@ -201,6 +201,14 @@ class UtilityReadingService
                 $service->opening_reading_date?->toDateString(), $plan, $events->map->getAttributes()->all(), $previous?->latestCorrection?->getAttributes(),
             ])),
         ];
+    }
+
+    /** A reading lower than the previous one, saved before such readings were billed as a credit: it has no usage or amount yet. */
+    private function isUnpricedLowerReading(Utility $record): bool
+    {
+        return $record->amount === null && $record->consumption === null && !$record->utility_meter_event_id
+            && $record->prev_reading !== null && $record->curr_reading !== null
+            && UtilityDecimal::scaled($record->curr_reading, 3) < UtilityDecimal::scaled($record->prev_reading, 3);
     }
 
     /**
@@ -321,9 +329,7 @@ class UtilityReadingService
                     }
                 }
                 $calculator = app(UtilityCalculationService::class);
-                $needsReadingReview = !$event && $entry['previous'] !== null && $entry['current'] !== null
-                    && UtilityDecimal::scaled($entry['current'], 3) < UtilityDecimal::scaled($entry['previous'], 3);
-                $usage = $needsReadingReview ? null : $calculator->consumption($entry['previous'], $entry['current'], $event?->toArray());
+                $usage = $calculator->consumption($entry['previous'], $entry['current'], $event?->toArray());
                 if ($event && $usage === null) throw ValidationException::withMessages(['meter_event' => 'Enter both readings to apply a meter event.']);
                 if ($entry['rate'] !== null && in_array($method, ['fixed', 'actual_bill'])) {
                     throw ValidationException::withMessages(['rate' => 'Flat meter-rate overrides do not apply to fixed or actual provider bill tariffs.']);
@@ -350,10 +356,9 @@ class UtilityReadingService
                 $adjustments = $entry['adjustments'] ?? array_map(fn ($a) => ['reason' => $a['reason'], 'amount' => UtilityDecimal::format($a['amount'], 2)], data_get($existing?->calculation_details, 'adjustments', []));
                 if (array_key_exists('adjustments', $entry)) app(UtilityTariffManagementService::class)->authorizeCustom($manager, 'utilities.manage charges');
                 if ($adjustments && !($tariff['billable'] ?? false)) throw ValidationException::withMessages(['adjustments' => 'Select a billable verified or contractual custom tariff before applying adjustments.']);
-                $calculation = !$needsReadingReview && ($tariff['billable'] ?? false) ? $calculator->calculate($tariff, $usage,
+                $calculation = ($tariff['billable'] ?? false) ? $calculator->calculate($tariff, $usage,
                     ['bill_amount' => $entry['billAmount'] ?? null, 'adjustments' => $adjustments])
                     : ['usage' => $usage, 'amount' => null, 'method' => $method, 'blocks' => [], 'adjustments' => [], 'review_reason' => $tariff['review_reason'] ?? 'Tariff needs verification.'];
-                if ($needsReadingReview) $calculation['review_reason'] = 'Current reading is lower than previous reading. Review the readings or record a meter event before generating an invoice.';
                 $leases = !$from ? collect() : Lease::where('leasable_type', $service->location_type)->where('leasable_id', $service->location_id)
                     ->whereNull('cancelled_at')->whereDate('start_date', '<=', $to)
                     ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))

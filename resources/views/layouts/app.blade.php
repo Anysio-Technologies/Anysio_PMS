@@ -11,23 +11,14 @@
     <title>{{ config('app.name', 'Anysio') }}</title>
     <link rel="icon" type="image/x-icon" href="{{ asset('image/anysio_logo.png') }}">
 
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
-    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
-
-    {{-- jQuery, Select2 and the Quill editor script are not used by any page, so they are no longer loaded.
-         Page-only libraries (for example ApexCharts on the dashboard) are added with @push('scripts'). --}}
+    {{-- Fonts and the date picker are bundled in app.css / app.js, so no page waits for another website.
+         Page-only scripts are added with @push('scripts'); large ones load on demand (see loadApexCharts in app.js). --}}
 
     <script>
         window.currentUser = {
             name: "{{ auth()->user()->name ?? '' }}"
         };
     </script>
-    <!-- Date Picker -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/monthSelect/style.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/monthSelect/index.js"></script>
 
     @vite([
     'resources/css/app.css',

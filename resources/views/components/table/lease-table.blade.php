@@ -12,7 +12,7 @@
     @if($leases && $leases->count() > 0)
         @php
             (new \Illuminate\Database\Eloquent\Collection($leases->all()))
-                ->loadMissing('latestRefund');
+                ->loadMissing(array_merge(['latestRefund', 'charges.feeType'], $showTenant ? ['tenant.user'] : []));
         @endphp
         <table class="w-full min-w-[1100px] divide-y divide-gray-200 text-left">
             <thead class="bg-gray-50">
@@ -193,12 +193,7 @@
                         @if($showAction)
                             {{-- Action Column --}}
                             @canany(['super-admin', 'leases.upload stamping', 'leases.view agreement', 'leases.cancel lease', 'leases.renew lease', 'leases.check out lease', 'leases.modify lease'])
-                            <td class="px-6 py-4" x-data="{ 
-                                openUpload: @js($errors->hasAny(['stamping_reference_no', 'stamping_cert']) && old('lease_id') == $lease->id),
-                                shake: @js($errors->hasAny(['stamping_reference_no', 'stamping_cert']) && old('lease_id') == $lease->id),
-                                errorMessage: '{{ $errors->first('error') }}',
-                                activeLease: JSON.parse(sessionStorage.getItem('lastActiveLease') || '{}')
-                            }" @click.stop>
+                            <td class="px-6 py-4" x-data @click.stop>
                                 
                                 <div class="flex flex-col gap-3">
                                     
@@ -273,7 +268,7 @@
                                             @canany(['super-admin', 'leases.upload stamping'])
                                                 @if(!$lease->stamping_status && !in_array(strtolower($lease->status), ['cancelled']))
                                                     <button type="button" 
-                                                        @click="openUpload = true; openDropdown = false;"
+                                                        @click="openDropdown = false; $dispatch('open-stamping-upload', @js(['start_date' => dateFormat($lease->start_date), 'end_date' => dateFormat($lease->end_date), 'upload_url' => route('admin.leases.upload-stamping', $lease->id)]))"
                                                         class="w-full text-left px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center whitespace-nowrap">
                                                         Upload Stamping
                                                     </button>
@@ -284,11 +279,7 @@
                                             @canany(['super-admin', 'leases.view agreement'])
                                                 @if (!empty($lease->document_id))
                                                     <button type="button"
-                                                        data-base-content="{{ $lease->documentTemplate?->html_template }}"
-                                                        data-title="{{ $lease->documentTemplate?->title }}"
-                                                        data-rental-breakdown="{{ !$lease->stamping_status && !$lease->stamping_cert_path ? 'true' : 'false' }}"
-                                                        data-rental-basis="{{ json_encode(app(\App\Services\LeaseService::class)->getAgreementRentalBasis($lease)) }}"
-                                                        data-replacements="{{ json_encode(app(\App\Services\LeaseService::class)->getAgreementVariables($lease), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) }}"
+                                                        data-agreement-url="{{ route('admin.leases.agreement-content', $lease->id) }}"
                                                         @click="viewAgreement($el); openDropdown = false;"
                                                         class="w-full text-left px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 transition-colors flex items-center">
                                                         View Agreement
@@ -361,6 +352,14 @@
                                                         {{ $latestRefund ? 'Continue Refund' : 'Check Out Lease' }}
                                                     </button>
                                                 @endif
+
+                                                @if($lease->canUndoCheckout())
+                                                    <button type="button"
+                                                        @click.stop="$dispatch('open-undo-checkout', { actionUrl: '{{ route('admin.leases.undo-checkout', $lease->id) }}' }); openDropdown = false;"
+                                                        class="w-full text-left px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center">
+                                                        Undo Check Out
+                                                    </button>
+                                                @endif
                                             @endcanany
                                             
                                             {{-- 5. Cancel Lease --}}
@@ -380,13 +379,6 @@
                                         </div>
                                     </div>
 
-                                    {{-- The Stamping Modal component --}}
-                                    @canany(['super-admin', 'leases.upload stamping'])
-                                        <div x-show="openUpload" style="display: none;">
-                                            <x-modals.lease-stamping-modal :lease="$lease" />
-                                        </div>
-                                    @endcanany
-
                                 </div>
                             </td>
                             @endcanany
@@ -403,9 +395,13 @@
     @if($showAction)
         @canany(['super-admin', 'leases.upload stamping'])
             <x-leases.stamping-preview-modal />
+            <x-leases.stamping-upload />
         @endcanany
         @canany(['super-admin', 'leases.cancel lease'])
             <x-leases.cancel-lease-modal />
+        @endcanany
+        @canany(['super-admin', 'leases.check out lease'])
+            <x-leases.undo-checkout-modal />
         @endcanany
         @canany(['super-admin', 'leases.modify lease'])
             <x-modals.lease-charges-modal />

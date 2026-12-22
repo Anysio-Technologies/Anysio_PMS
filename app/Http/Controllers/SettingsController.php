@@ -66,8 +66,6 @@ class SettingsController extends Controller
         // 1. Get resolved settings via service
         $settings = $settingService->getEffectiveSettings($user->id);
 
-        Log::channel('testing')->info('Resolved settings and fee_types_config:', $settings);
-
         $feeTypeCategoryOptions = collect(FeeTypeCategory::cases())->mapWithKeys(fn ($category) => [
             $category->value => ucfirst($category->value)
         ])->toArray();
@@ -76,30 +74,19 @@ class SettingsController extends Controller
 
         $modules = config('permissions.modules', []);
     
+        // Every action in config/permissions.php needs a row. One query finds the missing ones.
+        $permissionNames = [];
         foreach ($modules as $moduleName => $actions) {
             foreach ($actions as $key => $value) {
-                if (is_array($value)) {
-                    // 1. Create the parent action (e.g., 'invoice.record payment')
-                    Permission::firstOrCreate([
-                        'name' => "{$moduleName}.{$key}",
-                        'guard_name' => 'web'
-                    ]);
-
-                    // 2. Loop and create each nested sub-action (e.g., 'invoice.edit penalty')
-                    foreach ($value as $subAction) {
-                        Permission::firstOrCreate([
-                            'name' => "{$moduleName}.{$subAction}",
-                            'guard_name' => 'web'
-                        ]);
-                    }
-                } else {
-                    // Standard flat action (e.g., 'invoice.tab', 'invoice.void')
-                    Permission::firstOrCreate([
-                        'name' => "{$moduleName}.{$value}",
-                        'guard_name' => 'web'
-                    ]);
+                // A nested action has its own name plus its sub-actions (e.g. 'invoice.record payment', 'invoice.edit penalty').
+                foreach (is_array($value) ? [$key, ...$value] : [$value] as $action) {
+                    $permissionNames[] = "{$moduleName}.{$action}";
                 }
             }
+        }
+        $existingPermissions = Permission::where('guard_name', 'web')->whereIn('name', $permissionNames)->pluck('name')->all();
+        foreach (array_diff(array_unique($permissionNames), $existingPermissions) as $name) {
+            Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
         }
 
         // Fee types that owner billing rules may charge, loaded only when that section is shown.
@@ -108,10 +95,14 @@ class SettingsController extends Controller
                 \App\Models\FeeType::forAccount($user->id)->active()->orderBy('name'), $user->id
             )->mapWithKeys(fn ($fee) => [$fee->id => $fee->name.' ('.ucfirst($fee->category->value).')'])->all()
             : [];
+        $ownerBillingProperties = Gate::any(['super-admin', 'settings.payment collection setting'])
+            ? OwnerBillingService::pricedProperties($user->id)->mapWithKeys(fn ($property) => [$property->id => $property->display_name])->all()
+            : [];
 
         return view('adminSide.setting.index', compact(
             'settings',
             'ownerBillingFeeTypes',
+            'ownerBillingProperties',
             'feeTypeCategoryOptions',
             'roles',
             'modules',
@@ -251,9 +242,17 @@ class SettingsController extends Controller
                 return redirect()->back()->with('error', 'You have no permission.');
             }
             $accountId = get_effective_user()->id;
+            // Property prices arrive as one JSON field per charge, so a long list never hits PHP's input limit.
+            $input = $request->input(OwnerBillingService::SETTING_KEY);
+            foreach (is_array($input['rules'] ?? null) ? $input['rules'] : [] as $i => $rule) {
+                if (is_array($rule) && is_string($rule['property_prices'] ?? null)) {
+                    $input['rules'][$i]['property_prices'] = json_decode($rule['property_prices'], true) ?? $rule['property_prices'];
+                }
+            }
+            $request->merge([OwnerBillingService::SETTING_KEY => $input]);
             $data = $request->validate(OwnerBillingService::validationRules($accountId) + [
                 'is_active.'.OwnerBillingService::SETTING_KEY => ['required', 'boolean'],
-            ]);
+            ], [], OwnerBillingService::validationAttributes());
             $settingService->saveOwnerBillingSettings($accountId,
                 $data[OwnerBillingService::SETTING_KEY]['rules'] ?? [],
                 (bool) $data['is_active'][OwnerBillingService::SETTING_KEY]);

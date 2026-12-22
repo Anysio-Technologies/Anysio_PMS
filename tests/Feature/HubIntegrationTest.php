@@ -187,7 +187,7 @@ class HubIntegrationTest extends TestCase
         app(HubInvitationService::class)->invite($owner);
 
         $this->assertSame('01HUBID', $owner->fresh()->hub_user_id);
-        Http::assertSent(fn ($request) => $request->url() === 'https://hub.test/api/v1/accounts/invite' && $request['email'] === 'owner@mail.test');
+        Http::assertSent(fn ($request) => $request->url() === 'https://hub.test/api/v1/accounts/invite' && $request['email'] === 'owner@mail.test' && $request->hasHeader('User-Agent', 'AnysioPMS/1.0'));
     }
 
     public function test_ticked_invites_for_new_people_skip_placeholders_and_survive_a_hub_failure(): void

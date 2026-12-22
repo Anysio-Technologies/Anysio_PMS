@@ -9,7 +9,7 @@
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div class="rounded-lg border border-gray-200 p-4"><p class="text-sm text-gray-500">Invoices to generate</p><p class="mt-1 text-xl font-semibold text-slate-900">{{ $preview['lease_count'] }}</p></div>
                 <div class="rounded-lg border border-gray-200 p-4"><p class="text-sm text-gray-500">Meters included</p><p class="mt-1 text-xl font-semibold text-slate-900">{{ $preview['meter_count'] }}</p></div>
-                <div class="col-span-2 rounded-lg border border-indigo-100 bg-indigo-50 p-4 sm:col-span-1"><p class="text-sm text-indigo-700">Total amount</p><p class="mt-1 text-2xl font-bold text-indigo-700">RM {{ number_format($preview['total'] / 100, 2) }}</p></div>
+                <div class="col-span-2 rounded-lg border border-indigo-100 bg-indigo-50 p-4 sm:col-span-1"><p class="text-sm text-indigo-700">Total amount</p><p class="mt-1 text-2xl font-bold text-indigo-700">{{ \App\Support\Money::rm($preview['total']) }}</p></div>
             </div>
             <p class="text-sm text-gray-500">Billing month: {{ \Carbon\Carbon::parse($preview['month'].'-01')->format('m/Y') }} · Invoice date: {{ \Carbon\Carbon::parse($preview['issue_date'])->format('d/m/Y') }} · Payment due: {{ \Carbon\Carbon::parse($preview['due_date'])->format('d/m/Y') }}</p>
             <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -18,6 +18,8 @@
                 @if(count($preview['skipped']))<span class="text-amber-700">{{ count($preview['skipped']) }} can't generate</span>@endif
             </div>
             @if($preview['wallet_enabled'])<p class="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800"><strong>Wallet auto-payment: On.</strong> Available wallet funds will be applied after invoice creation. Amounts shown are before wallet payments.</p>@endif
+            @php $credits = collect($preview['entries'])->where('amount', '<', 0); @endphp
+            @if($credits->isNotEmpty())<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>{{ $credits->count() }} {{ \Illuminate\Support\Str::plural('credit', $credits->count()) }}: {{ \App\Support\Money::rm($credits->sum('amount')) }}.</strong> The new reading is lower than the last one, so the usage is below zero. Check these readings first. When an invoice total is below zero, the credit is added to the tenant's or owner's wallet and the invoice is marked Paid.</p>@endif
             <div class="overflow-x-auto rounded-lg border border-gray-200">
                 <table class="w-full min-w-[640px] text-left divide-y divide-gray-200">
                     <thead class="bg-gray-50"><tr><x-table.th name="Billed To" /><x-table.th name="Property / Unit / Room" /><x-table.th name="Reading period" /><x-table.th name="Amount" /><x-table.th name="Status" /></tr></thead>
@@ -57,7 +59,7 @@
                                 <td class="px-6 py-3 text-sm whitespace-nowrap">{{ \Carbon\Carbon::parse($entry['from'])->format('d/m/Y') }} – {{ \Carbon\Carbon::parse($entry['to'])->format('d/m/Y') }}</td>
                                 <td class="px-6 py-3 align-top">
                                     <div class="flex items-center gap-2 whitespace-nowrap">
-                                    <span class="text-sm font-semibold">RM {{ number_format($entry['amount'] / 100, 2) }}</span>
+                                    <span class="text-sm font-semibold">{{ \App\Support\Money::rm($entry['amount']) }}</span>
                                     <x-form.input-label :floating-info="true" class="shrink-0">
                                     <x-slot:info>
                                     <p class="mb-2 font-semibold text-white">{{ data_get($entry, 'calculation_details.tariff.label') }} · v{{ $entry['tariff_version'] }}</p>
@@ -74,10 +76,10 @@
                                         <div class="mt-2 border-t border-gray-600 pt-2 text-xs text-gray-200">
                                             <p>{{ $shareLabels[$entry['allocation_method']] ?? 'Allocation' }}</p>
                                             @if($entry['allocation_method'] !== 'manual' && $denominator > 0)
-                                                <p>RM {{ number_format($entry['source_amount'] / 100, 2) }} × {{ $numerator }} / {{ $denominator }} = RM {{ number_format($entry['amount'] / 100, 2) }}</p>
+                                                <p>{{ \App\Support\Money::rm($entry['source_amount']) }} × {{ $numerator }} / {{ $denominator }} = {{ \App\Support\Money::rm($entry['amount']) }}</p>
                                                 <p class="text-gray-400">Shares rounded to total the meter bill.</p>
                                             @else
-                                                <p>Assigned share: RM {{ number_format($entry['amount'] / 100, 2) }}</p>
+                                                <p>Assigned share: {{ \App\Support\Money::rm($entry['amount']) }}</p>
                                             @endif
                                         </div>
                                     @endif
@@ -100,7 +102,7 @@
                                     </div>
                                 </td>
                                 <td class="px-6 py-3 text-sm whitespace-nowrap">{{ $row['from'] ? \Carbon\Carbon::parse($row['from'])->format('d/m/Y') : '—' }} – {{ $row['to'] ? \Carbon\Carbon::parse($row['to'])->format('d/m/Y') : '—' }}</td>
-                                <td class="px-6 py-3 text-sm font-semibold whitespace-nowrap">{{ $row['amount'] !== null ? 'RM '.number_format($row['amount'] / 100, 2) : '—' }}</td>
+                                <td class="px-6 py-3 text-sm font-semibold whitespace-nowrap">{{ $row['amount'] !== null ? \App\Support\Money::rm($row['amount']) : '—' }}</td>
                                 <td class="px-6 py-3 text-sm align-top">
                                     @if(isset($row['invoices']))
                                         <span class="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">Generated</span>

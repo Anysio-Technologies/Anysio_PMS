@@ -54,6 +54,8 @@
                   :action="$actionUrl"
                   x-bind:action="activeLease.upload_url || '{{ $actionUrl }}'"
                   method="POST" 
+                  {{-- Shared by every row of a list: never keep what was typed for another lease. --}}
+                  @open-stamping-upload.window="$el.reset()"
                   enctype="multipart/form-data">
                 @csrf
 
@@ -70,7 +72,7 @@
                     </div>
 
                     {{-- 文件上传 --}}
-                    <div x-data="{ fileName: '' }">
+                    <div x-data="{ fileName: '' }" @open-stamping-upload.window="fileName = ''; $refs.fileInput.value = ''">
                         <label class="block text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-2">
                             Certificate (PDF)
                         </label>

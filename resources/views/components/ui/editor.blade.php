@@ -1,3 +1,8 @@
+@once
+    @push('scripts')
+        @vite('resources/js/editor/init.js')
+    @endpush
+@endonce
 <style>
     /* ==========================================
        整个编辑器容器

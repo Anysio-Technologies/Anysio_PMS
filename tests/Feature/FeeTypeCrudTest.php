@@ -89,6 +89,16 @@ class FeeTypeCrudTest extends TestCase
         Schema::create('user_management', function (Blueprint $table) {
             $table->string('id')->primary(); $table->string('user_id'); $table->softDeletes();
         });
+        // Owner Auto Invoices lists the account's properties.
+        Schema::table('owners', fn (Blueprint $table) => $table->string('agent_id')->nullable());
+        Schema::create('properties', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('owner_id')->nullable(); $table->string('created_by')->nullable();
+            $table->string('name'); $table->softDeletes(); $table->timestamps();
+        });
+        Schema::create('units', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('property_id')->nullable(); $table->string('owner_id')->nullable();
+            $table->string('created_by')->nullable(); $table->softDeletes(); $table->timestamps();
+        });
         Schema::create('invoices', function (Blueprint $table) {
             $table->string('id')->primary(); $table->string('user_id'); $table->string('context'); $table->string('status'); $table->softDeletes(); $table->timestamps();
         });

@@ -70,6 +70,13 @@
                                             @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Check Out', leaseId: activeId } }))"
                                             class="px-3 py-1.5 bg-amber-50 text-amber-600 text-xs font-black rounded-lg border border-amber-100 hover:bg-amber-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
                                         </button>
+                                        <button type="button"
+                                            x-show="(activeLease.status || '').toLowerCase() === 'check out' && [null, undefined, '', 'draft'].includes(activeLease.refund_status)"
+                                            x-cloak
+                                            @click="$dispatch('open-undo-checkout', { actionUrl: '{{ route('admin.leases.undo-checkout', ':id') }}'.replace(':id', activeId) })"
+                                            class="px-3 py-1.5 bg-indigo-50 text-indigo-600 text-xs font-black rounded-lg border border-indigo-100 hover:bg-indigo-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
+                                            UNDO CHECK OUT
+                                        </button>
                             @endcanany
 
                             {{-- 3. Cancel Lease Button --}}
@@ -420,6 +427,9 @@
 
                             @canany(['super-admin', 'leases.cancel lease'])
                             <x-leases.cancel-lease-modal />
+                            @endcanany
+                            @canany(['super-admin', 'leases.check out lease'])
+                            <x-leases.undo-checkout-modal />
                             @endcanany
 
 

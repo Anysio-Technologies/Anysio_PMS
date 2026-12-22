@@ -38,6 +38,14 @@ The preview shows the number of **Invoices to generate**, **Meters included**, t
 
 Readings that already have an invoice show **Invoice generated** with the invoice number.
 
+## Credits (amounts in brackets)
+
+When the new reading is lower than the last one, the charge is a credit, shown in brackets such as **RM (11.00)**. The preview shows a yellow box with the number of credits and their total. Check those readings before you generate.
+
+- If the invoice total is below zero, the credit is added to the tenant's or owner's wallet and the invoice is marked **PAID**. There is nothing to collect. The invoice list shows the amount as **To wallet**.
+- If the same invoice has other water charges, the credit is taken off them first.
+- The wallet can pay later invoices, or be refunded at checkout.
+
 ## Shared meters
 
 When one meter is shared, open **Charge details** on the reading and approve how the charge is split before you generate. See [Check and adjust a water charge](handbook:staff/check-a-water-charge).

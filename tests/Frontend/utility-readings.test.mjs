@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateWaterReading, utilityReadings, utilityAllocationEditor } from '../../resources/js/utility-readings.js';
+import { formatMoney } from '../../resources/js/utility-decimal.js';
 
 const meter = (overrides = {}) => ({ id: 'meter-a', previous: '10.125', previousDate: '2026-11-01',
     current: '', rate: '', revision: 'revision-a', locked: false, status: 'Not entered', ...overrides });
@@ -84,8 +85,11 @@ test('water calculations round once per meter and match server fixed-point arith
     assert.deepEqual(calculateWaterReading(meter({ current: '12.470', rate: '2.50' })), { usage: '2.345', amount: 586, error: '' });
     assert.deepEqual(calculateWaterReading(meter({ previous: '0', current: '0.001', rate: '5' })), { usage: '0.001', amount: 1, error: '' });
     assert.deepEqual(calculateWaterReading(meter({ current: '10.125', rate: '0' })), { usage: '0.000', amount: 0, error: '' });
-    assert.equal(calculateWaterReading(meter({ current: '9', rate: '2' })).amount, null);
-    assert.match(calculateWaterReading(meter({ current: '9', rate: '2' })).error, /can be saved.*needs review/);
+    assert.deepEqual(calculateWaterReading(meter({ previous: '100', current: '90', rate: '1.1' })), { usage: '-10.000', amount: -1100, error: '' });
+    const minimum = { calculation: 'blocks', minimum_policy: 'monthly', minimum_charge: '7.50', tiers: [{ limit: '20', rate: '0.75' }, { limit: null, rate: '1.08' }] };
+    assert.equal(calculateWaterReading(meter({ previous: '100', current: '70', rate: '', tariff: minimum })).amount, -2580);
+    assert.equal(formatMoney(-1100).replace(/\s/g, ' '), 'RM (11.00)');
+    assert.deepEqual(utilityAllocationEditor(-100, '2026-11-01', '2026-11-30', [], {}, [{ lease_id: 'c' }, { lease_id: 'a' }, { lease_id: 'b' }]).result, [-33, -34, -33]);
     assert.equal(calculateWaterReading(meter({ current: '12.470' })).usage, '2.345');
     assert.equal(calculateWaterReading(meter()).usage, null);
     assert.match(calculateWaterReading(meter({ current: '999999999999.999', rate: '999999999.999999' })).error, /limit/);
@@ -273,7 +277,7 @@ test('field recording surfaces physical reading errors without requiring staff t
     const state = entry([]);
     const row = meter({ current: '12', tariff: { billable: false, review_reason: 'Unverified tariff' } });
     assert.equal(state.entryError(row), '');
-    row.current = '9'; assert.match(state.entryError(row), /previous/);
+    row.current = '9'; assert.equal(state.entryError(row), ''); // billed as a credit
     row.current = '12'; state.manageMeters = true;
     assert.equal(state.entryError(row), 'Unverified tariff');
 });
@@ -420,6 +424,10 @@ test('status tabs count meters, keep their list while a reading is typed, and th
         meter({ id: 'u3', propertyId: 'a', current: '60', scan: { check: { kind: 'high', message: 'Check the photo.' } }, location: 'A-3' })];
     const state = utilityReadings({ readingDate: '2026-11-14', rows, hierarchy });
     state.init();
+    assert.equal(state.rowStatus(state.rowsById.r2), 'saved'); // a credit needs a second look only until it is saved
+    state.rowsById.r2.current = '8';
+    assert.equal(state.rowBadge(state.rowsById.r2).label, 'Lower than last');
+    assert.match(state.statusMessage(state.rowsById.r2), /Usage is -2\.\d{3} m³/);
     assert.equal(state.rowStatus(state.rowsById.r1), 'todo');
     assert.equal(state.rowStatus(state.rowsById.r2), 'check'); // lower than the previous reading
     assert.equal(state.rowStatus(state.rowsById.u2), 'saved');
