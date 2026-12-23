@@ -410,6 +410,24 @@ class LeaseService
         return ['cents' => (int) $cents, 'frequency' => $frequency, 'error' => null];
     }
 
+    /** The lease and every earlier term it renews, newest first. */
+    private function leaseTerms(Lease $lease): \Illuminate\Support\Collection
+    {
+        $terms = collect([$lease]);
+        $visitedLeaseIds = [(string) $lease->getKey() => true];
+
+        for ($term = $lease; $term->parent_lease_id && !isset($visitedLeaseIds[(string) $term->parent_lease_id]); $term = $parent) {
+            $parent = Lease::with('charges.feeType')->find($term->parent_lease_id);
+            if (!$parent) {
+                break;
+            }
+            $visitedLeaseIds[(string) $parent->getKey()] = true;
+            $terms->push($parent);
+        }
+
+        return $terms;
+    }
+
     /** Read-only variables shared by every live agreement preview and its PDF. */
     public function getAgreementVariables(Lease $lease): array
     {
@@ -439,6 +457,7 @@ class LeaseService
         };
         $owner = $unit?->owner ?? $leasable?->owner;
         $charges = $lease->charges;
+        $terms = $this->leaseTerms($lease);
         $money = function ($selected, string $legacy) use ($lease, $charges): string {
             if ($selected->isNotEmpty()) {
                 return number_format($selected->sum('amount') / 100, 2);
@@ -448,39 +467,32 @@ class LeaseService
             return $charges->isEmpty() && $raw !== null ? number_format($raw / 100, 2) : 'Not recorded';
         };
         $rent = $charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::RENT);
-        $deposit = $charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::DEPOSIT);
         $rentValue = $money($rent, 'rent_price');
         // Do not invent a monthly equivalent for daily/weekly/yearly agreements.
         if ($rent->isNotEmpty() && $rent->contains(fn ($c) => $c->frequency !== 'monthly')) {
             $rentValue = $rent->map(fn ($c) => number_format($c->amount / 100, 2).' ('.$c->frequency.')')->implode('; ');
         }
+        // A renewal keeps the deposits collected on its earlier terms, so add up the
+        // whole chain, as the Renew window and the refund do.
         // Same rule as the new-lease preview: a deposit counts as security or
         // utilities by its name ("Security & Utilities Deposit" counts in both).
         // deposit_amount keeps meaning every deposit on the lease.
-        $depositNamed = fn (string $word) => $deposit->filter(fn ($c) => str_contains(
-            strtolower((string) ($c->feeType?->name ?: $c->description)), $word
-        ));
-        $allDeposits = $money($deposit, 'security_deposit');
-        $security = $money($depositNamed('security'), 'security_deposit');
+        $depositMoney = function (string $word = '', ?string $legacy = null) use ($terms): string {
+            $amounts = $terms->map(function (Lease $term) use ($word, $legacy) {
+                $selected = $term->charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::DEPOSIT
+                    && str_contains(strtolower((string) ($c->feeType?->name ?: $c->description)), $word));
+                if ($selected->isNotEmpty()) {
+                    return $selected->sum('amount');
+                }
+
+                // Legacy columns are cents too. Never turn an absent value into zero.
+                return $legacy && $term->charges->isEmpty() ? ($term->getAttributes()[$legacy] ?? null) : null;
+            })->reject(fn ($amount) => $amount === null);
+
+            return $amounts->isEmpty() ? 'Not recorded' : number_format($amounts->sum() / 100, 2);
+        };
         $address = trim($property?->full_address ?? '');
-        $firstLease = $lease;
-        $visitedLeaseIds = [(string) $lease->getKey() => true];
-
-        while ($firstLease->parent_lease_id) {
-            $parentLeaseId = (string) $firstLease->parent_lease_id;
-
-            if (isset($visitedLeaseIds[$parentLeaseId])) {
-                break;
-            }
-
-            $parentLease = Lease::find($parentLeaseId);
-            if (!$parentLease) {
-                break;
-            }
-
-            $visitedLeaseIds[$parentLeaseId] = true;
-            $firstLease = $parentLease;
-        }
+        $firstLease = $terms->last();
 
         $leasePeriod = $firstLease->start_date && $lease->end_date
             ? $firstLease->start_date->format('d/m/Y').' - '.$lease->end_date->format('d/m/Y')
@@ -510,10 +522,10 @@ class LeaseService
             'rent_mode' => $lease->term_type ?? 'N/A',
             'rent_price' => $rentValue,
             'deposit_mode' => $lease->deposit_mode ?? 'N/A',
-            'security_deposit' => $security,
-            'deposit_amount' => $allDeposits,
-            'utilities_deposit' => $money($depositNamed('utilit'), 'utilities_deposit'),
-            'total_deposit' => $deposit->isNotEmpty() ? number_format($deposit->sum('amount') / 100, 2) : 'Not recorded',
+            'security_deposit' => $depositMoney('security', 'security_deposit'),
+            'deposit_amount' => $depositMoney('', 'security_deposit'),
+            'utilities_deposit' => $depositMoney('utilit', 'utilities_deposit'),
+            'total_deposit' => $depositMoney(),
             'start_date' => $lease->start_date?->format('d/m/Y') ?? 'N/A',
             'start_date_formatted' => $lease->start_date?->format('dS F Y') ?? 'N/A',
             'end_date' => $lease->end_date?->format('d/m/Y') ?? 'N/A',

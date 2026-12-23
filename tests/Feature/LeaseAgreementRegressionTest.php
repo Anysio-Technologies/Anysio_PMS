@@ -7,7 +7,7 @@ use App\Http\Controllers\TenantsController;
 use App\Models\{FeeType, Lease, LeaseCharge, Property, Room, Unit};
 use App\Services\{FileService, LeaseService};
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\{Storage, Validator};
+use Illuminate\Support\Facades\{DB, Schema, Storage, Validator};
 use Tests\TestCase;
 
 class LeaseAgreementRegressionTest extends TestCase
@@ -258,6 +258,66 @@ class LeaseAgreementRegressionTest extends TestCase
         $this->assertSame('3,069.12', $variables['deposit_amount']);
         $this->assertSame('500.00', $variables['utilities_deposit']);
         $this->assertSame('3,069.12', $variables['total_deposit']);
+    }
+
+    public function test_renewed_agreement_brings_forward_the_deposits_of_every_earlier_term(): void
+    {
+        Schema::create('leases', function ($t) {
+            $t->string('id')->primary();
+            $t->string('parent_lease_id')->nullable();
+            $t->date('start_date')->nullable();
+            $t->date('end_date')->nullable();
+            $t->integer('security_deposit')->nullable();
+            $t->timestamps();
+        });
+        Schema::create('fee_types', function ($t) {
+            $t->string('id')->primary();
+            $t->string('name');
+            $t->string('category');
+            $t->timestamps();
+        });
+        Schema::create('lease_charges', function ($t) {
+            $t->string('id')->primary();
+            $t->string('lease_id');
+            $t->string('fee_type_id');
+            $t->integer('amount');
+            $t->timestamps();
+            $t->softDeletes();
+        });
+        DB::table('fee_types')->insert([
+            ['id' => 'security', 'name' => 'Security Deposit', 'category' => FeeTypeCategory::DEPOSIT->value],
+            ['id' => 'utilities', 'name' => 'Utilities Deposit', 'category' => FeeTypeCategory::DEPOSIT->value],
+            ['id' => 'rent', 'name' => 'Monthly Rental', 'category' => FeeTypeCategory::RENT->value],
+        ]);
+        DB::table('leases')->insert([
+            ['id' => 'first', 'parent_lease_id' => null, 'start_date' => '2026-10-01', 'end_date' => '2026-12-31'],
+            ['id' => 'second', 'parent_lease_id' => 'first', 'start_date' => '2027-01-01', 'end_date' => '2027-12-31'],
+            ['id' => 'other', 'parent_lease_id' => null, 'start_date' => '2026-10-01', 'end_date' => '2026-12-31'],
+        ]);
+        DB::table('lease_charges')->insert([
+            ['id' => 'c1', 'lease_id' => 'first', 'fee_type_id' => 'security', 'amount' => 100000],
+            ['id' => 'c2', 'lease_id' => 'first', 'fee_type_id' => 'rent', 'amount' => 40800],
+            ['id' => 'c3', 'lease_id' => 'second', 'fee_type_id' => 'rent', 'amount' => 37800],
+            ['id' => 'c4', 'lease_id' => 'other', 'fee_type_id' => 'security', 'amount' => 99900],
+        ]);
+
+        // The renewal itself has rent only: the deposit comes from the first term, the rent does not.
+        $renewal = $this->lease()->setRelation('charges', collect([
+            $this->charge('Monthly Rental', FeeTypeCategory::RENT, 37800),
+        ]));
+        $renewal->parent_lease_id = 'first';
+        $service = app(LeaseService::class);
+        $variables = $service->getAgreementVariables($renewal);
+        $this->assertSame('1,000.00', $variables['security_deposit']);
+        $this->assertSame('1,000.00', $variables['deposit_amount']);
+        $this->assertSame('1,000.00', $variables['total_deposit']);
+        $this->assertSame('Not recorded', $variables['utilities_deposit']);
+        $this->assertSame('378.00', $variables['rent_price']);
+
+        // Renewed twice, with a top-up on the latest term.
+        $renewal->parent_lease_id = 'second';
+        $renewal->charges->push($this->charge('Security Deposit', FeeTypeCategory::DEPOSIT, 20000));
+        $this->assertSame('1,200.00', $service->getAgreementVariables($renewal)['security_deposit']);
     }
 
     public function test_real_image_and_pdf_are_validated_stored_and_streamed_privately(): void
