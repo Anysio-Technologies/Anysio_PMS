@@ -3,11 +3,7 @@
 {{-- Invoice and receipt preview buttons for one invoice. Eager load documentTemplate,
      items.feeType, transactions.documentTemplate and transactions.approver first. --}}
 @php
-    $invoiceItems = $invoice->items->map(fn ($item) => [
-        'name' => $item->feeType?->name ?? 'Item',
-        'description' => $item->description,
-        'amount' => \App\Support\Money::amount($item->amount),
-    ]);
+    $invoiceItems = app(\App\Services\InvoiceService::class)->documentItems($invoice);
     $invoiceVariables = app(\App\Services\InvoiceService::class)->getInvoiceVariables($invoice);
     $receipts = $invoice->transactions->filter(fn ($receipt) => $receipt->documentTemplate);
 @endphp

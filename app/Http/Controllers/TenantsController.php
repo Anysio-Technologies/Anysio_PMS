@@ -631,6 +631,7 @@ class TenantsController extends Controller
             'lease.tenant.user',
             'lease.leasable',
             'items.feeType',
+            'items.maintenance',
             'transactions.documentTemplate',
             'transactions.approver',
         ])

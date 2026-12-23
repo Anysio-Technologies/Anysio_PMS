@@ -147,13 +147,16 @@ class InvoiceService
                 throw new \RuntimeException('Authenticated user required to generate invoices.');
             }
 
-            $template = DocumentTemplate::where('category', 'invoice')
-                ->where('status', 'active')
-                ->where(function($query) use ($currentUser) {
-                    $query->where('user_id', $currentUser->id)
-                        ->orWhereNull('user_id'); 
-                })
-                ->first() ?? DocumentTemplate::where('category', 'invoice')->where('status', 'active')->first();
+            // Maintenance keeps its own format after checkout too, when the type becomes an adjustment.
+            $template = ($data['type'] ?? null) === 'maintenance'
+                ? DocumentTemplate::forMaintenanceInvoice($currentUser->id)
+                : DocumentTemplate::where('category', 'invoice')
+                    ->where('status', 'active')
+                    ->where(function($query) use ($currentUser) {
+                        $query->where('user_id', $currentUser->id)
+                            ->orWhereNull('user_id'); 
+                    })
+                    ->first() ?? DocumentTemplate::where('category', 'invoice')->where('status', 'active')->first();
 
             ['validated_items' => $items, 'total_cents' => $totalCents] = $this->processAndValidateItems($currentUser, $data['items']);
 
@@ -174,6 +177,7 @@ class InvoiceService
                 'amount_balance'       => $totalCents,
                 'status'               => 'unpaid',
                 'remarks'              => $data['remarks'] ?? null,
+                ...(filled($data['prepared_by'] ?? null) ? ['prepared_by' => $data['prepared_by']] : []),
                 ...($adjustment ? ['settlement_refund_id' => $completedRefund->id, 'adjustment_reason' => trim($data['adjustment_reason'])] : []),
             ]);
 
@@ -459,6 +463,8 @@ class InvoiceService
                 'amount_cents' => $amountCents,
                 'description'  => filled($item['description'] ?? null) ? $item['description'] : '',
                 'maintenance_id' => $item['maintenance_id'] ?? null,
+                'qty' => $item['qty'] ?? null,
+                'unit_price' => $item['unit_price'] ?? null,
             ];
 
             $totalCents += $amountCents;
@@ -639,6 +645,8 @@ class InvoiceService
                 'amount'      => $item['amount_cents'],
                 // A maintenance line keeps its job, so one invoice can bill several jobs.
                 ...(filled($item['maintenance_id'] ?? null) ? ['maintenance_id' => $item['maintenance_id']] : []),
+                // Quantity and price as billed, so later changes to the job never change the invoice.
+                ...(isset($item['qty'], $item['unit_price']) ? ['qty' => $item['qty'], 'unit_price' => $item['unit_price']] : []),
             ]);
         }
     }
@@ -673,8 +681,10 @@ class InvoiceService
         $getEmail = fn($m) => $m?->email ?? 'N/A';
         $getCompanyNo = fn($m) => $m?->company_no ?? $m?->ssm_no ?? 'N/A';
 
-        $invoiceDate = $invoice->created_at ? $invoice->created_at->format('Y-m-d') : 'N/A';
-        $dueDate     = $invoice->due_date ? Carbon::parse($invoice->due_date)->format('Y-m-d') : 'N/A';
+        $isMaintenanceFormat = $invoice->documentTemplate?->category === DocumentTemplate::CATEGORY_MAINTENANCE_INVOICE;
+        $dateFormat  = $isMaintenanceFormat ? 'd/m/Y' : 'Y-m-d';
+        $invoiceDate = $invoice->created_at ? $invoice->created_at->format($dateFormat) : 'N/A';
+        $dueDate     = $invoice->due_date ? Carbon::parse($invoice->due_date)->format($dateFormat) : 'N/A';
 
         $isLeaseInvoice = !empty($invoice->lease_id);
 
@@ -787,7 +797,53 @@ class InvoiceService
             'owner_email'             => $ownerEmail,
             'company_email'           => $ownerEmail,
             'company_registration_no' => $companyNo, 
-        ] + $this->letterheadVariables($invoice, $manager ?? null, $getPhone, $getEmail);
+        ] + ($isMaintenanceFormat ? $this->maintenanceVariables($invoice) : [])
+            + $this->letterheadVariables($invoice, $manager ?? null, $getPhone, $getEmail);
+    }
+
+    /** Details only the maintenance invoice prints: the place split into road and unit, and who made it. */
+    private function maintenanceVariables(Invoice $invoice): array
+    {
+        $place = $invoice->isOwnerInvoice() ? $invoice->billable : $invoice->lease?->leasable;
+        $isPlace = $place instanceof Property || $place instanceof Unit || $place instanceof Room;
+        $unit = $isPlace ? LeasableDisplayService::baseName($place) : '—';
+        if ($place instanceof Room && $place->unit) {
+            $unit = LeasableDisplayService::baseName($place->unit).', Room '.$unit;
+        }
+
+        return [
+            'road_number' => ($isPlace ? LeasableDisplayService::roadOf($place) : null) ?: '—',
+            'unit_number' => $unit,
+            'prepared_by' => $invoice->prepared_by ?: '—',
+        ];
+    }
+
+    /** The lines a printed invoice or receipt shows. Quantity and price are only known for maintenance jobs. */
+    public function documentItems(Invoice $invoice): \Illuminate\Support\Collection
+    {
+        $invoice->loadMissing('items.feeType');
+        if ($invoice->items->contains(fn ($item) => $item->qty !== null)) {
+            $invoice->loadMissing('items.maintenance');
+        }
+
+        return $invoice->items->map(fn ($item) => [
+            'name' => $item->feeType?->name ?? 'Item',
+            'description' => $item->description,
+            'amount' => Money::amount($item->amount),
+        ] + ($item->qty === null ? [] : [
+            'job' => $this->jobName($item),
+            'qty' => (int) $item->qty,
+            'unit_price' => Money::amount($item->unit_price),
+        ]));
+    }
+
+    /** The job's title. A charge that does not divide evenly is billed as one, so its quantity goes in the name. */
+    private function jobName(\App\Models\InvoiceItem $item): string
+    {
+        $name = $item->maintenance?->title ?? $item->feeType?->name ?? 'Item';
+        $billedAsOne = (int) $item->qty === 1 && preg_match('/ x (\d+)$/', (string) $item->description, $quantity) && (int) $quantity[1] > 1;
+
+        return $billedAsOne ? $name.' x '.$quantity[1] : $name;
     }
 
     /** Company letterhead fields (user_company_*) of the account that issues the invoice. */

@@ -46,14 +46,7 @@
                     @foreach($invoices as $invoice)
 
                         @php
-                            $invoiceItems = $invoice->items->map(function ($item) {
-                                return [
-                                    'name' => $item->feeType?->name ?? 'Item',
-                                    'description' => $item->description,
-
-                                    'amount' => \App\Support\Money::amount($item->amount),
-                                ];
-                            });
+                            $invoiceItems = app(\App\Services\InvoiceService::class)->documentItems($invoice);
 
                             $invoiceVariables = app(\App\Services\InvoiceService::class)
                                 ->getInvoiceVariables($invoice);

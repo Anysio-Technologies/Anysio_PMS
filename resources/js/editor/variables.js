@@ -28,7 +28,12 @@ export const LOGO_VARIABLES = ['user_company_logo', 'tenant_company_logo', 'owne
 
 // `for` limits a group to the documents that can fill it in.
 export const variableGroups = [
-    { label: 'Invoice Details', for: ['invoice'], items: [
+    { label: 'Maintenance Details', for: ['maintenance_invoice'], items: [
+        ['road_number', 'Jalan No.', '6'],
+        ['unit_number', 'Unit No.', '61-1-8'],
+        ['prepared_by', 'Prepared By', 'Sample Staff'],
+    ] },
+    { label: 'Invoice Details', for: ['invoice', 'maintenance_invoice'], items: [
         ['invoice_no', 'Invoice Number', 'INV-0001'],
         ['invoice_type', 'Invoice Type', 'Rent'],
         ['billing_period', 'Billing Period', 'January 2027'],
@@ -124,7 +129,7 @@ const LEGAL_DOCUMENTS = ['tos', 'privacy'];
 /** The details a document can print, without the ones the account turned off. */
 export function availableGroups(category, hidden = []) {
     if (LEGAL_DOCUMENTS.includes(category)) return [];
-    const billing = ['invoice', 'receipt'].includes(category);
+    const billing = ['invoice', 'maintenance_invoice', 'receipt'].includes(category);
     return variableGroups
         .filter(group => !group.for || group.for.includes(category))
         .map(group => ({ ...group, items: group.items.filter(([name]) =>

@@ -78,6 +78,7 @@
                 <x-form.input-label for="checkout-maintenance-location" value="Exact location (optional)" />
                 <x-form.text-input id="checkout-maintenance-location" name="location_detail" maxlength="255" class="w-full" placeholder="e.g. bedroom wall" />
             </div>
+            <x-maintenance.invoice-remarks id="checkout-maintenance-remarks" />
             <p x-show="error" x-text="error" role="alert" class="whitespace-pre-line text-sm text-red-700"></p>
             <div class="flex justify-end gap-2">
                 <x-form.secondary-button type="button" x-on:click="$dispatch('close-modal', 'checkout-maintenance')">Cancel</x-form.secondary-button>
