@@ -86,7 +86,7 @@ Click a detail in **Lease Details** to add it to an agreement. Besides names, IC
 | Rent in Words | Ringgit Malaysia Eight Hundred Only |
 | Security Deposit in Words, Utilities Deposit in Words, Total Deposit in Words | Ringgit Malaysia Two Thousand Only |
 
-**Security Deposit** adds up the deposit charges whose name has "security" in it, and **Utilities Deposit** those with "utilities". **Total Deposit** adds up every deposit on the lease. A detail that is missing prints **Not recorded** or **N/A**.
+**Security Deposit** adds up the deposit charges whose name has "security" in it, and **Utilities Deposit** those with "utilities". **Total Deposit** adds up every deposit on the lease. On a renewed lease, all three also count the deposits brought forward from the earlier terms, plus any deposit added on the new term. A detail that is missing prints **Not recorded** or **N/A**.
 
 ## Invoice letterhead
 
