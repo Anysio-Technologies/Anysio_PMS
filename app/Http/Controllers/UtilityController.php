@@ -267,7 +267,7 @@ class UtilityController extends Controller
         if ($request->boolean('preview_invoices')) {
             if (!Gate::any(['super-admin', 'utilities.generate invoices'])) return view('errors.403');
             $invoicePreview = app(UtilityInvoiceService::class)->preview($manager, $month);
-            if ($invoicePreview['entries']) {
+            if ($invoicePreview['entries'] || $invoicePreview['charges']) {
                 $invoicePreviewToken = (string) Str::ulid();
                 $plans = $request->session()->get('utility_invoice_previews', []);
                 $plans[$invoicePreviewToken] = ['manager' => $manager->id, 'month' => $month,
@@ -292,6 +292,8 @@ class UtilityController extends Controller
         if (!$plan || $plan['manager'] !== $manager->id || $plan['expires'] < now()->timestamp) {
             throw ValidationException::withMessages(['invoices' => 'The invoice preview expired or is unavailable. Open a fresh preview.']);
         }
+        // Hundreds of invoices are saved in one go; the normal page time limit can be too short.
+        @set_time_limit(300);
         $walletSummary = null;
         try {
             $count = $invoices->generate($manager, $plan['month'], $plan['digest'], $walletSummary);
@@ -300,7 +302,7 @@ class UtilityController extends Controller
         }
         $request->session()->forget('utility_invoice_previews.'.$data['preview_token']);
         $response = redirect()->route('admin.utilities.readings', ['management_user_id' => $manager->id, 'month' => $plan['month']])
-            ->with('success', "Generated {$count} water invoice(s). Invoiced readings are marked in Utilities and Reading History.");
+            ->with('success', "Generated {$count} invoice(s). Invoiced readings are marked in Utilities and Reading History.");
         if ($walletSummary) $response->with('wallet_auto_payment_summary', $walletSummary);
         return $response;
     }
