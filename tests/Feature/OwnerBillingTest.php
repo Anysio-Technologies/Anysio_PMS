@@ -386,16 +386,56 @@ class OwnerBillingTest extends TestCase
         $two['owner_billing_config']['rules'][] = ['targets' => ['unit'], 'fee_type_id' => 'sink', 'amount' => '20', 'billing_day' => 'last',
             'bill_for' => 'next', 'property_prices' => [['property_id' => 'p1', 'amount' => '45.50']]];
         $this->assertTrue(Validator::make($two, $rules)->passes());
-        $this->assertSame(['property_prices' => ['p1' => 4550], 'billing_day' => 'last', 'bill_for' => 'next'],
+        $this->assertSame(['property_prices' => ['p1' => 4550], 'billing_day' => 'last', 'bill_for' => 'next', 'mode' => 'auto'],
             array_slice(OwnerBillingService::normalizeRules($two['owner_billing_config']['rules'])[1], 3));
+
+        // A manual charge needs the button it is linked with instead of a day and month.
+        $manual = $valid;
+        $manual['owner_billing_config']['rules'][0] = ['mode' => 'manual', 'link_with' => 'utilities_reading',
+            'targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => '45.50'];
+        $this->assertTrue(Validator::make($manual, $rules)->passes());
+        $this->assertSame([['targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => 4550, 'property_prices' => [],
+            'mode' => 'manual', 'link_with' => 'utilities_reading']],
+            OwnerBillingService::normalizeRules($manual['owner_billing_config']['rules']));
+        foreach ([['link_with' => null], ['link_with' => 'electricity'], ['mode' => 'sometimes'], ['mode' => 'auto']] as $change) {
+            $input = $manual;
+            $input['owner_billing_config']['rules'][0] = array_merge($input['owner_billing_config']['rules'][0], $change);
+            $this->assertTrue(Validator::make($input, $rules)->fails(), json_encode($change));
+        }
+
         $two['owner_billing_config']['rules'][1]['fee_type_id'] = 'mgmt';
         $this->assertTrue(Validator::make($two, $rules)->fails());
 
         app(SettingService::class)->saveOwnerBillingSettings('agent', $valid['owner_billing_config']['rules'], true);
         $this->assertSame([['targets' => ['unit', 'room'], 'fee_type_id' => 'mgmt', 'amount' => 10050,
-            'property_prices' => [], 'billing_day' => 1, 'bill_for' => 'current']],
+            'property_prices' => [], 'billing_day' => 1, 'bill_for' => 'current', 'mode' => 'auto']],
             data_get(app(SettingService::class)->getEffectiveSettings('agent'), 'owner_billing_config.value.rules'));
         app(SettingService::class)->saveOwnerBillingSettings('agent', [], true);
         $this->assertSame([], data_get(app(SettingService::class)->getEffectiveSettings('agent'), 'owner_billing_config.value.rules'));
+    }
+
+    public function test_manual_charges_are_left_to_the_linked_button_and_offered_once_per_month(): void
+    {
+        $manual = ['mode' => 'manual', 'link_with' => 'utilities_reading', 'targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => 4550,
+            'property_prices' => ['p1' => 5000]];
+        $charges = function (string $month) {
+            $config = app(SettingService::class)->getEffectiveSettings('agent');
+            return app(OwnerBillingService::class)->linkedCharges(User::findOrFail('agent'), $config, 'utilities_reading', Carbon::parse($month));
+        };
+
+        // The switch belongs to automatic charges, so a manual charge is offered with it off, and never billed by the schedule.
+        $this->rules([$manual], false);
+        $this->assertSame([['u1', 'owner', 'Management Fee', 5000]], $charges('2026-12-01')
+            ->map(fn ($c) => [$c['place']->id, $c['payer']->id, $c['items'][0]['name'], $c['items'][0]['amount']])->all());
+        $this->rules([$manual]);
+        $this->assertSame(0, $this->generate());
+
+        // A month already billed automatically is not offered again after switching to manual.
+        $this->rules([['targets' => ['unit'], 'fee_type_id' => 'mgmt', 'amount' => 4550, 'billing_day' => 1]]);
+        $this->assertCount(0, $charges('2026-12-01'));
+        $this->assertSame(1, $this->generate());
+        $this->rules([$manual]);
+        $this->assertCount(0, $charges('2026-12-01'));
+        $this->assertCount(1, $charges('2027-01-01'));
     }
 }

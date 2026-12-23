@@ -1530,6 +1530,73 @@ class UtilitySetupTest extends TestCase
         $this->assertCount(2, collect($after['generated'])->sole()['invoices']);
     }
 
+    /** Management fee set to Manual and linked with Utilities Reading in Settings > Payment. */
+    private function manualManagementFee(array $targets = ['room']): void
+    {
+        $this->insert('fee_types', 'mgmt', ['user_id' => $this->ids['a'], 'category' => 'management', 'name' => 'Management Fee', 'is_system' => 0, 'is_active' => 1]);
+        Model::withoutEvents(fn () => app(\App\Services\SettingService::class)->saveOwnerBillingSettings($this->ids['a'], [[
+            'mode' => 'manual', 'link_with' => 'utilities_reading', 'targets' => $targets,
+            'fee_type_id' => $this->ids['mgmt'], 'amount' => '45.50',
+        ]], false));
+    }
+
+    private function generatePreviewed(): int
+    {
+        $invoices = app(UtilityInvoiceService::class);
+        $digest = $invoices->preview(auth()->user(), '2026-11')['digest'];
+        return Model::withoutEvents(fn () => $invoices->generate(auth()->user(), '2026-11', $digest));
+    }
+
+    public function test_manual_owner_charge_joins_the_owner_water_invoice_once(): void
+    {
+        $this->enableWaterEntry();
+        $this->saveReading($this->readingInput($this->readingRow()));
+        $this->roomOwnedBy('Rita Owner');
+        $this->manualManagementFee();
+        Gate::define('utilities.generate invoices', fn () => true);
+
+        $response = $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]))->assertOk()
+            ->assertSee('Owner Charges')->assertSee('Management Fee')->assertSee('RM 51.36')->assertSee('Generate 1 Invoice(s)');
+        $preview = $response->viewData('invoicePreview');
+        $this->assertSame([1, 5136, 1, 0], [$preview['lease_count'], $preview['total'], count($preview['charges']), count($preview['waiting_charges'])]);
+
+        $this->assertSame(1, $this->generatePreviewed());
+        $invoice = Invoice::sole();
+        $this->assertSame([Invoice::TYPE_OWNER_CHARGE, Invoice::CONTEXT_OWNER, $this->ids['room-owner'], 5136, 'Water charges and Management Fee for 2026-11'],
+            [$invoice->type, $invoice->context, $invoice->user_id, $invoice->total_amount, $invoice->remarks]);
+        $this->assertEqualsCanonicalizing([586, 4550], $invoice->items->pluck('amount')->map(fn ($amount) => (int) $amount)->all());
+        $this->assertSame('For 11/2026', $invoice->items->firstWhere('fee_type_id', $this->ids['mgmt'])->description);
+        $after = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        $this->assertSame([[], [], []], [$after['entries'], $after['charges'], $after['waiting_charges']]);
+    }
+
+    public function test_manual_owner_charge_waits_for_an_unread_meter(): void
+    {
+        $this->enableWaterEntry();
+        $this->roomOwnedBy('Rita Owner');
+        $this->manualManagementFee();
+        Gate::define('utilities.generate invoices', fn () => true);
+        $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]))->assertOk()
+            ->assertSee('waiting for a water reading')->assertDontSee('Invoice(s)');
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        $this->assertSame([[], 0, 1], [$preview['charges'], $preview['total'], count($preview['waiting_charges'])]);
+
+        // A place without its own active meter has no water to wait for.
+        DB::table('utility_services')->where('id', $this->service('ra')->id)->update(['status' => 'inactive']);
+        $this->assertSame(1, $this->generatePreviewed());
+        $this->assertSame([4550, 1], [Invoice::sole()->total_amount, Invoice::sole()->items()->count()]);
+    }
+
+    public function test_manual_owner_charge_stays_off_the_tenant_water_invoice(): void
+    {
+        $this->invoiceableWaterReading();
+        $this->roomOwnedBy('Rita Owner');
+        $this->manualManagementFee();
+        $this->assertSame(2, $this->generatePreviewed());
+        $this->assertSame([[Invoice::CONTEXT_OWNER, 4550, null], [Invoice::CONTEXT_TENANT, 586, $this->ids['water-lease']]],
+            Invoice::orderBy('context')->get()->map(fn ($i) => [$i->context, $i->total_amount, $i->lease_id])->all());
+    }
+
     /** These cases bill property or unit meters alongside room meters on purpose. */
     private function billMasterMeters(): void
     {
