@@ -111,6 +111,7 @@ class Invoice extends Model
         'amount_balance',
         'status',
         'remarks',
+        'prepared_by',
         'settlement_refund_id',
         'adjustment_reason',
     ];

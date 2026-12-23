@@ -103,6 +103,9 @@
                 </div>
             @endif
         </div>
+        @if($chargeAgain)
+            <x-maintenance.invoice-remarks />
+        @endif
         <p data-maintenance-error role="alert" class="whitespace-pre-line text-red-700"></p>
         <div class="flex justify-end gap-2">
             <x-form.secondary-button type="button" ::disabled="loading" x-on:click="$dispatch('close-modal', @js($modal))">Cancel</x-form.secondary-button>

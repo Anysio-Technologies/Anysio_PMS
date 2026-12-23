@@ -16,7 +16,8 @@ class MaintenanceService
     {
         return Schema::hasColumn('maintenance', 'source_type') && Schema::hasColumn('maintenance', 'qty')
             && Schema::hasColumn('maintenance', 'assigned_staff_id') && Schema::hasColumn('maintenance', 'leasable_id')
-            && Schema::hasColumn('maintenance', 'customer_type') && Schema::hasColumn('maintenance', 'charge_cents');
+            && Schema::hasColumn('maintenance', 'customer_type') && Schema::hasColumn('maintenance', 'charge_cents')
+            && Schema::hasColumn('invoice_items', 'unit_price');
     }
 
     public function authorizeTicket(Ticket $ticket, string $action): void
@@ -230,19 +231,22 @@ class MaintenanceService
      * Bills one or more jobs of the same payer on one invoice, one line per job (each line keeps its job's link).
      * Tenants get a normal manual lease invoice (numbering, wallet use, checkout rules); owners an owner invoice for the place.
      */
-    private function raiseInvoice(\Illuminate\Support\Collection $orders, string $payer, ?Lease $lease = null, ?User $owner = null): Invoice
+    private function raiseInvoice(\Illuminate\Support\Collection $orders, string $payer, ?Lease $lease = null, ?User $owner = null, ?string $remarks = null): Invoice
     {
         $manager = $this->managementAccount();
         $numbers = $orders->pluck('maintenance_number')->implode(', ');
         $line = fn (Maintenance $order) => ['fee_type_id' => $order->fee_type_id, 'maintenance_id' => $order->id,
-            'description' => $order->maintenance_number.' '.$order->title.' x '.($order->qty ?? 1)];
+            'description' => $order->maintenance_number.' '.$order->title.' x '.($order->qty ?? 1)] + $this->billedQuantity($order);
+        $remarks = trim((string) $remarks);
+        $preparedBy = Auth::user()?->name;
         if ($payer === 'owner') {
             $billing = app(OwnerBillingService::class);
             $place = $orders->first()->leasable;
 
             return $billing->createInvoice($manager, $place, $owner,
                 $orders->map(fn (Maintenance $order) => $line($order) + ['amount' => (int) $order->charge_cents])->values()->all(),
-                'maintenance', today(), 'Maintenance '.$numbers.' for '.$billing->placeLabel($place));
+                'maintenance', today(), $remarks !== '' ? $remarks : 'Maintenance '.$numbers.' for '.$billing->placeLabel($place),
+                extra: ['prepared_by' => $preparedBy]);
         }
         $afterCheckout = app(RefundService::class)->hasCompletedRefund($lease);
         $dueDays = SettingService::dueDateDays(app(SettingService::class)->getEffectiveSettings($manager));
@@ -252,10 +256,31 @@ class MaintenanceService
             'period' => today()->toDateString(),
             'due_date' => today()->addDays($dueDays)->toDateString(),
             'type' => 'maintenance',
-            'remarks' => 'Maintenance '.$numbers,
+            'remarks' => $remarks !== '' ? $remarks : 'Maintenance '.$numbers,
+            'prepared_by' => $preparedBy,
             'post_refund_adjustment' => $afterCheckout,
             'adjustment_reason' => $afterCheckout ? 'Maintenance '.$numbers.' completed after checkout' : null,
         ], $manager);
+    }
+
+    /**
+     * Quantity and unit price of a job's invoice line. A charge that does not divide evenly
+     * is billed as one, so quantity x price always equals the amount.
+     *
+     * @return array{qty: int, unit_price: int}
+     */
+    private function billedQuantity(Maintenance $order): array
+    {
+        $cents = (int) $order->charge_cents;
+        $qty = max(1, (int) ($order->qty ?? 1));
+
+        return $cents % $qty === 0 ? ['qty' => $qty, 'unit_price' => intdiv($cents, $qty)] : ['qty' => 1, 'unit_price' => $cents];
+    }
+
+    /** The remark printed on the invoice; left empty, the invoice prints the job numbers. */
+    private function remarkRules(): array
+    {
+        return ['invoice_remarks' => ['nullable', 'string', 'max:255']];
     }
 
     /**
@@ -270,12 +295,13 @@ class MaintenanceService
             'request_key' => ['required', 'uuid'],
             'maintenance_ids' => ['required', 'array', 'min:1', 'max:50'],
             'maintenance_ids.*' => ['required', 'string', 'size:26', 'distinct'],
-        ], ['maintenance_ids.required' => 'Tick at least one job to invoice.', 'maintenance_ids.max' => 'Invoice at most 50 jobs at a time.']);
+        ] + $this->remarkRules(), ['maintenance_ids.required' => 'Tick at least one job to invoice.', 'maintenance_ids.max' => 'Invoice at most 50 jobs at a time.']);
         $manager = $this->managementAccount();
         $ids = array_values($data['maintenance_ids']);
-        $hash = hash('sha256', json_encode(['invoice', collect($ids)->sort()->values()->all()]));
+        $remarks = $data['invoice_remarks'] ?? null;
+        $hash = hash('sha256', json_encode(['invoice', collect($ids)->sort()->values()->all(), ...(filled($remarks) ? [$remarks] : [])]));
 
-        return DB::transaction(function () use ($ids, $data, $hash, $manager) {
+        return DB::transaction(function () use ($ids, $data, $hash, $manager, $remarks) {
             User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
             // A retried click returns the invoice it already created.
             $previous = MaintenanceEvent::where('request_key', $data['request_key'])->where('action', 'invoice')->first();
@@ -309,7 +335,7 @@ class MaintenanceService
                 if ($info['error']) throw ValidationException::withMessages(['maintenance_ids' => $info['error']]);
                 $owner = $info['user'];
             }
-            $invoice = $this->raiseInvoice($orders, $first->paid_by, $lease, $owner);
+            $invoice = $this->raiseInvoice($orders, $first->paid_by, $lease, $owner, $remarks);
             foreach ($orders as $order) {
                 $order->version++;
                 $order->save();
@@ -323,7 +349,7 @@ class MaintenanceService
     }
 
     /** Invoices a check-out job's cost to the tenant straight away, so the refund deducts it from the deposit. */
-    private function chargeCheckoutJob(Maintenance $order, Lease $lease, ?FeeType $feeType): array
+    private function chargeCheckoutJob(Maintenance $order, Lease $lease, ?FeeType $feeType, ?string $remarks = null): array
     {
         $cents = (int) $order->cost;
         $order->forceFill(['paid_by' => 'tenant', 'charge_cents' => $cents, 'charged_lease_id' => $lease->id])->save();
@@ -336,7 +362,7 @@ class MaintenanceService
             throw ValidationException::withMessages(['fee_type_id' => 'Only items from your own Fee Types can be charged to the tenant. Choose another item.']);
         }
 
-        $invoice = $this->raiseInvoice(collect([$order]), 'tenant', $lease);
+        $invoice = $this->raiseInvoice(collect([$order]), 'tenant', $lease, remarks: $remarks);
 
         return ['charge' => ['from' => null, 'to' => 'RM '.number_format($cents / 100, 2)], 'invoice' => ['from' => null, 'to' => $invoice->invoice_no]];
     }
@@ -491,6 +517,8 @@ class MaintenanceService
             if ($outsider) $rules += $this->outsiderRules();
         }
         if ($action !== 'create') $rules += ['version' => ['required', 'integer', 'min:0']];
+        // Only the actions that create an invoice take its remark.
+        if ($action === 'recharge' || $checkoutLease) $rules += $this->remarkRules();
         if ($action === 'assign') $rules += ['assigned_staff_id' => ['required', 'ulid']];
         $settlesPayer = in_array($action, ['complete', 'recharge'], true);
         // Tenant and Owner payers are invoiced; outsider jobs and check-out jobs are not charged here.
@@ -587,7 +615,7 @@ class MaintenanceService
                     ]);
                     if ($ticket) $ticket->update(['category' => 'maintenance']);
                     $changes = ['status' => ['from' => null, 'to' => 'pending']];
-                    if ($checkoutLease) $changes += $this->chargeCheckoutJob($order, $lease, $feeType);
+                    if ($checkoutLease) $changes += $this->chargeCheckoutJob($order, $lease, $feeType, $data['invoice_remarks'] ?? null);
                     $this->saveEvidence($order, $ticket, 'before', $items, $data['source_message_ids'] ?? [], $uploaded);
                 } else {
                     $order = Maintenance::whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -645,7 +673,7 @@ class MaintenanceService
                     $order->version++;
                     $order->save();
                     if ($invoicing && ($charge['cents'] ?? 0) > 0) {
-                        $invoice = $this->raiseInvoice(collect([$order]), $charge['payer'], $charge['lease'], $charge['owner'] ?? null);
+                        $invoice = $this->raiseInvoice(collect([$order]), $charge['payer'], $charge['lease'], $charge['owner'] ?? null, $data['invoice_remarks'] ?? null);
                         $changes['invoice'] = ['from' => null, 'to' => $invoice->invoice_no];
                     }
                 }

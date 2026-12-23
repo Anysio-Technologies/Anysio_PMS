@@ -1,10 +1,11 @@
 import { availableGroups, sampleValues, variableLabel } from '../editor/variables';
 import { lookCss, parseLook } from './look';
+import { maintenanceInvoiceRows } from '../maintenance-invoice-rows';
 import { replaceTemplateVariables, fillTemplateImages } from '../template-variable-replacement';
 
 const DRAFT_PREFIX = 'template-draft:';
 const PICTURE_LIMIT = 300 * 1024;
-const ITEM_DOCUMENTS = ['invoice', 'receipt', 'refund'];
+const ITEM_DOCUMENTS = ['invoice', 'maintenance_invoice', 'receipt', 'refund'];
 
 /** A colour as #rrggbb, the only form a colour picker takes. */
 function hex(color) {
@@ -16,6 +17,12 @@ const cellOf = editor => ['tableCell', 'tableHeader'].filter(type => editor.isAc
 
 /** Two sample items in the shape Anysio prints them. */
 function sampleItems(body) {
+    if (body.id.includes('maintenance')) {
+        return maintenanceInvoiceRows([
+            { job: 'Main door handle', qty: 1, unit_price: '80.00', amount: '80.00' },
+            { job: 'Repair toilet door', qty: 2, unit_price: '75.00', amount: '150.00' },
+        ]);
+    }
     const line = body.id.includes('refund') ? 'border: 1px solid #cbd5e1; padding: 10px;' : 'border: 0; border-bottom: 1px solid #e2e8f0; padding: 12px 15px;';
     const rows = body.id.includes('refund')
         ? [['1', 'Deposit Collected (RCP-0001)', '1', 'RM 2,000.00'], ['2', 'Cleaning', '1', 'RM 150.00']]
@@ -91,6 +98,11 @@ export function documentEditor({ category, source = '', standard = '', activeOwn
 
         convert: html => tools.convertBlockDocument(html, window.documentLayout.documentHtml, { values, logoUrl: accountLogo }),
 
+        /** The standard layout as editor content; the newer ones are already written for this editor. */
+        standardContent: async () => tools.isWordTemplate(standard)
+            ? tools.savedBody(standard)
+            : tools.convertBlockDocument(standard, window.documentLayout.documentHtml, { values, logoUrl: accountLogo }),
+
         load(content) {
             // Loading a document is not something to undo or to warn about.
             editor.chain().setMeta('addToHistory', false).setContent(content, { emitUpdate: false }).run();
@@ -162,7 +174,7 @@ export function documentEditor({ category, source = '', standard = '', activeOwn
 
         /** The items table of the standard layout, for a design that has none. */
         async insertItems() {
-            const layout = new DOMParser().parseFromString(await this.convert(standard), 'text/html');
+            const layout = new DOMParser().parseFromString(await this.standardContent(), 'text/html');
             const table = layout.querySelector('tr[data-items]')?.closest('table');
             if (table) this.run('insertContent', table.outerHTML);
         },
@@ -216,7 +228,7 @@ export function documentEditor({ category, source = '', standard = '', activeOwn
 
         async startWith(choice) {
             if (choice === 'outline') this.load(tools.outline());
-            if (choice === 'standard') this.load(await this.convert(standard));
+            if (choice === 'standard') this.load(await this.standardContent());
             this.$dispatch('close-modal', 'template-start');
             this.$nextTick(() => editor.commands.focus('start'));
         },

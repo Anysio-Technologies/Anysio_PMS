@@ -20,6 +20,11 @@ class DocumentTemplate extends Model
      */
     public const MULTI_ACTIVE_CATEGORIES = ['agreement'];
 
+    public const CATEGORY_INVOICE = 'invoice';
+
+    /** Prints maintenance invoices. An account without one uses its normal invoice template. */
+    public const CATEGORY_MAINTENANCE_INVOICE = 'maintenance_invoice';
+
     /** Longest document that can be saved, pictures included (about 2 MB). */
     public const MAX_HTML_LENGTH = 2_000_000;
 
@@ -90,6 +95,27 @@ class DocumentTemplate extends Model
     public static function allowsManyActive(?string $category): bool
     {
         return in_array($category, self::MULTI_ACTIVE_CATEGORIES, true);
+    }
+
+    /**
+     * The active template an account's document uses: its own, trying the categories in
+     * order, then the system's. Never another account's.
+     */
+    public static function activeFor(?string $userId, string ...$categories): ?self
+    {
+        $templates = self::where('status', 'active')->whereIn('category', $categories)
+            ->where(fn ($query) => $query->whereNull('user_id')->when($userId, fn ($q) => $q->orWhere('user_id', $userId)))
+            ->latest('id')->get();
+
+        return $templates->sortBy(fn (self $template) => [
+            $template->user_id === null, array_search($template->category, $categories, true),
+        ])->first();
+    }
+
+    /** The template of a new maintenance invoice. */
+    public static function forMaintenanceInvoice(?string $userId): ?self
+    {
+        return self::activeFor($userId, self::CATEGORY_MAINTENANCE_INVOICE, self::CATEGORY_INVOICE);
     }
 
     /** All versions of this template: the first version and every later one. */

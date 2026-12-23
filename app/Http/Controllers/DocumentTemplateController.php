@@ -145,6 +145,7 @@ class DocumentTemplateController extends Controller
         return ($platform ? ['tos' => 'Terms of Service', 'privacy' => 'Privacy Policy'] : []) + [
             'agreement' => 'Agreement',
             'invoice' => 'Invoice',
+            DocumentTemplate::CATEGORY_MAINTENANCE_INVOICE => 'Maintenance Invoice',
             'receipt' => 'Receipt',
             'refund' => 'Refund',
         ];

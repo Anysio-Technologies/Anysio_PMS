@@ -66,6 +66,7 @@
                     </tr></tfoot>
                 </table>
             </div>
+            <x-maintenance.invoice-remarks />
             <div class="flex justify-end gap-2">
                 <x-form.secondary-button type="button" ::disabled="loading" x-on:click="$dispatch('close-modal', 'invoice-maintenance')">Cancel</x-form.secondary-button>
                 <x-form.primary-button loading="loading">Create invoice</x-form.primary-button>

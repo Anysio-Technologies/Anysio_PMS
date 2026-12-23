@@ -60,7 +60,7 @@
                 <div class="mb-4 flex flex-wrap gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                     <div class="w-full sm:w-96">
                         <x-form.input-label for="doc-title" value="Template Title" class="mb-1" />
-                        <x-form.text-input id="doc-title" name="title" type="text" class="w-full text-sm" :value="$title" maxlength="255" required placeholder="e.g. {{ $category === 'agreement' ? 'Room Tenancy Agreement' : ($isLegal ? $label : 'Monthly '.$label) }}" />
+                        <x-form.text-input id="doc-title" name="title" type="text" class="w-full text-sm" :value="$title" maxlength="255" required placeholder="e.g. {{ $category === 'agreement' ? 'Room Tenancy Agreement' : ($isLegal || $category === 'maintenance_invoice' ? $label : 'Monthly '.$label) }}" />
                     </div>
                     @unless($isOwnerAdmin)
                         <div class="w-full sm:w-64">

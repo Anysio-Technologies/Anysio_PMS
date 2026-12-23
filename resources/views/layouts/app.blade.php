@@ -482,7 +482,7 @@
                 // The marked items body comes first; the text is only for older templates without it.
                 let tbody =
                     tempDiv.querySelector(
-                        'tbody[id^="dynamic-receipt-tbody"], tbody[id^="dynamic-invoice-tbody"]'
+                        'tbody[id^="dynamic-receipt-tbody"], tbody[id^="dynamic-invoice-tbody"], tbody[id^="dynamic-maintenance_invoice-tbody"]'
                     );
 
 
@@ -512,8 +512,10 @@
 
                 if (tbody) {
 
-                    tbody.innerHTML =
-                        dynamicRows;
+                    // The maintenance invoice has its own numbered table with ruled rows.
+                    tbody.innerHTML = tbody.id?.startsWith('dynamic-maintenance_invoice')
+                        ? window.maintenanceInvoiceRows(items)
+                        : dynamicRows;
 
                 }
 

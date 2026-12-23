@@ -9,7 +9,9 @@ import { enableBulkGridNavigation } from './bulk-grid-navigation';
 enableBulkGridNavigation();
 import { replaceTemplateVariables, fillTemplateImages } from './template-variable-replacement';
 window.replaceDocumentTemplateVariables = replaceTemplateVariables;
+window.maintenanceInvoiceRows = maintenanceInvoiceRows;
 window.fillDocumentTemplateImages = fillTemplateImages;
+import { maintenanceInvoiceRows } from './maintenance-invoice-rows';
 import './lease-invoice-documents';
 import Alpine from 'alpinejs';
 // Date fields call these globals when Alpine starts, so they must be set before Alpine.start().
