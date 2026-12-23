@@ -813,12 +813,6 @@ class InvoiceService
             default => null,
         };
 
-        return $this->letterheadFor($issuer, $getPhone($issuer), $getEmail($issuer));
-    }
-
-    /** Company letterhead (user_company_*) of a management account, 'N/A' where nothing is recorded. */
-    public function letterheadFor(?User $issuer, ?string $phone = null, ?string $email = null): array
-    {
         if (!$issuer) {
             return array_fill_keys(self::LETTERHEAD_VARIABLES, 'N/A');
         }
@@ -828,8 +822,8 @@ class InvoiceService
         // No company profile yet: show the account's own name and contact details.
         $fallbacks = [
             'user_company_name' => $issuer->name,
-            'user_company_phone_number' => $phone ?? $issuer->phone,
-            'user_company_email' => $email ?? $issuer->email,
+            'user_company_phone_number' => $getPhone($issuer),
+            'user_company_email' => $getEmail($issuer),
         ];
         foreach ($fallbacks as $variable => $fallback) {
             if (($letterhead[$variable] ?? 'N/A') === 'N/A' && filled($fallback)) {

@@ -36,10 +36,6 @@ return [
     'payment_order_config' => [
         'oldest_first_groups' => ['rent', 'deposit', 'one_time', 'water', 'manual', 'maintenance', 'adjustment'],
     ],
-    // Printed under the statement of account of a property, unit or room. Empty = no note.
-    'statement_config' => [
-        'note' => '',
-    ],
     'fee_types_config' => [
         'rent_daily_rental'                    => ['is_active' => true],
         'rent_weekly_rental'                   => ['is_active' => true],

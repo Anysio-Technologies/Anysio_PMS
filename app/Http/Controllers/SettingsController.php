@@ -272,18 +272,6 @@ class SettingsController extends Controller
             return redirect()->route('admin.settings.index', ['tab' => 'invoice', 'account_id' => $request->attributes->get('settings_account')?->id])
                 ->with('success', 'Payment order settings updated successfully.');
         }
-        if ($request->has('statement_config')) {
-            if (Gate::denies('super-admin') && Gate::denies('settings.edit recurring invoice')) {
-                return redirect()->back()->with('error', 'You have no permission.');
-            }
-            $data = $request->validate([
-                'statement_config' => ['required', 'array:note'],
-                'statement_config.note' => ['nullable', 'string', 'max:1000'],
-            ], [], ['statement_config.note' => 'statement note']);
-            $settingService->saveStatementNote(get_effective_user()->id, $data['statement_config']['note'] ?? '');
-            return redirect()->route('admin.settings.index', ['tab' => 'invoice', 'account_id' => $request->attributes->get('settings_account')?->id])
-                ->with('success', 'Statement note updated successfully.');
-        }
         if ($request->has('due_date_config')) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit recurring invoice')) {
                 return redirect()->back()->with('error', 'You have no permission.');

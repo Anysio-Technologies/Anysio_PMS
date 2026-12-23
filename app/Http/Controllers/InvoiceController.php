@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Invoice\{StoreInvoiceRequest, RecordPaymentRequest, VoidInvoiceRequest};
 use App\Models\{Invoice, Lease, Payment, Owners, Tenants, Transaction, Room, Unit, Property};
 use App\Services\{InvoiceService, WalletService};
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -124,48 +123,15 @@ class InvoiceController extends Controller
 
     public function placeRows(Request $request, string $type, string $id)
     {
-        abort_unless($this->canOpenPlaceInvoices($type), 403);
+        // Same page permission as the property, unit or room show page, plus the invoice list.
+        $permission = ['property' => 'property.show unit', 'unit' => 'unit.show room', 'room' => 'room.show'][$type] ?? null;
+        abort_unless($permission, 404);
+        abort_unless(Gate::allows('super-admin') || (Gate::allows('invoice.tab') && Gate::allows($permission)), 403);
         $place = (\App\Services\OwnerBillingService::TARGETS[$type])::query()->findOrFail($id);
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
 
         return response()->json(app(\App\Services\InvoiceTableService::class)->placePage(
             $place, Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
-    }
-
-    /** Statement of account of one property, unit or room: owner charges, payments and running balance. */
-    public function placeStatement(Request $request, \App\Services\PlaceStatementService $statements, string $type, string $id)
-    {
-        if (!$this->canOpenPlaceInvoices($type)) {
-            return response()->view('errors.403', [], 403);
-        }
-        $place = (\App\Services\OwnerBillingService::TARGETS[$type])::query()->findOrFail($id);
-        if (!$statements->availableFor($place, get_effective_user(), Gate::allows('super-admin'))) {
-            return response()->view('errors.403', [], 403);
-        }
-        $dates = $request->validate([
-            'statement_from' => ['nullable', 'date_format:Y-m-d'],
-            'statement_to' => ['nullable', 'date_format:Y-m-d'],
-        ]);
-        $to = filled($dates['statement_to'] ?? null) ? Carbon::parse($dates['statement_to']) : today();
-        $from = filled($dates['statement_from'] ?? null) ? Carbon::parse($dates['statement_from']) : $to->copy()->startOfYear();
-        if ($from->gt($to)) {
-            return redirect()->route('admin.invoices.place-statement', ['type' => $type, 'id' => $id])
-                ->with('error', 'The From date must be on or before the To date.');
-        }
-
-        return view('adminSide.rooms.statement', [
-            'type' => $type, 'place' => $place,
-            'statement' => $statements->build($place, $from->startOfDay(), $to->endOfDay()),
-        ]);
-    }
-
-    /** Same page permission as the property, unit or room show page, plus the invoice list. */
-    private function canOpenPlaceInvoices(string $type): bool
-    {
-        $permission = ['property' => 'property.show unit', 'unit' => 'unit.show room', 'room' => 'room.show'][$type] ?? null;
-        abort_unless($permission, 404);
-
-        return Gate::allows('super-admin') || (Gate::allows('invoice.tab') && Gate::allows($permission));
     }
 
     /** Invoices billed to an owner (owner charges and owner-paid water), for the owner show page. */

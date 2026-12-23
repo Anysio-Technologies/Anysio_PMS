@@ -113,7 +113,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 
 | Permission | When ON | When OFF |
 |---|---|---|
-| tab | **Billing → Invoices**, the account statement, and the Invoices card and its **View Statement** on property, unit and room pages | All of these are hidden and blocked |
+| tab | **Billing → Invoices**, the account statement and the Invoices card on property pages | All three are hidden and blocked |
 | view invoice | Invoice documents open, also from water readings | The document link is hidden and blocked |
 | view receipt | Receipts open | The receipt link is hidden and blocked |
 | view payment proof | Payment slips tenants uploaded open | The slip link is hidden and blocked |
@@ -199,7 +199,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | payment collection setting | See the wallet policy (**Auto-pay Invoices from User Wallet**) and **Owner Auto Invoices** | The section is hidden |
 | edit payment collection | Change and save those | View only, and saving is refused |
 | lease tab | The **Lease** tab | The tab is hidden |
-| recurring invoice setting / edit recurring invoice | The **Invoice** tab: see / change **Recurring Invoice Settings**, **Due Date**, **Pay Older Invoices First** and **Statement of Account** | Tab hidden / view only |
+| recurring invoice setting / edit recurring invoice | The **Invoice** tab: see / change **Recurring Invoice Settings** and **Due Date** | Tab hidden / view only |
 | pending renewal setting / edit pending renewal | See / change **Pending Renewal Settings** | Hidden / view only |
 | agreement fields setting / edit agreement fields | See / change **Agreement Fields** on the Lease tab (which unit floors and unit types use **Use of Premises**) | Hidden / view only |
 | place names setting / edit place names | See / change **Property, Unit and Room Names** on the System tab (road number after names) | Hidden / view only |

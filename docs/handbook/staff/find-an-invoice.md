@@ -8,7 +8,6 @@ status: published
 summary: Search invoices, read their status and open the invoice, receipt or statement.
 sections:
   - find-an-invoice: admin.invoices.index
-  - statement-of-one-property-unit-or-room: admin.invoices.place-statement
 ---
 
 The Invoices page lists every invoice you can see: tenant invoices from leases and utilities, and owner charges.
@@ -49,26 +48,6 @@ Under an invoice, **Related charges** lists the penalty or processing fee invoic
 Click **View Statement** at the top to see all invoices, payments and wallet movements, newest first. It shows the **Outstanding invoice balance** and the **Tenant Wallet balance**. Filter by date or type, or search an invoice number. Click a row for details.
 
 A lease has its own statement on the lease page. See [Invoices on a lease](handbook:staff/bill-a-lease).
-
-## Statement of one property, unit or room
-
-Use this to show an owner every charge and payment for their unit.
-
-1. Open the property, unit or room.
-2. In the **Invoices** card, click **View Statement**.
-3. Choose **From** and **To**, then click **Show**. It starts with this year up to today.
-4. Click **Print** to print it or save it as a PDF.
-
-The statement lists the oldest entry first:
-
-- **Balance B/F**: what was still owed before the **From** date.
-- **Debit**: each fee on each invoice, such as maintenance fee, insurance or water.
-- **Credit**: each payment, with its receipt number.
-- **Balance**: what is owed after that line. The last balance is what the owner still has to pay.
-
-It shows only what the owner is billed for that exact place. Tenant invoices are on the lease statement. Voided invoices and their payments are left out. Money in the owner's wallet is shown under the table and is not deducted.
-
-**View Statement** shows only when the place has an owner you bill. If invoices were billed to an earlier owner, the page names them so you can check before you send it.
 
 ## Invoices on other pages
 

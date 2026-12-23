@@ -31,10 +31,6 @@ Step by step: [Invoices on a lease](handbook:staff/bill-a-lease), [Bill owners a
 - **Auto-pay Invoices from User Wallet** (Settings → Payment) uses wallet credit to pay new invoices, and after an overpayment pays older unpaid invoices on the same lease, oldest first. Money held for a refund is protected.
 - **Pay Older Invoices First** (Settings → Invoice) picks, in the **Invoice Types Paid Oldest First** box, which invoice types are paid in date order (Rent, Deposit, One-time charges, Water bills, Manual invoices, Maintenance, Post-refund adjustments). A selected invoice cannot be paid while an older unpaid selected invoice on the same lease is still open; staff see "Earlier outstanding invoices must be settled first." Types not selected can be paid at any time. All are selected until you change it. For example, keep only **Rent** so rent is collected month by month while maintenance, deposit and water invoices are paid separately.
 
-## Statement of account
-
-Every property, unit and room with an owner has a statement: all charges billed to the owner and all payments, oldest first, with a running balance. Staff open it with **View Statement** in the **Invoices** card and can print it. It prints your company logo and address from your company profile. See [Find and check invoices](handbook:staff/find-an-invoice#statement-of-one-property-unit-or-room).
-
 ## Corrections
 
 - **Void** cancels a wrong invoice; any amount paid goes back to the wallet. See [Void an invoice](handbook:staff/void-an-invoice).
@@ -52,7 +48,6 @@ In **Settings**:
 - **Invoice → Recurring Invoice Settings**: auto or manual recurring invoices.
 - **Invoice → Due Date**: **Due Date Days**, used by every invoice. See below.
 - **Invoice → Pay Older Invoices First**: which invoice types must be paid in date order.
-- **Invoice → Statement of Account**: the **Statement Note** printed under every statement of a property, unit or room.
 - **Fee Types**: what can be charged. See [Set up fee types](handbook:staff/set-up-fee-types).
 
 ## Due dates
