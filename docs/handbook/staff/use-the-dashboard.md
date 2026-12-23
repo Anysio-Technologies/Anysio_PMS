@@ -37,6 +37,8 @@ The **Lease Activity** line chart, at the top of the right-hand panel above the 
 
 Point at a month to see all four numbers. The months covered show at the top right, for example **Jan 26 – Dec 26**. In March 2027 the chart shows **Apr 26 – Mar 27**. The table under the chart gives each type's **Total** for the months shown and its **Busiest Month**. Cancelled leases are not counted.
 
+If you see **The chart could not be loaded** instead of the chart, check your internet connection and refresh the page. The totals in the table are still correct. If no lease started, ended or was checked out in the months shown, the panel says **No lease activity found** instead.
+
 To look at whole years instead:
 
 1. Choose a **Start Year** and an **End Year** under the chart title. The chart reloads straight away.

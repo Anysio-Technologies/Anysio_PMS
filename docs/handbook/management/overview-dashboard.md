@@ -27,7 +27,7 @@ Lists are sorted with the most urgent first: earliest end date, oldest start dat
 
 The chart covers the last 12 months, ending with the current month, unless a user picks a **Start Year** and **End Year** (January to December, up to 5 years). Each lease is counted once per event, in the month the event happened:
 
-| Bar | Counted when | Date used |
+| Line | Counted when | Date used |
 |---|---|---|
 | New | A first lease (not a renewal) starts | Start date |
 | Renew | A renewal term starts | Start date |
