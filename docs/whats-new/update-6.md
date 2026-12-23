@@ -3,7 +3,7 @@
 Changes made after Update 5. Not on the server yet.
 
 **Title:** Simpler water readings, Undo Check Out and faster pages
-**Summary:** Water Reading Entry now shows one short line per meter, and Smart Scan can fill in only the digits you record. A lease checked out by mistake can be put back with Undo Check Out, owner auto invoices can have a price per property or join the water invoice, and pages open faster on older laptops and slow internet.
+**Summary:** Water Reading Entry now shows one short line per meter, and Smart Scan can fill in only the digits you record. A lease checked out by mistake can be put back with Undo Check Out, owner auto invoices can have a price per property, and pages open faster on older laptops and slow internet.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -94,12 +94,3 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** When two people or two browser tabs entered the same meter, saving failed with "Reload before saving", came back after every reload, and stopped all the other readings too. Now the reading saved first is kept, the old typed one is cleared, and your other readings are saved. If the number you typed was different, **Readings not saved** at the top shows both numbers, so you can correct the saved reading and save again. If a meter's previous reading or tariff changed but nothing is saved for it yet, your reading stays in the list to check and save again.
 - **Before picture:** images/update-6/first-saved-reading-before.png
 - **After picture:** images/update-6/first-saved-reading-after.png
-
-### 12. Water and management fee on one invoice
-- **Category:** Invoice
-- **Type:** New
-- **Page or module:** Settings (Payment, Owner Auto Invoices) and Utilities (Preview Invoices)
-- **Show to:** Management User
-- **Details:** Each charge in **Owner Auto Invoices** now has a **Mode**. **Auto generate** works as before. With **Manual generate**, choose **Utilities Reading** under **Link With**, and the charge is added when you generate the water invoices, so the owner gets one invoice with two items, for example Water RM 25.00 and Management Fee RM 45.50. **Preview Invoices** shows the water, the owner charges and the invoice total before you generate. If the tenant pays the water, or the place has no water to bill, the owner gets an invoice with the charge only. If a meter is not read yet, the charge waits for it. Each fee type is still billed only once a month for a place. Charges you already have stay on **Auto generate** until you change them.
-- **Before picture:** images/update-6/combined-invoice-before.png
-- **After picture:** images/update-6/combined-invoice-after.png
