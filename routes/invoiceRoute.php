@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/invoices/statement', [InvoiceController::class, 'statement'])->name('invoices.statement');
 Route::get('/leases/{lease}/invoice-statement', [InvoiceController::class, 'statement'])->name('leases.invoice-statement');
+Route::get('/invoices/statement/document', [InvoiceController::class, 'statementDocument'])->name('invoices.statement.document');
+Route::get('/leases/{lease}/invoice-statement/document', [InvoiceController::class, 'statementDocument'])->name('leases.invoice-statement.document');
 Route::get('/invoices/rows', [InvoiceController::class, 'indexRows'])->name('invoices.rows');
 Route::resource('invoices', InvoiceController::class);
 Route::get('/leases/{lease}/invoice-rows', [InvoiceController::class, 'leaseRows'])->name('invoices.lease-rows');

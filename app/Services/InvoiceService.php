@@ -25,100 +25,11 @@ class InvoiceService
         private readonly SettingService $settingService,
     ) {}
 
-    public static function statementFilterRules(): array
-    {
-        return [
-            'statement_from' => ['nullable', 'date_format:Y-m-d'],
-            'statement_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:statement_from'],
-            'statement_kind' => ['nullable', 'in:invoice,payment,wallet_credit,wallet_payment,wallet_other'],
-            'statement_invoice' => ['nullable', 'string', 'max:100'],
-            'statement_page' => ['nullable', 'integer', 'min:1'],
-        ];
-    }
-
     public function getIndexInvoices(?string $actualId, ?string $effectiveId, bool $superAdmin, int $page = 1)
     {
         $invoices = Invoice::indexPage($actualId, $effectiveId, $superAdmin, $page);
         $invoices->setCollection($invoices->getCollection()->map(fn ($invoice) => (object) $this->transformInvoice($invoice)));
         return $invoices;
-    }
-
-    public function getStatementSummary(?string $actualId, ?string $effectiveId, bool $superAdmin, ?string $leaseId): array
-    {
-        return Invoice::statementSummary($actualId, $effectiveId, $superAdmin, $leaseId);
-    }
-
-    public function getStatement(?string $actualId, ?string $effectiveId, bool $superAdmin, array $filters = [], ?string $leaseId = null)
-    {
-        $page = Invoice::statementPage($actualId, $effectiveId, $superAdmin, $filters, $leaseId);
-        [$payments, $movements] = Invoice::statementPaymentDetails(
-            $page->getCollection()->where('event_kind', 'payment')->pluck('event_id')->all(),
-            $actualId, $effectiveId, $superAdmin, $leaseId,
-        );
-        [$invoices, $walletUsers] = Invoice::statementDetails(
-            $page->getCollection()->pluck('invoice_id')->filter()->unique()->all(),
-            $page->getCollection()->pluck('wallet_user_id')->filter()->unique()->all(),
-        );
-        $page->setCollection($page->getCollection()->map(function ($event) use ($invoices, $walletUsers, $payments, $movements) {
-            $invoice = $invoices->get($event->invoice_id);
-            $walletEvent = str_starts_with($event->event_kind, 'wallet_');
-            $person = $walletEvent ? $walletUsers->get($event->wallet_user_id) : ($invoice?->lease?->tenant?->user ?? $invoice?->user);
-            $asset = $invoice?->lease?->leasable;
-            $payee = $asset instanceof Room ? $asset->unit?->owner : $asset?->owner;
-            $labels = ['invoice' => 'Invoice issued', 'payment' => 'Invoice payment applied', 'wallet_credit' => 'Wallet credit', 'wallet_payment' => 'Wallet debit', 'wallet_other' => 'Wallet entry'];
-            $displayAmount = $event->amount === null ? null : (int) $event->amount;
-            $payment = $payments->get($event->event_id);
-            $children = $event->event_kind === 'payment' ? $movements->get($event->event_id, collect()) : collect();
-            $verb = match ($event->event_kind) {
-                'invoice' => 'Charged', 'payment' => 'Applied', 'wallet_credit' => 'Wallet credited',
-                'wallet_payment' => $event->source_type === 'invoice_payment' ? 'Wallet used' : 'Wallet debited', default => 'Wallet movement',
-            };
-            $label = $labels[$event->event_kind];
-            if ($event->event_kind === 'payment' && strtolower($event->payment_method ?? '') === 'wallet') $label = 'Wallet payment';
-            if ($event->event_kind === 'wallet_payment' && $event->source_type === 'invoice_payment') $label = 'Wallet payment';
-            return [
-                'id' => $event->event_kind.':'.$event->event_id,
-                'kind' => $event->event_kind,
-                'label' => $label,
-                'lease_id' => $invoice?->lease_id,
-                'lease_label' => $asset?->display_name,
-                'billing_period' => $invoice?->period?->format('M Y'),
-                'due_date' => $invoice?->due_date?->format('d/m/Y'),
-                'invoice_paid' => $invoice?->amount_paid,
-                'invoice_balance' => $invoice?->amount_balance,
-                'status' => $event->event_kind === 'invoice' ? ucfirst($event->source_type ?? 'Not recorded') : 'Recorded',
-                'linked_wallet' => $children->all(),
-                'stored_paid' => $payment?->amount_paid,
-                'stored_excess' => $payment?->amount_excess,
-                'date' => $event->recorded_at ? Carbon::parse($event->recorded_at)->format('d/m/Y') : 'Not recorded',
-                'payment_date' => $event->event_kind === 'payment' && $payment?->payment_date ? Carbon::parse($payment->payment_date)->format('d/m/Y') : null,
-                'recorded_at' => $event->recorded_at ? Carbon::parse($event->recorded_at)->format('d/m/Y H:i:s') : null,
-                'date_only' => (bool) $event->date_only,
-                'party_label' => $walletEvent ? 'Wallet holder' : 'Billed to',
-                'party' => $person?->name ?? 'Not recorded',
-                'payee' => $invoice?->lease ? ($payee?->name ?? 'Not recorded') : null,
-                'issuer' => $invoice?->documentTemplate?->user?->name,
-                'invoice_no' => $event->invoice_no,
-                'receipt_no' => $event->receipt_no,
-                'reference' => $event->reference,
-                'source_type' => $walletEvent
-                    ? ucfirst(str_replace('_', ' ', $event->source_type ?? ''))
-                    : 'Current invoice status: '.($event->source_type ?? 'Not recorded'),
-                'payment_method' => $event->payment_method,
-                'amount_cents' => $event->amount === null ? null : (int) $event->amount,
-                'amount' => $displayAmount === null ? 'Not recorded' : $verb.' RM'.Money::amount($walletEvent ? abs($displayAmount) : $displayAmount),
-                'amount_class' => 'text-slate-800',
-                'description' => filled($event->description) ? $event->description : null,
-                'invoice_remarks' => $event->event_kind !== 'invoice' && filled($invoice?->remarks) ? $invoice->remarks : null,
-                // Fee lines are invoice context, not a guessed allocation of partial payments.
-                'fees' => $invoice?->items->map(fn ($item) => [
-                    'name' => $item->feeType?->name ?? 'Not recorded',
-                    'amount' => $item->amount,
-                    'description' => filled($item->description) ? $item->description : null,
-                ])->all() ?? [],
-            ];
-        }));
-        return $page->appends(array_filter($filters, fn ($v, $k) => $k !== 'statement_page' && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH));
     }
 
     /**
@@ -869,6 +780,12 @@ class InvoiceService
             default => null,
         };
 
+        return $this->letterheadFor($issuer, $getPhone($issuer), $getEmail($issuer));
+    }
+
+    /** Company letterhead (user_company_*) of a management account, 'N/A' where nothing is recorded. */
+    public function letterheadFor(?User $issuer, ?string $phone = null, ?string $email = null): array
+    {
         if (!$issuer) {
             return array_fill_keys(self::LETTERHEAD_VARIABLES, 'N/A');
         }
@@ -878,8 +795,8 @@ class InvoiceService
         // No company profile yet: show the account's own name and contact details.
         $fallbacks = [
             'user_company_name' => $issuer->name,
-            'user_company_phone_number' => $getPhone($issuer),
-            'user_company_email' => $getEmail($issuer),
+            'user_company_phone_number' => $phone ?? $issuer->phone,
+            'user_company_email' => $email ?? $issuer->email,
         ];
         foreach ($fallbacks as $variable => $fallback) {
             if (($letterhead[$variable] ?? 'N/A') === 'N/A' && filled($fallback)) {

@@ -1,11 +1,12 @@
 import { availableGroups, sampleValues, variableLabel } from '../editor/variables';
 import { lookCss, parseLook } from './look';
 import { maintenanceInvoiceRows } from '../maintenance-invoice-rows';
+import { sampleStatement, statementRows } from '../statement-rows';
 import { replaceTemplateVariables, fillTemplateImages } from '../template-variable-replacement';
 
 const DRAFT_PREFIX = 'template-draft:';
 const PICTURE_LIMIT = 300 * 1024;
-const ITEM_DOCUMENTS = ['invoice', 'maintenance_invoice', 'receipt', 'refund'];
+const ITEM_DOCUMENTS = ['invoice', 'maintenance_invoice', 'receipt', 'refund', 'statement'];
 
 /** A colour as #rrggbb, the only form a colour picker takes. */
 function hex(color) {
@@ -23,6 +24,7 @@ function sampleItems(body) {
             { job: 'Repair toilet door', qty: 2, unit_price: '75.00', amount: '150.00' },
         ]);
     }
+    if (body.id.includes('statement')) return statementRows(sampleStatement);
     const line = body.id.includes('refund') ? 'border: 1px solid #cbd5e1; padding: 10px;' : 'border: 0; border-bottom: 1px solid #e2e8f0; padding: 12px 15px;';
     const rows = body.id.includes('refund')
         ? [['1', 'Deposit Collected (RCP-0001)', '1', 'RM 2,000.00'], ['2', 'Cleaning', '1', 'RM 150.00']]

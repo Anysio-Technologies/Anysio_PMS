@@ -15,15 +15,18 @@ class DocumentTemplate extends Model
 
     /**
      * Categories where an account may keep many different templates active at
-     * once (staff pick one per lease). Every other category is used
+     * once (staff pick one per lease, or when they print a statement). Every other category is used
      * automatically, so it keeps a single active template per account.
      */
-    public const MULTI_ACTIVE_CATEGORIES = ['agreement'];
+    public const MULTI_ACTIVE_CATEGORIES = ['agreement', self::CATEGORY_STATEMENT];
 
     public const CATEGORY_INVOICE = 'invoice';
 
     /** Prints maintenance invoices. An account without one uses its normal invoice template. */
     public const CATEGORY_MAINTENANCE_INVOICE = 'maintenance_invoice';
+
+    /** Statement of account. Anysio's standard layout is offered too, so an account needs none of its own. */
+    public const CATEGORY_STATEMENT = 'statement';
 
     /** Longest document that can be saved, pictures included (about 2 MB). */
     public const MAX_HTML_LENGTH = 2_000_000;
