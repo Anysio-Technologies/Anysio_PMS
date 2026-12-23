@@ -134,6 +134,7 @@ class OwnerPortalService
             ->with([
                 'documentTemplate',
                 'items.feeType',
+                'items.maintenance',
                 'transactions.documentTemplate',
                 'transactions.approver',
                 'billable' => fn ($morph) => $morph->morphWith([Room::class => ['unit.property'], Unit::class => ['property']]),

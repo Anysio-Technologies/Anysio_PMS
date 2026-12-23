@@ -18,6 +18,8 @@ class InvoiceItem extends Model
         'maintenance_id',
         'fee_type_id',
         'description',
+        'qty',
+        'unit_price',
         'amount',
     ];
 

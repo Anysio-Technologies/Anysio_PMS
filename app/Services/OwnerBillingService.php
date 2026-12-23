@@ -321,9 +321,9 @@ class OwnerBillingService
     public function createInvoice(User $manager, Model $place, User $payer, array $items, string $type, Carbon $date, string $remarks, ?array $config = null, array $extra = [], ?Carbon $period = null): Invoice
     {
         $config ??= $this->settings->getEffectiveSettings($manager);
-        $template = DocumentTemplate::where('category', 'invoice')->where('status', 'active')
-            ->where(fn ($q) => $q->where('user_id', $manager->id)->orWhereNull('user_id'))
-            ->orderByRaw('user_id IS NULL')->first();
+        $template = $type === 'maintenance'
+            ? DocumentTemplate::forMaintenanceInvoice($manager->id)
+            : DocumentTemplate::activeFor($manager->id, DocumentTemplate::CATEGORY_INVOICE);
         $total = array_sum(array_column($items, 'amount'));
         $invoice = Invoice::create([
             'context' => Invoice::CONTEXT_OWNER,

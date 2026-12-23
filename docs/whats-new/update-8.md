@@ -1,9 +1,9 @@
-# Update 8: Renewed agreement deposits and the Lease Activity chart
+# Update 8: Maintenance invoice format, renewed agreement deposits and the Lease Activity chart
 
 Changes made after Update 7. Not on the server yet.
 
-**Title:** Renewed agreement deposits and the Lease Activity chart
-**Summary:** The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard.
+**Title:** Maintenance invoice format, renewed agreement deposits and the Lease Activity chart
+**Summary:** Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -26,3 +26,12 @@ Changes made after Update 7. Not on the server yet.
 - **Details:** The **Lease Activity** panel on the dashboard showed an empty space where the line chart should be. The chart now shows again, with one line each for **New**, **Renew**, **End** and **Check Out**. If your internet connection drops while the chart is loading, a short message tells you to refresh the page, and the totals under it still show.
 - **Before picture:** images/update-8/lease-activity-chart-before.png
 - **After picture:** images/update-8/lease-activity-chart-after.png
+
+### 3. Maintenance invoices can have their own format
+- **Category:** Maintenance
+- **Type:** New
+- **Page or module:** Templates, and Create Invoice in Maintenance
+- **Show to:** Management User
+- **Details:** **Templates** has a new kind of document, **Maintenance Invoice**. Its **Standard layout** shows your logo and company details, the **Jalan** and **Unit**, a numbered table with quantity and unit price, a **Remark** box and **Prepared By**. Once you save one, every new maintenance invoice uses it. Until then, maintenance invoices keep using your normal invoice template. You can also type a **Remark on the invoice** when you create a maintenance invoice.
+- **Before picture:** images/update-8/maintenance-invoice-before.png
+- **After picture:** images/update-8/maintenance-invoice-after.png

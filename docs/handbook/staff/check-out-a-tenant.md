@@ -44,7 +44,7 @@ Either way the tenant is invoiced at once and the amount is taken from the depos
 ### Damage found at check-out
 
 1. Click **+ Add Charge** and choose **Maintenance**.
-2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price. Enter the **Problem description** and, if you like, the **Exact location**.
+2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price. Enter the **Problem description** and, if you like, the **Exact location** and a **Remark on the invoice**.
 3. Click **Add and Charge Tenant**.
 
 The work order is created for the lease's room, unit or property, and its total is invoiced to the tenant at once. The job and its invoice are listed under **Maintenance Jobs**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. Click its number to open it. Assign, add photos and complete the job later in **Maintenance**. You don't need to wait for the repair before paying out the refund. See [Create a work order](handbook:staff/create-a-work-order).

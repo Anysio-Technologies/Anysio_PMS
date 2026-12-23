@@ -62,7 +62,7 @@ class DocumentEditorTest extends TestCase
         $this->actingAs($this->agent);
         $view = 'adminSide.setting.document_template.editor';
 
-        foreach (['agreement', 'invoice', 'receipt', 'refund'] as $category) {
+        foreach (['agreement', 'invoice', 'maintenance_invoice', 'receipt', 'refund'] as $category) {
             $this->get(route('admin.document-templates.create', ['category' => $category]))->assertOk()
                 ->assertViewIs($view)->assertViewHas('category', $category)
                 // Agreements have no wording from Anysio, only the documents with items have a standard layout.
