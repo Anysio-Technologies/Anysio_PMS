@@ -277,7 +277,7 @@
 
 
             // -----------------------------------------------------
-            // 3. 清除 GrapesJS 特殊背景
+            // 3. 清除变量标签的特殊背景
             // -----------------------------------------------------
 
             tempDiv
@@ -479,7 +479,11 @@
                 type === 'receipt'
             ) {
 
-                let tbody = null;
+                // The marked items body comes first; the text is only for older templates without it.
+                let tbody =
+                    tempDiv.querySelector(
+                        'tbody[id^="dynamic-receipt-tbody"], tbody[id^="dynamic-invoice-tbody"]'
+                    );
 
 
                 let allNodes =
@@ -498,23 +502,10 @@
                     );
 
 
-                if (targetNode) {
+                if (!tbody && targetNode) {
 
                     tbody =
                         targetNode.closest('tbody');
-
-                }
-
-
-                if (!tbody) {
-
-                    tbody =
-                        tempDiv.querySelector(
-                            'tbody[id^="dynamic-receipt-tbody"]'
-                        ) ||
-                        tempDiv.querySelector(
-                            'tbody[id^="dynamic-invoice-tbody"]'
-                        );
 
                 }
 

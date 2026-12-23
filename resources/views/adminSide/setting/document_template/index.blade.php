@@ -63,7 +63,7 @@
                     <x-form.primary-button
                         type="button"
                         loading="loading"
-                        @click="loading = true; window.location.href = '{{ route('admin.document-templates.create') }}'">
+                        @click="loading = true; window.location.href = '{{ route('admin.document-templates.create', array_filter(['category' => in_array($categoryFilter, ['all', 'agreement'], true) ? null : $categoryFilter])) }}'">
 
                         <svg x-show="!loading" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -287,6 +287,10 @@
     </div>
 
     <script>
+        @if(session('success'))
+        // The agreement is stored now, so its unsaved copy on this computer is no longer needed.
+        document.addEventListener('DOMContentLoaded', () => window.clearTemplateDrafts?.());
+        @endif
         function documentTemplatePreviewHtml(content) {
             return window.documentLayout.documentHtml(content, { paged: true });
         }

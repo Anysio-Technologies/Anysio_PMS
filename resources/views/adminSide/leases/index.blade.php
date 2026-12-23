@@ -9,21 +9,6 @@
                     <p class="mt-2 text-sm text-gray-500">Manage and review tenant leases.</p>
                 </div>
                 <div class="flex-shrink-0 flex gap-2">
-                    @canany(['super-admin', 'leases.agreement template'])
-                    <div x-data="{ loading: false }">
-                        <x-form.primary-button
-                            type="button"
-                            loading="loading"
-                            @click="loading = true; window.location.href = '{{ route('admin.document-templates.index') }}'"
-                        >
-                            <svg x-show="!loading" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                            </svg>
-                            Agreement Templates
-                        </x-form.primary-button>
-                    </div>
-                    @endcanany
-
                     @canany(['super-admin', 'leases.lease controller'])
                     <div x-data="{ loading: false }">
                         <x-form.primary-button

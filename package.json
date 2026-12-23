@@ -24,10 +24,18 @@
     },
     "dependencies": {
         "@fontsource/figtree": "^5.3.1",
+        "@tiptap/core": "^3.35.3",
+        "@tiptap/extension-image": "^3.35.3",
+        "@tiptap/extension-list": "^3.35.3",
+        "@tiptap/extension-subscript": "^3.35.3",
+        "@tiptap/extension-superscript": "^3.35.3",
+        "@tiptap/extension-table": "^3.35.3",
+        "@tiptap/extension-text-align": "^3.35.3",
+        "@tiptap/extension-text-style": "^3.35.3",
+        "@tiptap/pm": "^3.35.3",
+        "@tiptap/starter-kit": "^3.35.3",
         "apexcharts": "8.10.1",
         "flatpickr": "4.6.13",
-        "grapesjs": "^0.23.4",
-        "grapesjs-preset-webpage": "^1.0.3",
         "pdfjs-dist": "^6.4.299"
     }
 }
