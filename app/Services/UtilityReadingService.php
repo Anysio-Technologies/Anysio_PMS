@@ -194,6 +194,9 @@ class UtilityReadingService
             'previousLocked' => $value !== null, 'previousDateLocked' => $date !== null,
             'baseline' => $value, 'baselineDate' => $date,
             'needsSave' => $record?->status === 'draft',
+            // A reading, bill or charge is saved for this month, not only its previous date.
+            'hasReading' => $record && $record->status === 'confirmed' && ($record->curr_reading !== null || $record->amount !== null
+                || (string) data_get($record->calculation_details, 'provider_bill_amount', '') !== ''),
             'locked' => (bool) $locked, 'status' => $locked ? ($current->count() > 1 ? 'Needs review' : 'Saved / locked') : ($record ? 'Saved' : 'Not entered'),
             'rebased' => !$locked && $record && $value !== null && $record->prev_reading !== $value,
             'revision' => hash('sha256', json_encode([
@@ -248,7 +251,11 @@ class UtilityReadingService
         });
     }
 
-    public function save(User $manager, array $input): array
+    /**
+     * Saves the readings, all or none. With $keepFirst, a meter that changed after the page was opened does not stop the
+     * others: whoever saved first is kept, and the meter comes back in 'leftOut' with why its typed reading was not saved.
+     */
+    public function save(User $manager, array $input, bool $keepFirst = false): array
     {
         $data = Validator::make($input, [
             'month' => ['required', 'date_format:Y-m'], 'reading_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
@@ -270,10 +277,10 @@ class UtilityReadingService
             'rows.*.adjustments.*.amount' => ['required', 'numeric', 'between:-21474836.47,21474836.47', 'decimal:0,2'],
             'rows.*.adjustments.*.reason' => ['required', 'string', 'min:5', 'max:2000'],
         ])->validate();
-        return DB::transaction(function () use ($manager, $data, $entries) {
+        return DB::transaction(function () use ($manager, $data, $entries, $keepFirst) {
             User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
             $this->plans = []; $plan = $this->pricingPlan($manager);
-            $period = $data['month'].'-01'; $count = 0;
+            $period = $data['month'].'-01'; $count = 0; $leftOut = [];
             foreach ($entries as $entry) {
                 foreach (['previous', 'current', 'previousDate', 'rate'] as $field) if ($entry[$field] === '') $entry[$field] = null;
                 $service = UtilityService::forManagement($manager->id)->forActiveLocations()->where('type', 'water')->whereIn('billing_method', ['metered', 'fixed'])
@@ -287,7 +294,11 @@ class UtilityReadingService
                     || ($existing && \App\Models\UtilityAllocation::where('management_user_id', $manager->id)->whereNull('superseded_at')->where('snapshot->submeter_reading_id', $existing->id)->exists());
                 $row = $this->row($service, $period, $records, $later, $plan, $this->defaultReadingDate($data['month']));
                 if ($row['locked'] || !hash_equals($row['revision'], $entry['revision'])) {
-                    throw ValidationException::withMessages(['readings' => $service->label.': readings changed, are invoiced, allocated or have a later reading. Reload before saving.']);
+                    if (!$keepFirst) throw ValidationException::withMessages(['readings' => $service->label.': '.($row['locked']
+                        ? 'this reading is invoiced, shared between tenants or has a later reading, so it can\'t be changed here.'
+                        : 'this reading changed after the page was opened. Reload before saving.')]);
+                    if ($left = $this->leftOut($row, $entry)) $leftOut[] = $left;
+                    continue;
                 }
                 $savedTariff = ($entry['reprice'] ?? false) ? null : data_get($existing?->calculation_details, 'tariff');
                 $tariff = app(UtilityTariffManagementService::class)->resolveTimeline($plan, $service->id, $entry['previousDate'], $data['reading_date'], $savedTariff);
@@ -391,10 +402,33 @@ class UtilityReadingService
                 }
                 $service->update($setup); $count++;
             }
-            if (!$count) throw ValidationException::withMessages(['readings' => 'Enter at least one reading or a fixed/actual bill charge before saving.']);
+            if (!$count && !$leftOut) throw ValidationException::withMessages(['readings' => 'Enter at least one reading or a fixed/actual bill charge before saving.']);
             $this->plans = [];
-            return ['count' => $count, 'status' => 'saved'];
+            return ['count' => $count, 'status' => 'saved', 'leftOut' => $leftOut];
         });
+    }
+
+    /**
+     * Why a typed reading was not saved: 'locked' (invoiced, shared or followed by a later reading), 'saved' (someone saved
+     * this meter first) or 'changed' (nothing is saved yet, but its previous reading, meter event or tariff is not the one
+     * the charge was shown with). 'same' means nothing typed is lost. Null when nothing was typed.
+     */
+    private function leftOut(array $row, array $entry): ?array
+    {
+        $reason = $row['locked'] ? 'locked' : ($row['hasReading'] ? 'saved' : 'changed');
+        $differs = function (string $field, ?int $places = null) use ($row, $entry): bool {
+            $saved = (string) ($row[$field] ?? ''); $typed = (string) ($entry[$field] ?? '');
+            return $saved === '' || $typed === '' || $places === null ? $saved !== $typed
+                : UtilityDecimal::scaled($saved, $places) !== UtilityDecimal::scaled($typed, $places);
+        };
+        $typed = (string) ($entry['current'] ?? '');
+        $typedNothing = $typed === '' && (string) ($entry['billAmount'] ?? '') === '';
+        if ($typedNothing && ($reason !== 'changed' || data_get($row, 'tariff.calculation') !== 'fixed')) return null;
+        $reading = $typed !== '' && $differs('current', 3);
+        $other = $differs('previous', 3) || $differs('previousDate') || $differs('rate', 6) || $differs('eventId')
+            || $differs('billAmount', 2) || $differs('billReference');
+        return ['id' => $row['id'], 'label' => $row['label'], 'reason' => $reason, 'saved' => (string) $row['current'],
+            'typed' => $typed, 'same' => $reason !== 'changed' && !$reading && !$other];
     }
 
     /**

@@ -56,6 +56,13 @@ If some meters have no date for their previous reading, open **Missing previous 
 
 Your typing is kept in this browser tab as a draft, even after a refresh. The bar at the bottom shows how many **readings not saved yet** and **Kept in this tab until you save**. Nothing is saved for others until you click **Save Readings**. **Discard draft** goes back to the saved values.
 
+## If someone else saved the same meter first
+
+The reading saved first is kept, and your old typed one for that meter is cleared. Your other readings are still saved. If your number was different, **Readings not saved** at the top of the page shows both numbers. Click the meter's name there to open it. If yours is the right one, type it again and click **Save Readings**.
+
+- If the meter is already invoiced, shared between tenants or has a later reading, it can't be changed on this page.
+- If its previous reading, meter event or tariff changed but nothing is saved for this month yet, your reading stays in the list. Check it, then save again.
+
 ## When a reading looks wrong
 
 A reading lower than the previous one shows **Lower than last** until you save it, in case it was typed wrong. Its usage is below zero and it is billed as a credit. For example, 100 last month and 90 this month is -10 m³. At RM 1.10 per m³ the invoice shows **RM (11.00)**: an amount in brackets is money back to the payer.

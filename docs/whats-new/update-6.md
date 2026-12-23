@@ -85,3 +85,12 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** When the new reading is lower than the last one, Anysio now works out the usage as a minus and bills it as a credit, instead of leaving the amount empty. For example, 100 then 90 is -10 m³, and at RM 1.10 the invoice shows **RM (11.00)**. Brackets mean money back to the payer. The credit goes into the tenant's or owner's wallet and the invoice is marked **PAID**. The tariff's minimum charge is not applied to a credit. Until you save it, the reading shows **Lower than last** so you can check it, and **Preview Invoices** lists the credits before you generate. If a meter was replaced or went past its highest number, record a meter event instead.
 - **Before picture:** images/update-6/water-credit-before.png
 - **After picture:** images/update-6/water-credit-after.png
+
+### 11. Water readings: whoever saves first is kept
+- **Category:** Water & Utilities
+- **Type:** Fixed
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** When two people or two browser tabs entered the same meter, saving failed with "Reload before saving", came back after every reload, and stopped all the other readings too. Now the reading saved first is kept, the old typed one is cleared, and your other readings are saved. If the number you typed was different, **Readings not saved** at the top shows both numbers, so you can correct the saved reading and save again. If a meter's previous reading or tariff changed but nothing is saved for it yet, your reading stays in the list to check and save again.
+- **Before picture:** images/update-6/first-saved-reading-before.png
+- **After picture:** images/update-6/first-saved-reading-after.png

@@ -124,11 +124,11 @@ test('single save skips blank rows and includes legacy drafts without a confirma
     assert.equal(JSON.parse(state.payload).length, 1);
 });
 
-test('validation redirects restore edits without replacing the submitted stale revision', () => {
+test('validation redirects restore edits with the newest revision when nothing is saved for the meter yet', () => {
     const state = entry([meter()], [{ id: 'meter-a', previous: '10.125', previousDate: '2026-11-01',
         current: '11.000', rate: '2', revision: 'stale-revision' }]);
     assert.equal(state.rows[0].current, '11.000');
-    assert.equal(JSON.parse(state.payload)[0].revision, 'stale-revision');
+    assert.equal(JSON.parse(state.payload)[0].revision, 'revision-a');
     state.rows[0].previousDate = '2026-11-14';
     assert.match(state.error(state.rows[0]), /date/);
 });
@@ -359,17 +359,52 @@ test('successful saves remove acknowledged draft values but preserve newer local
     const next = draftEntry(storage); next.rows[0].current = '13'; next.persistDraft();
     const changedDuringSave = draftEntry(storage, { savedDraft: saved, rows: serverRows });
     assert.equal(changedDuringSave.rows[0].current, '13');
-    assert.equal(changedDuringSave.rows[0].revision, 'revision-a');
+    assert.equal(changedDuringSave.rows[0].revision, 'revision-new');
 });
 
-test('restored drafts retain stale revisions and server validation input takes priority', () => {
+test('restored drafts take the newest revision and server validation input takes priority', () => {
     const storage = draftStorage(); const first = draftEntry(storage);
     first.rows[0].current = '12'; first.persistDraft();
     const refreshed = draftEntry(storage, { rows: [meter({ revision: 'changed-by-other-staff' })] });
-    assert.equal(refreshed.rows[0].revision, 'revision-a');
+    assert.equal(refreshed.rows[0].revision, 'changed-by-other-staff');
+    assert.equal(refreshed.rows[0].current, '12');
     const validation = draftEntry(storage, { oldRows: [{ id: 'meter-a', current: '9', revision: 'submitted-revision' }] });
     assert.equal(validation.rows[0].current, '9');
-    assert.equal(validation.rows[0].revision, 'submitted-revision');
+    assert.equal(validation.rows[0].revision, 'revision-a');
+});
+
+test('whoever saves a meter first is kept, and the other meters in the draft can still be saved', () => {
+    const storage = draftStorage(), rows = [meter(), meter({ id: 'meter-b' }), meter({ id: 'meter-c' })];
+    const first = draftEntry(storage, { rows });
+    first.rows[0].current = '12'; first.rows[1].current = '20'; first.rows[2].current = '30'; first.persistDraft();
+    // Someone else saves a different reading for A and the same one for B.
+    const saved = { status: 'Saved', hasReading: true, revision: 'revision-new' };
+    const server = [meter({ current: '15.000', ...saved }), meter({ id: 'meter-b', current: '20.000', ...saved }), meter({ id: 'meter-c' })];
+    const refreshed = draftEntry(storage, { rows: server });
+    assert.deepEqual(refreshed.rows.map(row => row.current), ['15.000', '20.000', '30']);
+    assert.deepEqual(JSON.parse(refreshed.payload).map(row => row.id), ['meter-c']);
+    assert.deepEqual(refreshed.notices.map(notice => [notice.id, notice.saved, notice.typed]), [['meter-a', '15.000', '12']]);
+    assert.match(refreshed.noticeText(refreshed.notices[0]), /15\.000 was saved first and is kept\. You typed 12/);
+    // The old draft is gone, and the saved reading can be corrected from here.
+    const again = draftEntry(storage, { rows: server });
+    assert.equal(again.notices.length, 0);
+    again.rows[0].current = '16';
+    assert.equal(JSON.parse(again.payload)[0].revision, 'revision-new');
+});
+
+test('a draft keeps its reading and takes the new previous reading when nothing is saved for the month', () => {
+    const storage = draftStorage(), first = draftEntry(storage);
+    first.rows[0].current = '12'; first.persistDraft();
+    const row = draftEntry(storage, { rows: [meter({ previous: '11.000', previousLocked: true, revision: 'revision-new' })] }).rows[0];
+    assert.deepEqual([row.current, row.previous, row.revision], ['12', '11.000', 'revision-new']);
+});
+
+test('a draft of a meter that was invoiced meanwhile is dropped with a notice', () => {
+    const storage = draftStorage(), first = draftEntry(storage);
+    first.rows[0].current = '12'; first.persistDraft();
+    const state = draftEntry(storage, { rows: [meter({ current: '11', locked: true, invoiced: true, hasReading: true, revision: 'revision-new' })] });
+    assert.equal(state.rows[0].current, '11');
+    assert.match(state.noticeText(state.notices[0]), /invoiced/);
 });
 
 test('a date-only edit is retained and unavailable storage is reported to the unload fallback', () => {
