@@ -111,7 +111,7 @@ class DocumentTemplateService
     /**
      * Replace template variables with document data.
      *
-     * This does not modify the stored template. It supports both GrapesJS
+     * This does not modify the stored template. It supports both
      * data-variable elements and plain {{ variable }} placeholders.
      */
     public function replaceData(string $templateHtml, array $data, array $trustedHtml = []): string
@@ -207,7 +207,7 @@ class DocumentTemplateService
     /**
      * Extract variable names used by a template.
      *
-     * Supports both GrapesJS data-variable elements and {{ variable }}
+     * Supports both data-variable elements and {{ variable }}
      * placeholders.
      *
      * @return list<string>
@@ -386,9 +386,10 @@ class DocumentTemplateService
             $rows = '<tr><td colspan="4" style="border: 1px dashed #bbf7d0; padding: 20px; text-align: center; color: #166534; font-weight: bold;">No refund deduction items</td></tr>';
         }
 
-        return preg_replace(
-            '/<tbody\b[^>]*id=["\']dynamic-refund-tbody["\'][^>]*>[\s\S]*?<\/tbody>/i',
-            '<tbody id="dynamic-refund-tbody">'.$rows.'</tbody>',
+        // Keep the opening tag: it holds the text style designed for the rows.
+        return preg_replace_callback(
+            '/(<tbody\b[^>]*id=["\']dynamic-refund-tbody["\'][^>]*>)[\s\S]*?<\/tbody>/i',
+            fn (array $match) => $match[1].$rows.'</tbody>',
             $templateHtml
         );
     }
@@ -560,6 +561,19 @@ class DocumentTemplateService
                 'is_system_default' => empty($data['user_id']),
             ]);
         });
+    }
+
+    /** The version number the next edit gets: 1.2.0 after 1.1.0, counted from the highest version. */
+    public function nextVersion(DocumentTemplate $template): string
+    {
+        $versions = DocumentTemplate::familyOf($template)->pluck('version')
+            ->filter(fn ($version) => preg_match('/^\d{1,6}(\.\d{1,6}){0,2}$/', trim((string) $version)))
+            ->map(fn ($version) => trim((string) $version))
+            ->sort(fn ($a, $b) => version_compare($a, $b));
+
+        [$major, $minor] = array_map('intval', array_pad(explode('.', $versions->last() ?? '1.0.0'), 2, 0));
+
+        return $major.'.'.($minor + 1).'.0';
     }
 
     /**

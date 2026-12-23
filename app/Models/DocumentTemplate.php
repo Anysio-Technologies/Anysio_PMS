@@ -20,6 +20,9 @@ class DocumentTemplate extends Model
      */
     public const MULTI_ACTIVE_CATEGORIES = ['agreement'];
 
+    /** Longest document that can be saved, pictures included (about 2 MB). */
+    public const MAX_HTML_LENGTH = 2_000_000;
+
     protected $fillable = [
         'parent_id',
         'user_id',

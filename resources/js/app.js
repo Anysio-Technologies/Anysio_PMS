@@ -23,6 +23,14 @@ import { receiptPreviewHistoryDirective } from './receipt-preview-history';
 Alpine.directive('receipt-preview-history', receiptPreviewHistoryDirective);
 import { smartReceipt } from './smart-receipt';
 Alpine.data('smartReceipt', smartReceipt);
+// Document previews need only the page layout. The template editor itself (over 400 KB) is loaded by
+// ./document-editor/page when it opens; never import ./document-editor/editor here, or every page downloads it.
+// Previews call this as soon as Alpine starts, so it must be set before Alpine.start().
+import { documentHtml, printDocument, resizeDocumentPaper } from './editor/document-layout';
+window.documentLayout = { documentHtml, printDocument, resizeDocumentPaper };
+import { documentEditor, clearTemplateDrafts } from './document-editor/page';
+Alpine.data('documentEditor', documentEditor);
+window.clearTemplateDrafts = clearTemplateDrafts;
 import { notificationDropdown } from './notification-dropdown';
 Alpine.data('notificationDropdown', notificationDropdown);
 import { passkeyLogin, passkeyManager, passkeySetupPrompt } from './passkeys';
@@ -70,10 +78,6 @@ enableHandbookImageZoom();
 Alpine.start();
 
 import { initAjaxSearch } from './ajax-search';
-// Document previews need only the page layout. The template editor itself (GrapesJS, over 1 MB) is loaded by
-// <x-ui.editor>; never import ./editor/init here, or every page downloads it.
-import { documentHtml, printDocument, resizeDocumentPaper } from './editor/document-layout';
-window.documentLayout = { documentHtml, printDocument, resizeDocumentPaper };
 
 document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.querySelector('#table-search-input');

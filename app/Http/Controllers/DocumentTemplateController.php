@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Gate;
 use App\Services\DocumentTemplateService;
 
 use Illuminate\Http\Request;
-use Termwind\Components\Raw;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class DocumentTemplateController extends Controller
 {
@@ -111,20 +112,7 @@ class DocumentTemplateController extends Controller
             return $representative;
         });
 
-        // 生成当前用户有权限看到的分类 Tabs 列表
-        $isAdmin = in_array($user->role, ['admin', 'superadmin', 'super-admin']);
-        $availableCategories = [
-            'agreement' => 'Agreement',
-            'invoice'   => 'Invoice',
-            'receipt'   => 'Receipt',
-            'refund'   => 'Refund'
-        ];
-        if ($isAdmin) {
-            $availableCategories = [
-                'tos'     => 'Terms of Service',
-                'privacy' => 'Privacy Policy'
-            ] + $availableCategories;
-        }
+        $availableCategories = $this->availableCategories();
 
         return view('adminSide.setting.document_template.index', compact('agreements', 'availableCategories', 'categoryFilter'));
     }
@@ -135,58 +123,126 @@ class DocumentTemplateController extends Controller
             return view('errors.403');
         }
 
-        $user = get_effective_user();
+        $source = null;
+        if ($request->filled('from_id')) {
+            $source = DocumentTemplate::findOrFail($request->input('from_id'));
+            if (!$this->canManageTemplate($source)) {
+                return view('errors.403');
+            }
+        }
 
+        $category = $source?->category ?? $request->input('category', 'agreement');
+        abort_unless(isset($this->availableCategories()[$category]), 404);
+
+        return $this->editor($category, source: $source);
+    }
+
+    /** Kinds of document this account can write. */
+    private function availableCategories(): array
+    {
+        $platform = in_array(get_effective_user()->role, ['admin', 'superadmin', 'super-admin'], true);
+
+        return ($platform ? ['tos' => 'Terms of Service', 'privacy' => 'Privacy Policy'] : []) + [
+            'agreement' => 'Agreement',
+            'invoice' => 'Invoice',
+            'receipt' => 'Receipt',
+            'refund' => 'Refund',
+        ];
+    }
+
+    /** The editor for a new template, a copy of one, or a new version of one. */
+    private function editor(string $category, ?DocumentTemplate $documentTemplate = null, ?DocumentTemplate $source = null)
+    {
+        $user = get_effective_user();
+        $rule = app(\App\Services\PremisesUseService::class)->rule($user);
+        $form = $this->ownerFormData();
+        $companyVariables = array_values(array_filter(
+            $this->documentTemplateService->variableNames(),
+            fn (string $name) => str_starts_with($name, 'user_') && !preg_match('/bank|account/', $name)
+        ));
+        $standardLayout = resource_path("document-templates/defaults/{$category}.html");
+
+        return view('adminSide.setting.document_template.editor', $form + [
+            'category' => $category,
+            'categories' => $this->availableCategories(),
+            'documentTemplate' => $documentTemplate,
+            'source' => $documentTemplate ?? $source,
+            'standardLayout' => is_file($standardLayout) ? file_get_contents($standardLayout) : '',
+            'nextVersion' => $documentTemplate ? $this->documentTemplateService->nextVersion($documentTemplate) : '1.0.0',
+            // The preview uses the account's own logo and company details with sample data.
+            'sample' => $this->documentTemplateService->userVariables($user, 'user', $companyVariables),
+            'hiddenVariables' => \App\Services\PremisesUseService::enabled($rule) ? [] : [\App\Services\PremisesUseService::VARIABLE],
+            // Owners whose active template would be switched off by a new one ('' is the system).
+            'activeOwners' => $documentTemplate ? [] : $this->ownersWithActive($category, $form['ownerOptions']->pluck('id')),
+            // Templates the account can copy: the active version of each.
+            'copyOptions' => $documentTemplate || $source ? collect() : $this->applyOwnershipFilter(
+                DocumentTemplate::query()->where('category', $category)->where('status', 'active'),
+                Auth::user(),
+                'user_id'
+            )->orderBy('title')->limit(100)->get(['id', 'title', 'version']),
+        ]);
+    }
+
+    private function ownersWithActive(string $category, \Illuminate\Support\Collection $ownerIds): array
+    {
+        if (in_array($category, DocumentTemplate::MULTI_ACTIVE_CATEGORIES, true)) {
+            return [];
+        }
+
+        return DocumentTemplate::where('status', 'active')->where('category', $category)
+            ->where(fn ($query) => $query->whereIn('user_id', $ownerIds)
+                ->when(Gate::allows('super-admin'), fn ($q) => $q->orWhereNull('user_id')))
+            ->pluck('user_id')->map(fn (?string $id) => $id ?? '')->unique()->values()->all();
+    }
+
+    /** Owner choices shared by the create and edit pages. */
+    private function ownerFormData(): array
+    {
+        $user = get_effective_user();
         $isOwnerAdmin = $user->role === 'ownerAdmin';
         $isAgentAdmin = $user->role === 'agentAdmin';
-        $ownerAdmin = [$user->id, $user->name];
-
-        if ($isOwnerAdmin) {
-            $ownerOptions = $this->getAuthorizedOwners();
-        } elseif ($isAgentAdmin) {
-            $ownerOptions = $this->getAuthorizedOwnersOnly();
-        } else {
-            $ownerOptions = $this->getAuthorizedOwners();
-        }
+        $ownerOptions = $isAgentAdmin ? $this->getAuthorizedOwnersOnly() : $this->getAuthorizedOwners();
 
         // Ensure the current user's account is always available as an option
         if (!$ownerOptions->contains('id', $user->id)) {
             $ownerOptions->prepend($user);
         }
 
-        $sourceAgreement = null;
-        if ($request->has('from_id')) {
-            $sourceAgreement = DocumentTemplate::findOrFail($request->from_id);
+        return compact('user', 'isOwnerAdmin', 'isAgentAdmin', 'ownerOptions') + ['ownerAdmin' => [$user->id, $user->name]];
+    }
+
+    /**
+     * The account a template is saved for. Only the super admin may leave it
+     * empty (a system template) or choose any account; everyone else is kept to
+     * their own account and the owners they manage.
+     */
+    private function templateOwnerId(?string $userId, ?DocumentTemplate $current = null): ?string
+    {
+        if (Gate::allows('super-admin')) {
+            return $userId ?: null;
         }
 
-        // 🌟 核心修改：獲取當前所有 active 的模板分布，以供前端做「防呆檢查」
-        // 結構: [ 'user_id_1' => ['invoice', 'agreement'], 'system' => ['invoice'] ]
-        // Only categories with a single active template need the warning.
-        $activeTemplatesList = DocumentTemplate::where('status', 'active')
-            ->whereNotIn('category', DocumentTemplate::MULTI_ACTIVE_CATEGORIES)
-            ->select('user_id', 'category')
-            ->get();
-            
-        $activeMap = [];
-        foreach ($activeTemplatesList as $t) {
-            $uid = $t->user_id ?? 'system';
-            if (!isset($activeMap[$uid])) {
-                $activeMap[$uid] = [];
-            }
-            if (!in_array($t->category, $activeMap[$uid])) {
-                $activeMap[$uid][] = $t->category;
-            }
+        $userId = $userId ?: ($current?->user_id ?? get_effective_user()->id);
+        if (!$this->ownerFormData()['ownerOptions']->contains('id', $userId)) {
+            throw ValidationException::withMessages(['user_id' => 'Choose an owner from the list.']);
         }
 
-        return view('adminSide.setting.document_template.create', compact(
-            'ownerOptions',
-            'isAgentAdmin',
-            'sourceAgreement',
-            'isOwnerAdmin',
-            'ownerAdmin',
-            'user',
-            'activeMap' // 傳給前端
-        ));
+        return $userId;
+    }
+
+    private function validateTemplate(Request $request): array
+    {
+        return $request->validate([
+            'user_id' => 'nullable|exists:users,id',
+            'category' => ['required', Rule::in(array_keys($this->availableCategories()))],
+            'title' => 'required|string|max:255',
+            'details' => 'nullable|string',
+            'html_template' => 'required|string|max:'.DocumentTemplate::MAX_HTML_LENGTH,
+        ], [
+            'title.required' => 'Enter a template title.',
+            'html_template.required' => 'Write the document before you save it.',
+            'html_template.max' => 'This document is too large to save. Remove a picture or use smaller pictures.',
+        ]);
     }
 
     public function store(Request $request)
@@ -195,14 +251,9 @@ class DocumentTemplateController extends Controller
             return redirect()->back()->with('error', 'You have no permission.');
         }
 
-        $validated = $request->validate([
-            'user_id' => 'nullable|exists:users,id',
-            'category' => 'required|string',
-            'title' => 'required|string|max:255',
-            'version' => 'required|string|max:50',
-            'details' => 'nullable|string',
-            'html_template' => 'required|string',
-        ]);
+        $validated = $this->validateTemplate($request);
+        $validated['user_id'] = $this->templateOwnerId($validated['user_id'] ?? null);
+        $validated['version'] = '1.0.0';
 
         $this->documentTemplateService->create($validated);
 
@@ -258,34 +309,11 @@ class DocumentTemplateController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('document template.edit')) {
             return view('errors.403');
         }
-
-        $user = get_effective_user();
-
-        $isOwnerAdmin = $user->role === 'ownerAdmin';
-        $isAgentAdmin = $user->role === 'agentAdmin';
-        $ownerAdmin = [$user->id, $user->name];
-
-        if ($isOwnerAdmin) {
-            $ownerOptions = $this->getAuthorizedOwners();
-        } elseif ($isAgentAdmin) {
-            $ownerOptions = $this->getAuthorizedOwnersOnly();
-        } else {
-            $ownerOptions = $this->getAuthorizedOwners();
+        if (!$this->canManageTemplate($documentTemplate)) {
+            return view('errors.403');
         }
 
-        // Ensure the current user's account is always available as an option
-        if (!$ownerOptions->contains('id', $user->id)) {
-            $ownerOptions->prepend($user);
-        }
-
-        return view('adminSide.setting.document_template.edit', compact(
-            'documentTemplate',
-            'ownerOptions',
-            'isAgentAdmin',
-            'isOwnerAdmin',
-            'ownerAdmin',
-            'user'
-        ));
+        return $this->editor($documentTemplate->category, $documentTemplate);
     }
 
     public function update(Request $request, DocumentTemplate $documentTemplate)
@@ -293,24 +321,15 @@ class DocumentTemplateController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('document template.edit')) {
             return redirect()->back()->with('error', 'You have no permission.');
         }
-
-        $validated = $request->validate([
-            'user_id' => 'nullable|exists:users,id',
-            'category' => 'required|string',
-            'title' => 'required|string|max:255',
-            'version' => 'required|string|max:50',
-            'details' => 'nullable|string',
-            'html_template' => 'required|string',
-        ]);
-
-        $rootParentId = $documentTemplate->parent_id ?: $documentTemplate->id;
-        $versionExists = DocumentTemplate::where(function($q) use ($rootParentId) {
-            $q->where('id', $rootParentId)->orWhere('parent_id', $rootParentId);
-        })->where('version', $validated['version'])->exists();
-
-        if ($versionExists) {
-            return back()->with('error', 'Version ' . $validated['version'] . ' already exists! Please use a different version number.')->withInput();
+        if (!$this->canManageTemplate($documentTemplate)) {
+            return redirect()->back()->with('error', 'You have no permission.');
         }
+
+        // A template keeps its kind; only its content, title and owner can change.
+        $request->merge(['category' => $documentTemplate->category]);
+        $validated = $this->validateTemplate($request);
+        $validated['user_id'] = $this->templateOwnerId($validated['user_id'] ?? null, $documentTemplate);
+        $validated['version'] = $this->documentTemplateService->nextVersion($documentTemplate);
 
         $this->documentTemplateService->createNewVersion($documentTemplate, $validated);
 

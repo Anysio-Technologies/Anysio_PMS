@@ -29,7 +29,8 @@
             $link('Owners', 'admin.owners.index', $canAny('owner.tab'), request()->routeIs('admin.owners.*')),
             $link('Staff', 'admin.staff.index', $canAny('staff.tab'), request()->routeIs('admin.staff.*')),
         ]),
-        $link('Leases', 'admin.leases.index', $canAny('leases.tab'), request()->routeIs('admin.leases.*', 'admin.document-templates.*')),
+        $link('Leases', 'admin.leases.index', $canAny('leases.tab'), request()->routeIs('admin.leases.*')),
+        $link('Templates', 'admin.document-templates.index', $canAny('leases.agreement template'), request()->routeIs('admin.document-templates.*')),
         $group('Billing', [
             $link('Invoices', 'admin.invoices.index', $canAny('invoice.tab'), request()->routeIs('admin.invoices.*')),
             $link('Utilities', 'admin.utilities.index', $canAny('utilities.tab') && !$can('is-tenant') && !$can('is-owner'), request()->routeIs('admin.utilities.*')),
