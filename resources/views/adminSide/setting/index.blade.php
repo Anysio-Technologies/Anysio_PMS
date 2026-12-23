@@ -492,6 +492,7 @@
                 @include('adminSide.setting.partials.recurring-invoice')
                 @include('adminSide.setting.partials.invoice-due-date')
                 @include('adminSide.setting.partials.payment-order')
+                @include('adminSide.setting.partials.statement-note')
             </div>
             @endcanany
 

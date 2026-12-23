@@ -335,6 +335,13 @@ class SettingService
             ['value' => ['oldest_first_groups' => $groups], 'is_active' => true]);
     }
 
+    /** Invoice tab "Statement of Account" card: the note printed under the statement of a property, unit or room. */
+    public function saveStatementNote(string $userId, ?string $note): void
+    {
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => 'statement_config'],
+            ['value' => ['note' => trim((string) $note)], 'is_active' => true]);
+    }
+
     /** Owner billing is its own form: replace the whole rule list for this account. */
     public const UTILITY_PAYER_MODES = ['tenant_period', 'owner_all'];
 
