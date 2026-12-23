@@ -12,7 +12,7 @@
 
         $oldSelection = json_decode(old('selected_services', '[]'), true);
 
-        $readingConfig = ['rows' => $readingRows, 'hierarchy' => $readingHierarchy, 'readingDate' => old('reading_date', $readingDate), 'oldRows' => $oldRows, 'selectedIds' => is_array($oldSelection) ? array_values($oldSelection) : [], 'tariffPlan' => $tariffPlan ?? null, 'building' => old('building', request('building', '')), 'draftKey' => 'utility-readings:'.auth()->id().':'.$manager->id.':'.$month, 'draftScope' => auth()->id().':'.$manager->id.':'.$month, 'savedDraft' => session('utility_reading_draft_saved'),
+        $readingConfig = ['rows' => $readingRows, 'hierarchy' => $readingHierarchy, 'readingDate' => old('reading_date', $readingDate), 'oldRows' => $oldRows, 'selectedIds' => is_array($oldSelection) ? array_values($oldSelection) : [], 'tariffPlan' => $tariffPlan ?? null, 'building' => old('building', request('building', '')), 'draftKey' => 'utility-readings:'.auth()->id().':'.$manager->id.':'.$month, 'draftScope' => auth()->id().':'.$manager->id.':'.$month, 'savedDraft' => session('utility_reading_draft_saved'), 'notices' => session('utility_reading_notices', []),
             'smartScan' => $smartScan + ['url' => route('admin.utilities.readings.scan'), 'removeUrl' => route('admin.utilities.readings.scans.remove'), 'csrf' => csrf_token(), 'managerId' => $manager->id, 'month' => $month,
                 'saveUrl' => route('admin.utilities.readings.save'), 'orderUrl' => route('admin.utilities.readings.round-order'), 'scope' => auth()->id().':'.$manager->id.':'.$month]];
 
@@ -56,6 +56,19 @@
                 </div>
 
             </div>
+
+            {{-- Whoever saves a meter first is kept, so a reading typed after that is listed here with both numbers. --}}
+            <section x-show="notices.length" x-cloak role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="font-bold">Readings not saved (<span x-text="notices.length"></span>)</h2>
+                    <x-form.secondary-button type="button" @click="notices = []">Dismiss</x-form.secondary-button>
+                </div>
+                <ul class="mt-2 max-h-60 space-y-2 overflow-y-auto">
+                    <template x-for="notice in notices" :key="notice.id">
+                        <li><button type="button" class="font-semibold underline" @click="openCheck(rowsById[notice.id])" x-text="notice.label"></button>: <span x-text="noticeText(notice)"></span></li>
+                    </template>
+                </ul>
+            </section>
 
             {{-- Property, billing month, reading date and progress in one bar. --}}
             <div class="grid gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-lg sm:grid-cols-2 lg:grid-cols-4 lg:items-end">

@@ -919,6 +919,41 @@ class UtilitySetupTest extends TestCase
         $this->assertSame(1, $this->service('ra')->records()->count());
     }
 
+    public function test_the_first_saved_reading_is_kept_and_other_meters_still_save(): void
+    {
+        $first = $this->enableWaterEntry();
+        $this->update($this->service('ua'), ['status' => 'active', 'opening_reading' => '5', 'opening_reading_date' => '2026-11-01']);
+        $second = $this->readingRow('2026-11', 'a', 'ua');
+        $entry = fn (array $row, array $changes = []) => json_decode($this->readingInput($row, $changes)['readings'], true)[0];
+        $save = fn (array ...$entries) => Model::withoutEvents(fn () => $this->post(route('admin.utilities.readings.save'),
+            ['readings' => json_encode($entries), 'management_user_id' => $this->ids['a']] + $this->readingInput($first)));
+        $reading = fn (string $key) => $this->service($key)->records()->whereDate('period', '2026-11-01')->first()?->curr_reading;
+        $save($entry($first))->assertSessionHas('success');
+
+        // The same page again: the same reading counts as saved; a different one is left out with both numbers.
+        $save($entry($first))->assertSessionHas('success')->assertSessionHas('utility_reading_notices', []);
+        $save($entry($first, ['current' => '30']), $entry($second, ['current' => '8']))->assertSessionHasNoErrors()
+            ->assertSessionHas('success', fn ($text) => str_contains($text, 'Saved 1 water reading') && str_contains($text, '1 not saved'))
+            ->assertSessionHas('utility_reading_notices', fn ($notices) => count($notices) === 1 && $notices[0]['saved'] === '12.470' && $notices[0]['typed'] === '30');
+        $this->assertSame('12.470', $reading('ra'));
+        $this->assertSame('8.000', $reading('ua'));
+
+        // From a fresh page the saved reading can still be corrected.
+        $save($entry($this->readingRow(), ['current' => '13']))->assertSessionHas('success');
+        $this->assertSame('13.000', $reading('ra'));
+        $this->assertSame(1, $this->service('ra')->records()->count());
+    }
+
+    public function test_a_reading_is_not_saved_with_a_changed_previous_reading_until_it_is_checked(): void
+    {
+        $row = $this->enableWaterEntry();
+        $this->update($this->service('ra'), ['opening_reading' => '11']);
+        Model::withoutEvents(fn () => $this->post(route('admin.utilities.readings.save'), $this->readingInput($row) + ['management_user_id' => $this->ids['a']]))
+            ->assertSessionHas('error')->assertSessionHas('utility_reading_notices', fn ($notices) => $notices[0]['reason'] === 'changed')
+            ->assertSessionHas('utility_reading_draft_saved', fn ($draft) => $draft['rows'] === [], 'The typed reading stays in the draft.');
+        $this->assertSame(0, $this->service('ra')->records()->count());
+    }
+
     public function test_water_readings_reject_other_accounts_atomically_and_calculate_zero_and_half_sen(): void
     {
         $row = $this->enableWaterEntry();
@@ -2520,8 +2555,9 @@ class UtilitySetupTest extends TestCase
         $this->assertSame($scan['id'], $saved['rows'][0]['savedScan']['id']);
         $this->assertSame('240600043', $this->service('ra')->meter_number);
         $this->assertArrayNotHasKey('pendingScan', $page());
-        // Saving again with the old revision is refused with a message the walk can show.
-        $save(['current' => '12.500'])->assertStatus(422)->assertJsonPath('message', fn ($message) => str_contains($message, 'Reload before saving'));
+        // Saving again with the old revision keeps the reading saved first, and says so to the walk.
+        $save(['current' => '12.500'])->assertOk()->assertJson(['count' => 0, 'rows' => [['current' => '12.470']],
+            'leftOut' => [['id' => $row['id'], 'reason' => 'saved', 'saved' => '12.470', 'typed' => '12.500', 'same' => false]]]);
     }
 
     public function test_walk_round_order_is_kept_per_meter_only_for_own_metered_meters_with_the_add_on(): void
