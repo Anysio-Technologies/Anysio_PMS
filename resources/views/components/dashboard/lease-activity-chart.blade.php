@@ -2,7 +2,7 @@
     Lease Activity: how many leases were New, Renewed, Ended and Checked Out in each month
     of the last 12 months (ending this month), or of the start-to-end years the user picks,
     with the busiest month of each. Data from App\Services\LeaseActivityService.
-    Needs ApexCharts on the page (loaded by dashboard.blade.php).
+    ApexCharts is downloaded on demand by window.loadApexCharts() (resources/js/app.js).
 --}}
 @props(['activity'])
 @php
@@ -57,10 +57,12 @@
     @if(! $hasActivity)
         <x-dashboard.empty-row>No lease activity found for {{ $period }}.</x-dashboard.empty-row>
     @else
-        <div x-data="{ chart: null }"
-             x-init="chart = new ApexCharts($refs.chart, window.leaseActivityChartOptions({{ \Illuminate\Support\Js::from($chart) }})); chart.render()">
+        <div x-data="{ failed: false }"
+             x-init="window.renderLeaseActivityChart($refs.chart, {{ \Illuminate\Support\Js::from($chart) }}).catch(() => failed = true)">
             <div x-ref="chart" style="min-height: 280px" role="img"
-                 aria-label="Line chart of new, renewed, ended and checked-out leases for each month from {{ $period }}"></div>
+                 aria-label="Line chart of new, renewed, ended and checked-out leases for each month from {{ $period }}" x-show="!failed"></div>
+            {{-- Not the error window: the chart draws by itself, so a pop-up would cover the dashboard on every visit. --}}
+            <p x-cloak x-show="failed" role="alert" class="text-sm text-slate-500">The chart could not be loaded. Check your internet connection and refresh the page. The totals below are still correct.</p>
         </div>
 
         {{-- Totals and busiest month: the same numbers as the chart, readable without colour. --}}
@@ -114,5 +116,10 @@
             grid: { borderColor: '#f1f5f9', strokeDashArray: 0, xaxis: { lines: { show: false } } },
             tooltip: { shared: true, intersect: false, y: { formatter: (value) => value + (value === 1 ? ' lease' : ' leases') } },
         });
+
+        window.renderLeaseActivityChart = async (element, data) => {
+            const ApexCharts = await window.loadApexCharts();
+            await new ApexCharts(element, window.leaseActivityChartOptions(data)).render();
+        };
     </script>
 @endonce
