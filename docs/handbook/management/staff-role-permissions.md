@@ -113,7 +113,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 
 | Permission | When ON | When OFF |
 |---|---|---|
-| tab | **Billing → Invoices**, the account statement and the Invoices card on property pages | All three are hidden and blocked |
+| tab | **Billing → Invoices**, the invoice statement and the Invoices card on property pages | All three are hidden and blocked |
 | view invoice | Invoice documents open, also from water readings | The document link is hidden and blocked |
 | view receipt | Receipts open | The receipt link is hidden and blocked |
 | view payment proof | Payment slips tenants uploaded open | The slip link is hidden and blocked |
@@ -157,9 +157,9 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 |---|---|---|
 | create | **Create New Template**, also in the profile menu | Hidden and refused |
 | preview | Click a template to preview it | Preview is blocked |
-| print | The **Print** buttons, also in agreement and invoice previews | Print buttons are hidden |
+| print | The **Print** buttons, also in agreement and invoice previews and the invoice statement | Print buttons are hidden |
 | edit | Save a new version of a template | Hidden and refused |
-| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement template | Both switches are hidden and refused |
+| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement or statement template | Both switches are hidden and refused |
 
 ## Service request
 
