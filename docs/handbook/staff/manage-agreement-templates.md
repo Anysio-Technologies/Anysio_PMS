@@ -92,7 +92,15 @@ A statement template is used when you click **PRINT** in the **Invoice Statement
 
 To add another one, click **Create New Template**, choose **Statement**, then **Standard layout**. You can keep several, for example one for owners and one for tenants. Staff choose one each time they print. See [Find and check invoices](handbook:staff/find-an-invoice).
 
-The marked row prints the balance brought forward, every charge and payment, and the total. **Name**, **Contact Number** and **Mailing Address** are those of the person billed. When more than one person was billed, all the names print and the contact details show N/A. If you set every statement template as inactive, Anysio prints with its original layout.
+The marked row prints the balance brought forward, every charge and payment, and the total.
+
+| Detail | Prints |
+|---|---|
+| Unit | The unit number, for example 17-D-2. For a room, the unit and the room |
+| Name and Contact Number | The owner of the unit, with any co-owners. On the statement of a lease, or with **Billed To** set to **Tenant**, the tenant |
+| Mailing Address | The address of the unit |
+
+If the unit has no owner, the people billed are named. If you set every statement template as inactive, Anysio prints with its original layout.
 
 ## Which templates are active
 

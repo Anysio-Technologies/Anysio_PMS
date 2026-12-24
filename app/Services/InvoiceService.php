@@ -717,14 +717,10 @@ class InvoiceService
     {
         $place = $invoice->isOwnerInvoice() ? $invoice->billable : $invoice->lease?->leasable;
         $isPlace = $place instanceof Property || $place instanceof Unit || $place instanceof Room;
-        $unit = $isPlace ? LeasableDisplayService::baseName($place) : '—';
-        if ($place instanceof Room && $place->unit) {
-            $unit = LeasableDisplayService::baseName($place->unit).', Room '.$unit;
-        }
 
         return [
             'road_number' => ($isPlace ? LeasableDisplayService::roadOf($place) : null) ?: '—',
-            'unit_number' => $unit,
+            'unit_number' => $isPlace ? LeasableDisplayService::unitNumber($place) : '—',
             'prepared_by' => $invoice->prepared_by ?: '—',
         ];
     }

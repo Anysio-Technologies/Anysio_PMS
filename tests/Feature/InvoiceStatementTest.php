@@ -19,7 +19,7 @@ class InvoiceStatementTest extends TestCase
             'users' => ['name', 'role', 'email', 'phone', 'created_by', 'owner_id', 'email_verified_at'],
             'owners' => ['user_id', 'agent_id', 'phone', 'company_name', 'address', 'postcode', 'city', 'state'],
             'properties' => ['owner_id', 'created_by', 'name', 'status'],
-            'units' => ['owner_id', 'property_id', 'unit_no', 'status', 'created_by'],
+            'units' => ['owner_id', 'property_id', 'unit_no', 'status', 'created_by', 'address', 'postcode', 'city', 'state'],
             'rooms' => ['unit_id', 'room_no', 'status', 'created_by'],
             'invoices' => ['lease_id', 'user_id', 'context', 'type', 'billable_type', 'billable_id', 'invoice_no', 'period', 'status'],
             'invoice_items' => ['invoice_id', 'fee_type_id', 'description'],
@@ -199,8 +199,10 @@ class InvoiceStatementTest extends TestCase
         $this->assertStringNotContainsString('IV-FOREIGN', $first->json('html'));
 
         $unit = $get(['statement_place' => 'unit:u1'])->assertOk()->assertJsonMissingPath('places')->json('html');
-        foreach (['IV-OWNER', 'IV-TENANT', 'Olivia Owner, Tina Tenant', 'RM 54.50', 'Balance B/F'] as $text) $this->assertStringContainsString($text, $unit);
+        foreach (['IV-OWNER', 'IV-TENANT', 'Olivia Owner', 'RM 54.50', 'Balance B/F'] as $text) $this->assertStringContainsString($text, $unit);
         $this->assertStringNotContainsString('IV-ROOM', $unit);
+        $this->assertStringNotContainsString('Tina Tenant', $unit);
+        $this->assertStringContainsString('Tina Tenant', $get(['statement_place' => 'unit:u1', 'statement_payer' => 'tenant'])->assertOk()->json('html'));
         $owner = $get(['statement_place' => 'unit:u1', 'statement_payer' => 'owner'])->assertOk()->json('html');
         $this->assertStringNotContainsString('Tina Tenant', $owner);
         $this->assertStringNotContainsString('IV-TENANT', $owner);
@@ -224,6 +226,7 @@ class InvoiceStatementTest extends TestCase
         foreach ([['mine', 'agent', 'statement', 'active'], ['off', 'agent', 'statement', 'inactive'], ['inv', 'agent', 'invoice', 'active'], ['theirs', 'other-agent', 'statement', 'active']] as [$id, $user, $category, $status]) {
             DB::table('document_templates')->insert(['id' => $id, 'user_id' => $user, 'category' => $category, 'status' => $status, 'title' => $id, 'html_template' => '<p>'.$id.'</p>']);
         }
+        DB::table('units')->where('id', 'u1')->update(['address' => '7 Jalan Unit', 'postcode' => '31400', 'city' => 'Ipoh', 'state' => 'Perak']);
         $allowed = ['invoice.tab'];
         $this->actAs('agent', $allowed);
         $get = fn (array $query = []) => $this->getJson(route('admin.invoices.statement.document', $query + ['statement_place' => 'unit:u1']));
@@ -233,8 +236,8 @@ class InvoiceStatementTest extends TestCase
         $document = $get()->assertOk()->json();
         $this->assertSame(['mine'], array_column($document['templates'], 'value'));
         $this->assertSame(['mine', '<p>mine</p>'], [$document['template'], $document['html']]);
-        $this->assertSame(['Unit D-1-4', 'Olivia Owner', '0123456789', '01/01/2026', '23/12/2026', '45.50', 'Awana Management'], array_map(
-            fn ($name) => $document['variables'][$name], ['property_unit_details', 'account_name', 'account_phone', 'statement_from', 'statement_to', 'balance_due', 'user_company_name']));
+        $this->assertSame(['D-1-4', 'Olivia Owner', '0123456789', 'D-1-4, 7 Jalan Unit, 31400 Ipoh, Perak', '01/01/2026', '23/12/2026', '45.50', 'Awana Management'], array_map(
+            fn ($name) => $document['variables'][$name], ['property_unit_details', 'account_name', 'account_phone', 'account_address', 'statement_from', 'statement_to', 'balance_due', 'user_company_name']));
         $this->assertSame(['45.50', '0.00', '45.50'], array_values($document['items']['total']));
         $this->assertSame(['Olivia Owner', 'owner@test.test', ''], array_map(fn ($name) => $document['variables'][$name], ['owner_name', 'owner_email', 'tenant_name']));
         foreach (['theirs', 'off', 'inv', 'standard'] as $id) $get(['template' => $id])->assertNotFound();

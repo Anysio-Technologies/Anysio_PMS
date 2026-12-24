@@ -47,7 +47,7 @@ class InvoiceController extends Controller
         return response()->json([
             'html' => view('components.invoice-statement', [
                 'statement' => $statement,
-                'account' => $place || $lease ? $statements->account($invoices, $place, $lease) : null,
+                'account' => $place || $lease ? $statements->account($invoices, $place, $lease, $request->input('statement_payer')) : null,
             ])->render(),
             'from' => $from?->toDateString() ?? '',
             'to' => $to->toDateString(),
@@ -64,7 +64,7 @@ class InvoiceController extends Controller
         abort_unless($place || $lease, 422, 'Choose a property, unit or room first.');
 
         return response()->json($statements->document(
-            $statements->build($invoices, $from, $to), $statements->account($invoices, $place, $lease), $request->input('template')));
+            $statements->build($invoices, $from, $to), $statements->account($invoices, $place, $lease, $request->input('statement_payer')), $request->input('template')));
     }
 
     /** Permission, account and filter checks of the statement. A lease shows all its history, the rest starts this year. */

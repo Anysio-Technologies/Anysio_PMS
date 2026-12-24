@@ -232,36 +232,43 @@ class InvoiceStatementService
     }
 
     /**
-     * Who the statement is for: the place and the people billed on it. Contact details only when it is one person.
+     * Who the statement is for: the unit, its owner and its address. A lease, or a statement of only the tenant's
+     * invoices, names the tenant. A place without an owner names the people billed on it.
      *
      * @return array{place: string, name: string, phone: ?string, email: ?string, address: ?string, wallet: ?int, issuer: ?User, parties: array<string, ?string>}
      */
-    public function account(Builder $invoices, Property|Unit|Room|null $place, ?Lease $lease = null): array
+    public function account(Builder $invoices, Property|Unit|Room|null $place, ?Lease $lease = null, ?string $payer = null): array
     {
         $place ??= $lease?->leasable;
         $billed = (clone $invoices)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', Invoice::STATUS_VOID));
-        $owners = User::whereIn('id', (clone $billed)->where('context', Invoice::CONTEXT_OWNER)->select('user_id'))->orderBy('name')->get();
         $tenants = \App\Models\Tenants::with('user')->whereIn('id', $lease
             ? [$lease->tenant_id]
             : DB::table('leases')->whereIn('id', (clone $billed)->whereNotNull('lease_id')->select('lease_id'))->select('tenant_id'))->get();
-        $people = $owners->concat($tenants->pluck('user')->filter())->unique('id')->values();
-        $person = $people->count() === 1 ? $people->first() : null;
+        $tenantUsers = $tenants->pluck('user')->filter()->unique('id')->values();
 
-        $contact = match (true) {
-            $person && $place && $owners->isNotEmpty() => $this->ownerBilling->billedTo($place, $person, ''),
-            $person !== null => ['phone' => $person->phone ?? $tenants->first()?->phone, 'email' => $person->email, 'address' => $tenants->first()?->address],
-            default => [],
+        $owner = $place ? $this->ownerBilling->payerFor($place) : null;
+        $owners = $owner ? collect([$owner])
+            : User::whereIn('id', (clone $billed)->where('context', Invoice::CONTEXT_OWNER)->select('user_id'))->orderBy('name')->get();
+        $contact = $owner ? $this->ownerBilling->billedTo($place, $owner, '') : [];
+
+        $people = match (true) {
+            $lease !== null || $payer === Invoice::CONTEXT_TENANT => $tenantUsers,
+            $owner !== null => $owners,
+            default => $owners->concat($tenantUsers)->unique('id')->values(),
         };
-        $names = $contact['co_owners'] ?? [];
+        $person = $people->count() === 1 ? $people->first() : null;
+        $isOwner = $owner !== null && $person?->id === $owner->id;
 
         return [
-            'place' => $place ? $this->ownerBilling->placeLabel($place) : '',
-            'name' => $people->pluck('name')->concat($names)->implode(', '),
-            'phone' => $contact['phone'] ?? null, 'email' => $contact['email'] ?? null, 'address' => $contact['address'] ?? null,
+            'place' => $place ? LeasableDisplayService::unitNumber($place) : '',
+            'name' => $people->pluck('name')->concat($isOwner ? $contact['co_owners'] : [])->implode(', '),
+            'phone' => $isOwner ? $contact['phone'] : ($person ? $person->phone ?? $tenants->first()?->phone : null),
+            'email' => $person?->email,
+            'address' => $place ? LeaseService::premisesAddress($place) : null,
             'wallet' => $person ? max(0, (int) Wallet::where('user_id', $person->id)->value('balance')) : null,
             'issuer' => $place ? $this->managers->letterheadIssuer((new Lease)->setRelation('leasable', $place)) : null,
-            'parties' => $this->partyVariables('owner', $owners->isEmpty() && $place ? collect([$this->ownerBilling->payerFor($place)])->filter() : $owners)
-                + $this->partyVariables('tenant', $tenants->pluck('user')->filter()->unique('id'), $tenants->first()?->phone),
+            'parties' => $this->partyVariables('owner', $owners, $contact['phone'] ?? null)
+                + $this->partyVariables('tenant', $tenantUsers, $tenants->first()?->phone),
         ];
     }
 

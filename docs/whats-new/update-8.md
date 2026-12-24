@@ -41,7 +41,7 @@ Changes made after Update 7. Not on the server yet.
 - **Type:** Improved
 - **Page or module:** Invoices, View Statement, and the statement on a lease
 - **Show to:** Management User
-- **Details:** **View Statement** now reads like a statement of account: every charge and payment, oldest first, with **Debit**, **Credit** and a running **Balance**. On the Invoices page, choose a **Property / Unit / Room** to see only that account, then **Billed To** for only the owner or only the tenant. **From** and **To** set the period, and **Balance B/F** shows what was unpaid before it. Voided invoices are no longer listed, and wallet movements are on the **Wallet** history of the tenant or owner.
+- **Details:** **View Statement** now reads like a statement of account: every charge and payment, oldest first, with **Debit**, **Credit** and a running **Balance**. On the Invoices page, choose a **Property / Unit / Room** to see only that account, then **Billed To** for only the owner or only the tenant. The statement shows the unit number and the name of its owner, and the printed copy adds the owner's contact number and the unit's address. **From** and **To** set the period, and **Balance B/F** shows what was unpaid before it. Voided invoices are no longer listed, and wallet movements are on the **Wallet** history of the tenant or owner.
 - **Before picture:** images/update-8/unit-statement-before.png
 - **After picture:** images/update-8/unit-statement-after.png
 

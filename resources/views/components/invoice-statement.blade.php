@@ -10,7 +10,7 @@
 <section id="invoice-statement" class="bg-white">
     <dl class="mb-4 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         @if($account)
-            <div><dt class="text-slate-500">Property / Unit / Room</dt><dd class="font-medium text-slate-900">{{ $account['place'] ?: '-' }}</dd></div>
+            <div><dt class="text-slate-500">Unit</dt><dd class="font-medium text-slate-900">{{ $account['place'] ?: '-' }}</dd></div>
             <div><dt class="text-slate-500">Name</dt><dd class="font-medium text-slate-900">{{ $account['name'] ?: '-' }}</dd></div>
         @endif
         <div><dt class="text-slate-500">Period</dt><dd class="font-medium text-slate-900">{{ $period }}</dd></div>
