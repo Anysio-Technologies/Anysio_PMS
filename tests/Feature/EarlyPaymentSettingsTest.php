@@ -210,23 +210,36 @@ class EarlyPaymentSettingsTest extends TestCase
         ], app(SettingService::class)->getSystemEarlyPaymentSettings());
     }
 
-    public function test_floating_notice_uses_a_stable_login_marker_and_formatted_expiry(): void
+    public function test_reminders_use_a_stable_login_marker_and_show_the_advance_payment_card(): void
     {
+        $this->actingAs(User::findOrFail('system-admin'));
         $render = fn () => \Illuminate\Support\Facades\Blade::render(
-            '<x-ui.advance-payment-notice :expires-at="$expiry" invoice-id="invoice-one" />',
+            '<x-ui.reminders :early-payment-available="true" :expires-at="$expiry" invoice-id="invoice-one" />',
             ['expiry' => Carbon::parse('2026-12-01')],
         );
         $html = $render();
         $loginKey = session('subscription_notice_login');
         $this->assertNotEmpty($loginKey);
+        $this->assertStringContainsString('data-login-key="'.$loginKey.'"', $html);
         $this->assertStringContainsString('01/12/2026', $html);
-        $this->assertStringContainsString('Close for this login', $html);
-        $this->assertStringContainsString('fixed bottom-4', $html);
+        $this->assertStringContainsString('Make Advance Payment', $html);
+        $this->assertStringContainsString('Remind me later', $html);
+        // Later and X must both name the card; a Blade directive left in the attribute would break the click.
+        $this->assertSame(2, substr_count(html_entity_decode($html, ENT_QUOTES), "putOff('advance-payment')"));
+        $this->assertStringNotContainsString('@js(', $html);
         $render();
         $this->assertSame($loginKey, session('subscription_notice_login'));
         session()->forget('subscription_notice_login');
         $render();
         $this->assertNotSame($loginKey, session('subscription_notice_login'));
+    }
+
+    public function test_reminders_leave_out_advance_payment_when_not_available(): void
+    {
+        $this->actingAs(User::findOrFail('system-admin'));
+        $html = \Illuminate\Support\Facades\Blade::render('<x-ui.reminders />');
+        $this->assertStringNotContainsString('Make Advance Payment', $html);
+        $this->assertStringContainsString('data-reminders', $html);
     }
 
     public function test_payment_modal_has_close_and_cancel_only_before_expiry(): void

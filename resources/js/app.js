@@ -79,6 +79,9 @@ Alpine.data('handbookSearch', handbookSearch);
 Alpine.data('handbookPanel', handbookPanel);
 Alpine.data('handbookEditor', handbookEditor);
 enableHandbookImageZoom();
+import { reminderStore } from './reminders';
+const reminderConfig = document.querySelector('[data-reminders]')?.dataset ?? {};
+Alpine.store('reminders', reminderStore({ loginKey: reminderConfig.loginKey, userId: reminderConfig.userId }));
 Alpine.start();
 
 import { initAjaxSearch } from './ajax-search';

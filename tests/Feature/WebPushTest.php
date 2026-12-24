@@ -480,8 +480,8 @@ class WebPushTest extends TestCase
     public function test_enable_prompt_is_in_the_notice_and_profile_only_has_management_controls(): void
     {
         $html = Blade::render('<x-push-notifications :notice="true" />');
-        $this->assertStringContainsString('Enable notifications', $html);
-        $this->assertStringContainsString('Close for this login', $html);
+        $this->assertStringContainsString('Turn on alerts', $html);
+        $this->assertStringContainsString('Remind me later', $html);
         $this->assertStringNotContainsString('private', $html);
         $profile = Blade::render('<x-push-notifications />');
         $this->assertStringNotContainsString('Enable notifications', $profile);
@@ -498,9 +498,9 @@ class WebPushTest extends TestCase
             && $job->subscriptionId === PushSubscription::first()->id);
     }
 
-    public function test_advance_payment_notice_can_share_the_reminder_stack(): void
+    public function test_advance_payment_notice_is_a_reminder_card(): void
     {
-        $html = Blade::render('<x-ui.advance-payment-notice :expires-at="$date" invoice-id="invoice" :floating="false" />',
+        $html = Blade::render('<x-ui.advance-payment-notice :expires-at="$date" invoice-id="invoice" />',
             ['date' => \Carbon\Carbon::parse('2026-12-01')]);
         $this->assertStringContainsString('01/12/2026', $html);
         $this->assertStringNotContainsString('class="fixed', $html);

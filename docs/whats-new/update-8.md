@@ -3,7 +3,7 @@
 Changes made after Update 7. Not on the server yet.
 
 **Title:** Maintenance invoice format, renewed agreement deposits and the Lease Activity chart
-**Summary:** Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard.
+**Summary:** Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard. Reminders after sign-in open one at a time and wait in the new Reminders button.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -44,3 +44,12 @@ Changes made after Update 7. Not on the server yet.
 - **Details:** Open an invoice and choose another template under **Invoice Format**. The change is saved right away and the invoice shows in the new format. Only the format changes: the amounts, items, dates and status stay the same. You can choose from your own invoice templates, and a **Maintenance Invoice** template for maintenance invoices.
 - **Before picture:** images/update-8/change-invoice-format-before.png
 - **After picture:** images/update-8/change-invoice-format-after.png
+
+### 5. Reminders after sign-in, one at a time
+- **Category:** General
+- **Type:** Design change
+- **Page or module:** All pages after signing in
+- **Show to:** Management User, Tenant, Owner
+- **Details:** The reminders that open after you sign in (**Advance payment available**, **Turn on alerts**, **Install the app** and **Sign in with a passkey**) no longer open all together. One card opens at a time, a few seconds after the page opens, starting with the most important. Click **Later** or **X** to put it off: it is kept in the new **Reminders** button at the top of the page, which shows how many are left. Click **Reminders**, then **Open**, to bring a card back any time. A reminder leaves the list once it is done.
+- **Before picture:** images/update-8/sign-in-reminders-before.png
+- **After picture:** images/update-8/sign-in-reminders-after.png
