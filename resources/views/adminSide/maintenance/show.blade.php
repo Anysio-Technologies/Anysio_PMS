@@ -19,13 +19,17 @@
 <div class="mb-8 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
     <div>
         <nav class="mb-2 flex" aria-label="Breadcrumb">
-            <a href="{{ route('admin.maintenance.work-orders.index') }}" class="flex items-center text-sm font-medium text-indigo-600 transition-colors hover:text-indigo-700">
+            <a href="{{ route('admin.maintenance.work-orders.index', array_filter(['management_user_id' => $account?->id])) }}" class="flex items-center text-sm font-medium text-indigo-600 transition-colors hover:text-indigo-700">
                 <svg class="mr-1 h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
                 Back to Maintenance List
             </a>
         </nav>
         <h1 class="text-3xl font-bold tracking-tight text-slate-900">Maintenance Details</h1>
+        @if($reviewing)
+            <p class="mt-2 text-sm text-gray-500">Management account: <span class="font-semibold text-slate-900">{{ $account?->name ?? 'Not recorded' }}</span>. View only.</p>
+        @endif
     </div>
+    @unless($reviewing)
     <div class="flex flex-wrap items-center gap-3">
         @if(in_array($maintenance->status, ['pending', 'maintaining']))
             @canany(['super-admin', 'maintenance.edit'])
@@ -53,13 +57,14 @@
             @endcanany
         @endif
     </div>
+    @endunless
 </div>
 
 <div class="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg">
     <div class="border-b border-gray-100 px-6 py-6 sm:px-8">
         <div class="min-w-0">
             <div class="mb-3 flex flex-wrap items-center gap-3">
-                <h2 class="min-w-0 break-words text-2xl font-bold tracking-tight text-slate-900">{{ $maintenance->maintenance_number }} {{ $maintenance->title }}(QTY:{{ $maintenance->qty ?? 1 }}) - @if($maintenance->ticket_id)<a href="{{ route('admin.maintenance.index', ['ticket' => $maintenance->ticket_id]) }}" class="rounded text-indigo-600 hover:text-indigo-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">service request</a>@elseif($maintenance->source_type === 'refund')<a href="{{ route('admin.leases.show', $maintenance->lease_id) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">checkout refund</a>@else{{ $maintenance->source_type === 'manual' ? 'manual' : 'service request' }}@endif</h2>
+                <h2 class="min-w-0 break-words text-2xl font-bold tracking-tight text-slate-900">{{ $maintenance->maintenance_number }} {{ $maintenance->title }}(QTY:{{ $maintenance->qty ?? 1 }}) - @if($maintenance->ticket_id && !$reviewing)<a href="{{ route('admin.maintenance.index', ['ticket' => $maintenance->ticket_id]) }}" class="rounded text-indigo-600 hover:text-indigo-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">service request</a>@elseif($maintenance->source_type === 'refund')<a href="{{ route('admin.leases.show', $maintenance->lease_id) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">checkout refund</a>@else{{ $maintenance->source_type === 'manual' ? 'manual' : 'service request' }}@endif</h2>
                 <x-maintenance.status :status="$maintenance->status" class="shrink-0" />
             </div>
             <p class="text-sm font-medium text-slate-700">{{ $statusSummary }}</p>
@@ -139,7 +144,7 @@
                             <dt class="text-xs font-medium text-gray-400">Invoice</dt>
                             <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">{{ $maintenance->invoice->invoice_no }} <x-maintenance.payment-badge :invoice="$maintenance->invoice" /></dd>
                             <dd class="mt-1 text-xs text-gray-500">Paid RM {{ number_format(($maintenance->invoice->amount_paid ?? 0) / 100, 2) }} &middot; Balance RM {{ number_format(($maintenance->invoice->amount_balance ?? 0) / 100, 2) }}</dd>
-                            <dd class="mt-2"><x-invoices.action-buttons :invoice="$maintenance->invoice" /></dd>
+                            @unless($reviewing)<dd class="mt-2"><x-invoices.action-buttons :invoice="$maintenance->invoice" /></dd>@endunless
                             @if($maintenance->chargedLease)
                                 @canany(['super-admin', 'leases.show'])
                                     <dd class="mt-1 text-xs"><a href="{{ route('admin.leases.show', $maintenance->chargedLease) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">View lease</a></dd>
@@ -170,9 +175,11 @@
         </details>
     </div>
 </div>
+@unless($reviewing)
 <x-maintenance.action-modals :maintenance="$maintenance" :staff-options="$staffOptions" :staff-create-data="$staffCreateData" />
 @if($maintenance->invoice)<x-invoices.action-modals />@endif
 @canany(['super-admin', 'maintenance.edit'])
     <div data-maintenance-action-host data-maintenance-edit-host></div>
 @endcanany
+@endunless
 @endsection

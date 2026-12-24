@@ -1,5 +1,6 @@
-@props(['order', 'dashboard' => false])
+@props(['order', 'dashboard' => false, 'readOnly' => false])
 <div class="flex items-center justify-center gap-2">
+@if(!$readOnly)
 @canany(['super-admin', 'maintenance.edit'])
     @if(!$dashboard && $order->status !== 'completed')
         <a href="{{ route('admin.maintenance.work-orders.edit', $order) }}" data-edit-maintenance class="inline-flex rounded-lg bg-indigo-50 p-2 text-indigo-600 transition-colors hover:bg-indigo-100 hover:text-indigo-900" title="Edit maintenance" aria-label="Edit maintenance">
@@ -20,12 +21,14 @@
         </a>
     @endif
 @endcanany
+@endif
 @if(!$dashboard && $order->invoice)
     <div class="grid w-max gap-1.5">
         <x-invoices.document-buttons :invoice="$order->invoice" :stacked="true" :fill="true" />
-        <x-invoices.action-buttons :invoice="$order->invoice" :stacked="true" :fill="true" />
+        @unless($readOnly)<x-invoices.action-buttons :invoice="$order->invoice" :stacked="true" :fill="true" />@endunless
     </div>
 @endif
+@if(!$readOnly)
 @canany(['super-admin', 'maintenance.complete'])
     @if(!$dashboard && $order->canChargeAgain())
         <a href="{{ route('admin.maintenance.work-orders.charge-again-form', $order) }}" data-recharge-maintenance
@@ -42,4 +45,5 @@
         </a>
     @endif
 @endcanany
+@endif
 </div>

@@ -176,6 +176,12 @@ class TenantCustomerService
     {
         if (Gate::forUser($user)->allows('is-tenant')) return Ticket::where('sender_id', $user->id);
         abort_unless(Gate::forUser($user)->allows($moduleAbility) && ($manager = $this->managementUser($user)), 403);
+        return $this->ticketsManagedBy($manager);
+    }
+
+    /** Tickets of one management account. Callers must first check that the actor may see that account. */
+    public function ticketsManagedBy(User $manager)
+    {
         // Apply precisely the same relationship checks as show/reply/download before pagination.
         $tickets = Ticket::whereHas('sender', fn ($q) => $q->where('role', User::ROLE_TENANT))
             ->with(['sender', 'lease.tenant', 'lease.leasable'])->get();
@@ -193,7 +199,7 @@ class TenantCustomerService
             'legacyOwners' => \App\Models\Owners::whereIn('user_id', $tickets->pluck('receive_id')->filter()->unique())
                 ->where('agent_id', $manager->id)->pluck('user_id', 'user_id')->all(),
         ];
-        $ids = $tickets->filter(fn ($ticket) => $this->checkAccess($ticket, $user, $batch))->modelKeys();
+        $ids = $tickets->filter(fn ($ticket) => $this->checkAccess($ticket, $manager, $batch))->modelKeys();
         return Ticket::whereIn('id', $ids);
     }
 

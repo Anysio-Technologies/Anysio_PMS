@@ -80,3 +80,12 @@ Changes made after Update 7. Not on the server yet.
 - **Details:** **Billing → Trial Balance** shows all the money of one day, account by account, with **Opening**, **Debit**, **Credit** and **Closing**. Click an account to see the invoices, receipts and refunds behind it. A check list points out payments with the same bank reference, payments entered on another day, voided invoices and payment proofs still waiting. Enter the cash and bank money you really received to see the difference, then click **Mark Day as Checked**. If a record of that day changes later, the page warns you. You can use your own account numbers under **Accounts**. Staff see the page when **Trial Balance** is turned on in their role.
 - **Before picture:** images/update-8/trial-balance-before.png
 - **After picture:** images/update-8/trial-balance-after.png
+
+### 7. Check the maintenance of any management user
+- **Category:** Maintenance
+- **Type:** New
+- **Page or module:** Maintenance
+- **Show to:** System Admin
+- **Details:** The Maintenance page has a new **Select Management User** box. Choose an agent or owner admin to see their maintenance jobs, search them, open **Maintenance Details** and see their **Maintenance History**. Another account's jobs are view only: creating, assigning, completing and invoicing stay with that account. Choose **My own account** to go back.
+- **Before picture:** images/update-8/maintenance-management-user-before.png
+- **After picture:** images/update-8/maintenance-management-user-after.png
