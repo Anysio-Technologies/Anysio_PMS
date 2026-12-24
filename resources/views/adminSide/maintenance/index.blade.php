@@ -8,21 +8,25 @@
                 </div>
                 @if($ready)
                     <div class="flex flex-wrap items-center gap-3">
-                    @canany(['super-admin', 'maintenance.create'])
+                    @if($canCreate)
                         <x-form.primary-button type="button" x-data="{ openingMaintenance: false }" loading="openingMaintenance"
                             x-on:click="$dispatch('open-modal', 'create-maintenance')">Add New Maintenance</x-form.primary-button>
-                    @endcanany
-                        <x-maintenance.history />
+                    @endif
+                        <x-maintenance.history :account="$account" />
                     </div>
                 @endif
             </div>
+
+            @can('super-admin')
+                <x-maintenance.account-picker :accounts="$accounts" :account="$account" />
+            @endcan
 
             @if(!$ready)
                 <x-maintenance.section title="Maintenance unavailable">
                     <p role="status">Maintenance database upgrade is required. Existing conversations remain available.</p>
                 </x-maintenance.section>
             @else
-                <x-maintenance.work-order-table :orders="$orders" />
+                <x-maintenance.work-order-table :orders="$orders" :account="$account" />
             @endif
         </div>
     </div>
@@ -31,8 +35,8 @@
             <div data-maintenance-action-host data-maintenance-edit-host></div>
         @endcanany
         <x-invoices.action-modals />
-        @canany(['super-admin', 'maintenance.create'])
+        @if($canCreate)
             <x-maintenance.create-modal :manual="true" :leasable-options="$leasableOptions" :item-options="$itemOptions" />
-        @endcanany
+        @endif
     @endif
 </x-app-layout>

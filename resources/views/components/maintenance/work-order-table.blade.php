@@ -1,7 +1,8 @@
-@props(['orders'])
+@props(['orders', 'account' => null])
 @php
+    // The system admin is checking another account ($account), so its jobs can only be viewed.
     // Create Invoice on the list: tick completed jobs of the same payer to bill them on one invoice.
-    $canInvoice = Gate::any(['super-admin', 'maintenance.complete']) && Gate::any(['super-admin', 'leases.add manual invoice']);
+    $canInvoice = !$account && Gate::any(['super-admin', 'maintenance.complete']) && Gate::any(['super-admin', 'leases.add manual invoice']);
     $invoiceable = $canInvoice ? collect($orders->items())->filter->canBeInvoiced() : collect();
     $billLabel = function ($order) {
         if ($order->paid_by === 'tenant') {
@@ -78,6 +79,7 @@
     <x-slot name="header">
         <div class="flex justify-end">
             <x-form.form method="GET" :action="route('admin.maintenance.work-orders.index')" class="flex flex-wrap items-center gap-4">
+                @if($account)<input type="hidden" name="management_user_id" value="{{ $account->id }}">@endif
                 <x-table.search placeholder="Search by item, reference, property or customer..." :isAdvanceSearch="false" :showStatusField="true"
                     :statusOptions="['' => 'All statuses', 'pending' => 'Pending', 'maintaining' => 'Maintaining', 'completed' => 'Completed', 'uninvoiced' => 'Completed, not invoiced', 'unpaid' => 'Completed, not paid']" />
             </x-form.form>
@@ -110,7 +112,7 @@
             </td>
             <td class="px-6 py-4 text-sm text-gray-500">{{ $order->location_detail ?: 'Not recorded' }}</td>
             <td class="px-6 py-4 text-sm text-gray-500">
-                <x-maintenance.source :order="$order" />
+                <x-maintenance.source :order="$order" :read-only="(bool) $account" />
             </td>
             <td class="px-6 py-4 text-sm text-gray-700">{{ $order->contractor_name ?: 'Unassigned' }}</td>
             <td class="px-6 py-4"><x-maintenance.status :status="$order->status" />@if($order->invoice && !$order->invoice->isVoid())<x-maintenance.payment-badge :invoice="$order->invoice" class="mt-1" />@elseif($order->canBeInvoiced())<span class="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold uppercase text-amber-700 ring-1 ring-inset ring-amber-200">Not invoiced</span>@elseif($order->invoice)<x-maintenance.payment-badge :invoice="$order->invoice" class="mt-1" />@endif</td>
@@ -129,7 +131,7 @@
                         x-on:change="toggle(@js($job))">
                     </label>
                 @endif
-                    <x-maintenance.row-actions :order="$order" />
+                    <x-maintenance.row-actions :order="$order" :read-only="(bool) $account" />
                 </div>
             </td>
         </tr>

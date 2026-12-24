@@ -20,8 +20,10 @@ class MaintenanceController extends Controller
             abort_unless(app(\App\Services\LeaseManagementResolver::class)->resolveLeasable($leasable)?->id === get_effective_user()?->id, 403);
         }
         $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
-        $orders = $service->visibleOrders()->when($leasable, fn ($query) => $query->whereMorphedTo('leasable', $leasable))
-            ->with(['leasable', 'events.actor', 'attachments'])->orderByDesc('created_at')->orderByDesc('id')->paginate(10);
+        $account = $leasable ? null : $service->reviewedAccount($request);
+        $orders = $service->visibleOrders($account)->when($leasable, fn ($query) => $query->whereMorphedTo('leasable', $leasable))
+            ->with(['leasable', 'events.actor', 'attachments'])->orderByDesc('created_at')->orderByDesc('id')->paginate(10)
+            ->appends(array_filter(['management_user_id' => $account?->id]));
 
         return response()->json(['html' => view('components.maintenance.history-content', compact('leasable', 'orders'))->render()]);
     }
@@ -31,11 +33,13 @@ class MaintenanceController extends Controller
         Gate::authorize('maintenance.view');
         $ready = $service->ready();
         $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed,uninvoiced,unpaid']]);
-        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice.items.feeType', 'invoice.transactions', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user', 'chargedLease.leasable'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
-        $canCreate = $ready && Gate::allows('maintenance.create');
+        $account = $service->reviewedAccount($request);
+        $accounts = $service->reviewableAccounts();
+        $orders = $ready ? $service->visibleOrders($account)->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice.items.feeType', 'invoice.transactions', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user', 'chargedLease.leasable'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
+        $canCreate = $ready && !$account && Gate::allows('maintenance.create');
         $leasableOptions = $canCreate ? $service->manualLeasables() : [];
         $itemOptions = $canCreate ? $service->itemOptions() : [];
-        return view('adminSide.maintenance.index', compact('orders', 'ready', 'leasableOptions', 'itemOptions'));
+        return view('adminSide.maintenance.index', compact('orders', 'ready', 'leasableOptions', 'itemOptions', 'canCreate', 'account', 'accounts'));
     }
 
     public function context(Ticket $ticket, MaintenanceService $service, TenantCustomerService $chat)
@@ -82,11 +86,15 @@ class MaintenanceController extends Controller
     public function show(Maintenance $maintenance, MaintenanceService $service)
     {
         $service->authorize($maintenance);
+        $reviewing = $service->isReviewing($maintenance);
+        $account = $reviewing ? $service->accountOf($maintenance) : null;
+        $staffAccountId = $reviewing ? $maintenance->management_user_id : get_effective_user()->id;
         $maintenance->load(['attachments', 'events.actor', 'leasable', 'lease.leasable', 'invoice.items.feeType', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user', 'chargedLease.leasable',
             'assignedStaff' => fn ($query) => $query->whereHas('user_management',
-                fn ($management) => $management->where('user_id', get_effective_user()->id))]);
+                fn ($management) => $management->where('user_id', $staffAccountId))]);
         $staffPhone = $maintenance->assignedStaff ? $maintenance->assignedStaff->phone : $maintenance->contractor_phone;
-        return view('adminSide.maintenance.show', compact('maintenance', 'staffPhone') + $this->assignmentData($maintenance, $service));
+        return view('adminSide.maintenance.show', compact('maintenance', 'staffPhone', 'reviewing', 'account')
+            + ($reviewing ? ['staffOptions' => [], 'staffCreateData' => null] : $this->assignmentData($maintenance, $service)));
     }
 
     private function assignmentData(Maintenance $maintenance, MaintenanceService $service): array

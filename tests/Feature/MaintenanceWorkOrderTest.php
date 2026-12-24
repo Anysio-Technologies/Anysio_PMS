@@ -1494,6 +1494,48 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame($item, $order->fresh()->fee_type_id);
     }
 
+    public function test_system_admin_picks_a_management_user_and_can_only_view_their_maintenance(): void
+    {
+        $manager = $this->manager();
+        $this->actingAs($manager);
+        $ticketJob = $this->createOrder($this->source(), ['title' => 'Broken light', 'attachments' => [UploadedFile::fake()->createWithContent('before.txt', 'Evidence')]]);
+        $manualId = $this->postJson(route('admin.maintenance.work-orders.store-from-list'), ['request_key' => (string) Str::uuid(), 'customer_type' => 'outsider',
+            'customer_name' => 'Neighbour', 'customer_phone' => '0123456789', 'customer_address' => '1 Jalan Test', 'fee_type_id' => $this->item(), 'qty' => 1,
+            'unit_price' => '10.00', 'desc' => 'Fix the tap', 'location_detail' => 'Kitchen'])->assertOk()->json('id');
+        $other = $this->user('agentAdmin');
+        DB::table('users')->where('id', $other->id)->update(['account_permissions' => json_encode(['maintenance.tab', 'maintenance.view'])]);
+        $index = fn (?string $account = null) => route('admin.maintenance.work-orders.index', array_filter(['management_user_id' => $account]));
+
+        // A management user sees no picker and can't reach another account by changing the address.
+        $this->get($index($other->id))->assertOk()->assertDontSee('Select Management User')
+            ->assertViewHas('orders', fn ($orders) => $orders->total() === 2);
+        $this->actingAs($other->fresh());
+        $this->get($index($manager->id))->assertOk()->assertViewHas('orders', fn ($orders) => $orders->total() === 0);
+        $this->getJson(route('admin.maintenance.history.index', ['management_user_id' => $manager->id]))->assertOk()->assertDontSee('Broken light');
+        $this->getJson(route('admin.maintenance.work-orders.show', $manualId))->assertForbidden();
+
+        $this->actingAs($this->user('admin'));
+        $this->get($index())->assertOk()->assertSee('Select Management User')->assertSee('Add New Maintenance')
+            ->assertViewHas('orders', fn ($orders) => $orders->total() === 0);
+        $this->get($index($other->id))->assertOk()->assertViewHas('orders', fn ($orders) => $orders->total() === 0);
+        $this->get($index($manager->id))->assertOk()->assertSee('View only')->assertDontSee('Add New Maintenance')
+            ->assertDontSee('data-assign-maintenance', false)->assertDontSee('data-edit-maintenance', false)
+            ->assertSee('name="management_user_id" value="'.$manager->id.'"', false)
+            ->assertViewHas('orders', fn ($orders) => $orders->total() === 2 && !array_diff([$ticketJob->id, $manualId], $orders->modelKeys()));
+        $this->get($index($manager->id).'&search=broken')->assertOk()
+            ->assertViewHas('orders', fn ($orders) => $orders->modelKeys() === [$ticketJob->id]);
+        $this->getJson(route('admin.maintenance.history.index', ['management_user_id' => $manager->id]))->assertOk()->assertSee('Broken light');
+        $this->get($index($this->tenantUser->id))->assertNotFound();
+
+        foreach ([$ticketJob->id, $manualId] as $id) {
+            $this->get(route('admin.maintenance.work-orders.show', $id))->assertOk()->assertSee('View only')
+                ->assertSee($index($manager->id), false)->assertDontSee('Assign Contractor')->assertDontSee('Edit Maintenance');
+            $this->getJson(route('admin.maintenance.work-orders.edit', $id))->assertForbidden();
+            $this->assignOrder(Maintenance::findOrFail($id))->assertForbidden();
+        }
+        $this->get(route('maintenance.evidence', $ticketJob->attachments()->sole()))->assertOk();
+    }
+
     public function test_maintenance_list_combines_search_and_status_filters(): void
     {
         $this->actingAs($this->manager());

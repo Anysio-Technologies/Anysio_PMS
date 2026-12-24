@@ -29,6 +29,12 @@ class MaintenanceService
 
     public function authorize(Maintenance $order, string $action = 'view'): void
     {
+        // The system admin can check any account's jobs; every other action stays with the account itself.
+        if ($action === 'view' && Gate::allows('super-admin')) {
+            Gate::authorize('maintenance.view');
+            abort_unless(in_array($order->source_type, ['manual', 'refund'], true) || $order->ticket, 404);
+            return;
+        }
         if (in_array($order->source_type, ['manual', 'refund'], true)) {
             Gate::authorize('maintenance.'.$action);
             abort_unless(!$order->ticket_id && $order->management_user_id === $this->managementAccount()->id, 403);
@@ -72,14 +78,52 @@ class MaintenanceService
             'reason' => $this->creationReason($ticket)];
     }
 
-    public function visibleOrders()
+    /** The jobs of the signed-in account, or of the management account the system admin chose to check. */
+    public function visibleOrders(?User $account = null)
     {
         Gate::authorize('maintenance.view');
-        $manager = $this->managementAccount();
-        $tickets = $this->chat->visibleTickets(Auth::user(), 'maintenance.tab')->select('tickets.id');
+        if ($account) Gate::authorize('super-admin');
+        $manager = $account ?? $this->managementAccount();
+        $tickets = ($account ? $this->chat->ticketsManagedBy($account) : $this->chat->visibleTickets(Auth::user(), 'maintenance.tab'))->select('tickets.id');
         return Maintenance::where(fn ($query) => $query
             ->where(fn ($query) => $query->where('source_type', 'customer_service')->whereIn('ticket_id', $tickets))
             ->orWhere(fn ($query) => $query->whereIn('source_type', ['manual', 'refund'])->where('management_user_id', $manager->id)));
+    }
+
+    /** Management accounts the system admin can check. Empty for everyone else. */
+    public function reviewableAccounts(): \Illuminate\Support\Collection
+    {
+        return Gate::allows('super-admin') ? $this->managementAccounts()->orderBy('name')->get(['id', 'name', 'email']) : collect();
+    }
+
+    /** The account the system admin chose to check; null means the signed-in account. Other users can't choose one. */
+    public function reviewedAccount(Request $request): ?User
+    {
+        if (!Gate::allows('super-admin')) return null;
+        $id = $request->validate(['management_user_id' => ['nullable', 'ulid']])['management_user_id'] ?? null;
+
+        return $id ? $this->managementAccounts()->findOrFail($id) : null;
+    }
+
+    /** The system admin is looking at another account's job, so it can only be viewed. */
+    public function isReviewing(Maintenance $order): bool
+    {
+        if (!Gate::allows('super-admin')) return false;
+
+        return $order->source_type === 'customer_service'
+            ? !$order->ticket || !$this->chat->canAccess($order->ticket, Auth::user(), 'maintenance.tab')
+            : $order->management_user_id !== $this->managementAccount()->id;
+    }
+
+    /** The management account a job belongs to, when it can be chosen on the Maintenance page. */
+    public function accountOf(Maintenance $order): ?User
+    {
+        return $this->managementAccounts()->find($order->management_user_id);
+    }
+
+    private function managementAccounts(): \Illuminate\Database\Eloquent\Builder
+    {
+        return User::whereIn('role', [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN]);
     }
 
     private function managementAccount(): User

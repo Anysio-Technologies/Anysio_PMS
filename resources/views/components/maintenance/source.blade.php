@@ -1,12 +1,12 @@
-@props(['order', 'compact' => false])
+@props(['order', 'compact' => false, 'readOnly' => false])
 @php
     // Once a tenant is charged, the payer lines below already show that tenant and lease.
     $lease = $order->charged_lease_id && $order->charged_lease_id === $order->lease_id ? null : $order->lease;
 @endphp
 @if($order->source_type === 'customer_service' && $order->ticket_id)
-    @canany(['super-admin', 'service request.tab'])
+    @if(!$readOnly && Gate::any(['super-admin', 'service request.tab']))
     <a href="{{ route('admin.maintenance.index', ['ticket' => $order->ticket_id]) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">Customer Service</a>
-    @else<span>Customer Service</span>@endcanany
+    @else<span>Customer Service</span>@endif
 @elseif($order->source_type === 'refund')
     @canany(['super-admin', 'leases.show'])
     <a href="{{ route('admin.leases.show', $order->lease_id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">Checkout Refund</a>

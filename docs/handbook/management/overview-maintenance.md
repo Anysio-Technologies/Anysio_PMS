@@ -48,6 +48,10 @@ Each work order names an **Item**, quantity and price from **Fee Types** (catego
 
 **Maintenance History** shows past work for all places, or for one property, unit or room from its page. Use it to spot repeated problems.
 
+## Check another account (System Admin)
+
+The system admin sees a **Select Management User** box at the top of the Maintenance page. Choosing an agent or owner admin shows that account's jobs, details and **Maintenance History**. They are view only: creating, editing, assigning, completing and invoicing stay with the account itself. Choose **My own account** to go back. Management users and their staff don't see this box and only ever see their own account's jobs.
+
 ## Permissions
 
 The **Maintenance** module has: tab, view, create, edit, assign and complete. Separate permissions let one person record work and another sign it off.
