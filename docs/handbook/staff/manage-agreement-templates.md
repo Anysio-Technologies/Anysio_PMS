@@ -84,15 +84,15 @@ If a charge can't be divided evenly by its quantity, the line prints quantity 1 
 
 ## Statement
 
-A statement template is used when you click **PRINT** in the **Invoice Statement** window. You don't need one to print: **Standard Statement** is always offered. Make your own to change the title or add your bank details, a note or a signature.
+A statement template is used when you click **PRINT** in the **Invoice Statement** window. Your account already has one, **Standard Statement**. Edit it to change the title or add your bank details, a note or a signature.
 
-1. Click **Create New Template**, choose **Statement** at the top, then **Standard layout**.
-2. Change what you need. Type a note or payment details under the table.
-3. Enter the **Template Title** and click **Save Statement**.
+1. Open the **Statement** tab and click the pencil on **Standard Statement**.
+2. Change what you need. Type a note or payment details under the table. Click a detail in the list on the right to add it, for example **Owner Name** or **Balance Due**.
+3. Click **Save New Version**. The next statement you print uses it. To go back, set the old version as active.
 
-You can keep several, for example one for owners and one for tenants. Staff choose one each time they print. See [Find and check invoices](handbook:staff/find-an-invoice).
+To add another one, click **Create New Template**, choose **Statement**, then **Standard layout**. You can keep several, for example one for owners and one for tenants. Staff choose one each time they print. See [Find and check invoices](handbook:staff/find-an-invoice).
 
-The marked row prints the balance brought forward, every charge and payment, and the total. **Name**, **Contact Number** and **Mailing Address** are those of the person billed. When more than one person was billed, all the names print and the contact details are left empty.
+The marked row prints the balance brought forward, every charge and payment, and the total. **Name**, **Contact Number** and **Mailing Address** are those of the person billed. When more than one person was billed, all the names print and the contact details show N/A. If you set every statement template as inactive, Anysio prints with its original layout.
 
 ## Which templates are active
 

@@ -25,7 +25,7 @@ class DocumentTemplate extends Model
     /** Prints maintenance invoices. An account without one uses its normal invoice template. */
     public const CATEGORY_MAINTENANCE_INVOICE = 'maintenance_invoice';
 
-    /** Statement of account. Anysio's standard layout is offered too, so an account needs none of its own. */
+    /** Statement of account. Every account starts with an editable Standard Statement. */
     public const CATEGORY_STATEMENT = 'statement';
 
     /** Longest document that can be saved, pictures included (about 2 MB). */

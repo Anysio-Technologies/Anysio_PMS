@@ -50,6 +50,6 @@ Changes made after Update 7. Not on the server yet.
 - **Type:** New
 - **Page or module:** Invoices, View Statement, and Templates
 - **Show to:** Management User
-- **Details:** Choose a unit in the statement, click **PRINT**, then choose the **Template**. **Standard Statement** is ready to use. To add your bank details or a note, open **Templates**, click **Create New Template** and choose **Statement**. You can keep several statement templates and choose one each time you print.
+- **Details:** Choose a unit in the statement, click **PRINT**, then choose the **Template**. **Standard Statement** is ready to use, and it is now in **Templates** like your other documents. Click the pencil to change it, for example to add your bank details or a note. Anysio fills in the unit, the owner or tenant, your company details and the balance. You can keep several statement templates and choose one each time you print.
 - **Before picture:** images/update-8/statement-template-before.png
 - **After picture:** images/update-8/statement-template-after.png

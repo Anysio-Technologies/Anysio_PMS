@@ -218,7 +218,7 @@ class InvoiceStatementTest extends TestCase
         $this->getJson(route('admin.leases.invoice-statement', 'l1'))->assertForbidden();
     }
 
-    public function test_printing_offers_own_active_templates_and_the_standard_one(): void
+    public function test_printing_offers_own_active_templates_and_the_built_in_layout_when_there_are_none(): void
     {
         $this->invoice('IV-1', '2026-02-01', [['mgmt', 4550]]);
         foreach ([['mine', 'agent', 'statement', 'active'], ['off', 'agent', 'statement', 'inactive'], ['inv', 'agent', 'invoice', 'active'], ['theirs', 'other-agent', 'statement', 'active']] as [$id, $user, $category, $status]) {
@@ -231,13 +231,18 @@ class InvoiceStatementTest extends TestCase
         $get()->assertForbidden();
         $allowed[] = 'document template.print';
         $document = $get()->assertOk()->json();
-        $this->assertSame(['mine', 'standard'], array_column($document['templates'], 'value'));
+        $this->assertSame(['mine'], array_column($document['templates'], 'value'));
         $this->assertSame(['mine', '<p>mine</p>'], [$document['template'], $document['html']]);
         $this->assertSame(['Unit D-1-4', 'Olivia Owner', '0123456789', '01/01/2026', '23/12/2026', '45.50', 'Awana Management'], array_map(
             fn ($name) => $document['variables'][$name], ['property_unit_details', 'account_name', 'account_phone', 'statement_from', 'statement_to', 'balance_due', 'user_company_name']));
         $this->assertSame(['45.50', '0.00', '45.50'], array_values($document['items']['total']));
-        $this->assertStringContainsString('id="dynamic-statement-tbody"', $get(['template' => 'standard'])->assertOk()->json('html'));
-        foreach (['theirs', 'off', 'inv'] as $id) $get(['template' => $id])->assertNotFound();
+        $this->assertSame(['Olivia Owner', 'owner@test.test', ''], array_map(fn ($name) => $document['variables'][$name], ['owner_name', 'owner_email', 'tenant_name']));
+        foreach (['theirs', 'off', 'inv', 'standard'] as $id) $get(['template' => $id])->assertNotFound();
         $get(['statement_place' => ''])->assertUnprocessable();
+
+        DB::table('document_templates')->where('id', 'mine')->update(['status' => 'inactive']);
+        $document = $get()->assertOk()->json();
+        $this->assertSame([['value' => 'standard', 'label' => 'Standard Statement']], $document['templates']);
+        $this->assertStringContainsString('id="dynamic-statement-tbody"', $document['html']);
     }
 }

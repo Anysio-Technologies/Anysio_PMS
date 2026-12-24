@@ -63,10 +63,10 @@ How the amounts are counted:
 
 1. Choose a property, unit or room, and **Billed To** if you need it.
 2. Click **PRINT**. The **Print Statement** window shows the document.
-3. Choose the **Template**. Your own statement templates come first. **Standard Statement** is always there.
+3. Choose the **Template**. Every active statement template is listed. **Standard Statement** is ready to use.
 4. Click **PRINT**.
 
-To add your bank details, a note or a different title, make your own statement template. See [Manage document templates](handbook:staff/manage-agreement-templates).
+To add your bank details, a note or a different title, edit **Standard Statement** in **Templates**. See [Manage document templates](handbook:staff/manage-agreement-templates).
 
 A lease has its own statement on the lease page. See [Invoices on a lease](handbook:staff/bill-a-lease).
 

@@ -137,17 +137,14 @@ export function variableLabel(name, category = 'agreement') {
     return known?.[1] || String(name).replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
 }
 
-// Invoices and receipts know the customer, the biller and the company letterhead, not the lease terms.
+// Invoices, receipts and statements know the customer, the biller and the company letterhead, not the lease terms.
 const BILLING_VARIABLES = /^((tenant|owner)_(name|email|phone)|user_(company_(logo|name|address|phone_number|email)|old_ssm_number|new_ssm_number))$/;
-// A statement names its own payer, who can be an owner or a tenant.
-const LETTERHEAD_VARIABLES = /^user_(company_(logo|name|address|phone_number|email)|old_ssm_number|new_ssm_number)$/;
 const LEGAL_DOCUMENTS = ['tos', 'privacy'];
 
 /** The details a document can print, without the ones the account turned off. */
 export function availableGroups(category, hidden = []) {
     if (LEGAL_DOCUMENTS.includes(category)) return [];
-    const allowed = category === 'statement' ? LETTERHEAD_VARIABLES
-        : ['invoice', 'maintenance_invoice', 'receipt'].includes(category) ? BILLING_VARIABLES : null;
+    const allowed = ['invoice', 'maintenance_invoice', 'receipt', 'statement'].includes(category) ? BILLING_VARIABLES : null;
     return variableGroups
         .filter(group => !group.for || group.for.includes(category))
         .map(group => ({ ...group, items: group.items.filter(([name]) =>

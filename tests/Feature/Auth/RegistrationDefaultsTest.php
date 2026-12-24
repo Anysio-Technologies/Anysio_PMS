@@ -171,8 +171,8 @@ class RegistrationDefaultsTest extends TestCase
         }
         $this->assertFalse(Gate::forUser($user)->allows('super-admin'));
         $templates = DocumentTemplate::where('user_id', $user->id)->get()->keyBy('category');
-        $this->assertCount(3, $templates);
-        foreach (['invoice', 'receipt', 'refund'] as $category) {
+        $this->assertCount(4, $templates);
+        foreach (['invoice', 'receipt', 'refund', 'statement'] as $category) {
             $this->assertSame('active', $templates[$category]->status);
             $this->assertSame($user->id, $templates[$category]->created_by);
             $this->assertFalse((bool) $templates[$category]->is_system_default);
@@ -197,13 +197,29 @@ class RegistrationDefaultsTest extends TestCase
         $otherUser = User::factory()->create(['role' => 'ownerAdmin']);
         $service->initialize($otherUser);
 
-        $this->assertSame(3, DocumentTemplate::where('user_id', $user->id)->count());
-        $this->assertSame(3, DocumentTemplate::where('user_id', $otherUser->id)->count());
+        $this->assertSame(4, DocumentTemplate::where('user_id', $user->id)->count());
+        $this->assertSame(4, DocumentTemplate::where('user_id', $otherUser->id)->count());
         $this->assertSame('<p>My invoice</p>', $template->fresh()->html_template);
         $this->assertSame('inactive', $template->fresh()->status);
         $this->assertSame(10, FeeType::count());
         $this->assertDatabaseHas('fee_types', ['name' => 'Monthly Rental', 'is_active' => false]);
         $this->assertNotSame($template->id, DocumentTemplate::where('user_id', $otherUser->id)->where('category', 'invoice')->value('id'));
+    }
+
+    public function test_existing_accounts_get_an_editable_standard_statement_once(): void
+    {
+        $agent = User::factory()->create(['role' => 'agentAdmin']);
+        $owner = User::factory()->create(['role' => 'ownerAdmin']);
+        $tenant = User::factory()->create(['role' => 'tenant']);
+        $migration = require database_path('migrations/2026_12_24_000001_add_standard_statement_templates.php');
+        $migration->up();
+        $statement = DocumentTemplate::where('user_id', $agent->id)->where('category', 'statement')->sole();
+        $statement->update(['html_template' => '<p>Mine</p>', 'status' => 'inactive']);
+        $migration->up();
+
+        $this->assertSame(['<p>Mine</p>', 'inactive', 'Standard Statement'], [$statement->fresh()->html_template, $statement->fresh()->status, $statement->title]);
+        $this->assertSame([1, 1, 0], array_map(fn ($user) => DocumentTemplate::where('user_id', $user->id)->count(), [$agent, $owner, $tenant]));
+        $this->assertStringContainsString('dynamic-statement-tbody', DocumentTemplate::where('user_id', $owner->id)->value('html_template'));
     }
 
     public function test_registration_preserves_existing_account_permission_restrictions(): void

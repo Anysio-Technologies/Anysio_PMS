@@ -234,7 +234,7 @@ class InvoiceStatementService
     /**
      * Who the statement is for: the place and the people billed on it. Contact details only when it is one person.
      *
-     * @return array{place: string, name: string, phone: ?string, email: ?string, address: ?string, wallet: ?int, issuer: ?User}
+     * @return array{place: string, name: string, phone: ?string, email: ?string, address: ?string, wallet: ?int, issuer: ?User, parties: array<string, ?string>}
      */
     public function account(Builder $invoices, Property|Unit|Room|null $place, ?Lease $lease = null): array
     {
@@ -260,11 +260,25 @@ class InvoiceStatementService
             'phone' => $contact['phone'] ?? null, 'email' => $contact['email'] ?? null, 'address' => $contact['address'] ?? null,
             'wallet' => $person ? max(0, (int) Wallet::where('user_id', $person->id)->value('balance')) : null,
             'issuer' => $place ? $this->managers->letterheadIssuer((new Lease)->setRelation('leasable', $place)) : null,
+            'parties' => $this->partyVariables('owner', $owners->isEmpty() && $place ? collect([$this->ownerBilling->payerFor($place)])->filter() : $owners)
+                + $this->partyVariables('tenant', $tenants->pluck('user')->filter()->unique('id'), $tenants->first()?->phone),
+        ];
+    }
+
+    /** The owner or tenant details other documents print too. Contact details only when it is one person. */
+    private function partyVariables(string $party, Collection $people, ?string $phone = null): array
+    {
+        $person = $people->count() === 1 ? $people->first() : null;
+
+        return [
+            "{$party}_name" => $people->pluck('name')->implode(', '),
+            "{$party}_phone" => $person ? ($person->phone ?? $phone) : null,
+            "{$party}_email" => $person?->email,
         ];
     }
 
     /**
-     * Statement templates the viewer can print with, their own account's first. The standard layout is always there.
+     * Statement templates the viewer can print with, their own account's first.
      *
      * @return Collection<int, DocumentTemplate>
      */
@@ -285,32 +299,33 @@ class InvoiceStatementService
         $issuer = $account['issuer'] ?? get_effective_user();
         $templates = $this->templates($issuer);
         $chosen = $templateId === null ? $templates->first() : $templates->firstWhere('id', $templateId);
-        $isStandard = !$chosen && ($templateId === null || $templateId === self::STANDARD_TEMPLATE);
+        // The built-in layout only steps in when the account has no active statement template.
+        $isStandard = $templates->isEmpty() && in_array($templateId, [null, self::STANDARD_TEMPLATE], true);
         abort_unless($chosen || $isStandard, 404, 'This template is no longer active. Choose another one.');
 
         $date = fn (?Carbon $day) => $day?->format('d/m/Y');
         $first = $statement['from'] ?? $statement['rows']->first()['date'] ?? $statement['to'];
 
         return [
-            'templates' => $templates->map(fn ($template) => ['value' => $template->id, 'label' => $template->title])
-                ->push(['value' => self::STANDARD_TEMPLATE, 'label' => 'Standard Statement'])->all(),
+            'templates' => $isStandard ? [['value' => self::STANDARD_TEMPLATE, 'label' => 'Standard Statement']]
+                : $templates->map(fn ($template) => ['value' => $template->id, 'label' => $template->title])->all(),
             'template' => $chosen?->id ?? self::STANDARD_TEMPLATE,
             'html' => $chosen?->html_template ?? file_get_contents(resource_path('document-templates/defaults/statement.html')),
             'variables' => [
                 'statement_date' => $date(today()),
                 'statement_from' => $date($first),
                 'statement_to' => $date($statement['to']),
-                'property_unit_details' => $account['place'] ?: '-',
-                'account_name' => $account['name'] ?: '-',
-                'account_phone' => $account['phone'] ?: '-',
-                'account_email' => $account['email'] ?: '-',
-                'account_address' => $account['address'] ?: '-',
+                'property_unit_details' => $account['place'],
+                'account_name' => $account['name'],
+                'account_phone' => $account['phone'],
+                'account_email' => $account['email'],
+                'account_address' => $account['address'],
                 'balance_brought_forward' => Money::amount($statement['opening']),
                 'total_debit' => Money::amount($statement['debits']),
                 'total_credit' => Money::amount($statement['credits']),
                 'balance_due' => Money::amount($statement['closing']),
                 'wallet_balance' => Money::amount($account['wallet'] ?? 0),
-            ] + $this->invoices->letterheadFor($issuer),
+            ] + $account['parties'] + $this->invoices->letterheadFor($issuer),
             'items' => [
                 'opening' => ['date' => $date($first), 'balance' => Money::amount($statement['opening'])],
                 'rows' => $statement['rows']->map(fn ($row) => [
