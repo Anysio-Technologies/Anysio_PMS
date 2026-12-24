@@ -54,7 +54,16 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/statement-template-before.png
 - **After picture:** images/update-8/statement-template-after.png
 
-### 6. Change the format of an invoice you already created
+### 6. Void an invoice with a wrong payment
+- **Category:** Invoice
+- **Type:** Fixed
+- **Page or module:** Void Invoice
+- **Show to:** Management User
+- **Details:** When a payment was recorded wrongly, voiding the invoice put the full recorded amount in the wallet, even if less was really paid. The **Void Invoice** box now has a **Wrong payment received** tick box. Tick it and enter the **Actual Amount Received**, and only that amount goes to the wallet. The wallet history shows a **Wallet Correction** line with both amounts. If the extra money was already used from the wallet, the invoice is not voided and a message tells you what to do.
+- **Before picture:** images/update-8/void-wrong-payment-before.png
+- **After picture:** images/update-8/void-wrong-payment-after.png
+
+### 7. Change the format of an invoice you already created
 - **Category:** Invoice
 - **Type:** New
 - **Page or module:** Invoice preview (Invoices, leases, tenants, owners, properties and Maintenance)
@@ -63,7 +72,7 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/change-invoice-format-before.png
 - **After picture:** images/update-8/change-invoice-format-after.png
 
-### 7. Reminders after sign-in, one at a time
+### 8. Reminders after sign-in, one at a time
 - **Category:** General
 - **Type:** Design change
 - **Page or module:** All pages after signing in
@@ -72,7 +81,7 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/sign-in-reminders-before.png
 - **After picture:** images/update-8/sign-in-reminders-after.png
 
-### 8. Trial Balance to check the money of each day
+### 9. Trial Balance to check the money of each day
 - **Category:** Payment & Wallet
 - **Type:** New
 - **Page or module:** Billing, Trial Balance
@@ -81,7 +90,7 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/trial-balance-before.png
 - **After picture:** images/update-8/trial-balance-after.png
 
-### 7. Check the maintenance of any management user
+### 10. Check the maintenance of any management user
 - **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance

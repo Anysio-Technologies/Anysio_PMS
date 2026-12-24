@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\{Invoice, Lease, FeeType, User, DocumentTemplate, Tenants, Wallet, LeaseCharge, Property, Unit, Room};
+use App\Models\{Invoice, Lease, FeeType, User, DocumentTemplate, Tenants, Wallet, WalletTransaction, Transaction, LeaseCharge, Property, Unit, Room};
 use Carbon\Carbon;
 use Illuminate\Support\Facades\{DB, Log, Auth};
 use Illuminate\Support\HtmlString;
@@ -272,11 +272,35 @@ class InvoiceService
     }
 
     /**
-     * Soft-cancel an invoice while preserving the audit trail.
+     * Money staff recorded as received for this invoice, in cents: what was applied to it plus any excess
+     * that went to the wallet. Money paid from the wallet is left out, because it was already there.
      */
-    public function voidInvoice(Invoice $invoice, string $reason): void
+    public function recordedReceivedCents(Invoice $invoice): int
     {
-        DB::transaction(function () use ($invoice, $reason) {
+        $userId = $invoice->payerUserId();
+        if ($invoice->isVoid() || $invoice->amount_paid <= 0 || !$userId) return 0;
+
+        // Older wallet rows point to the receipt instead of the invoice.
+        $references = Transaction::withTrashed()->where('invoice_id', $invoice->id)->pluck('id')->push($invoice->id);
+        $movements = WalletTransaction::whereIn('reference_id', $references)
+            ->whereIn('wallet_id', Wallet::where('user_id', $userId)->select('id'))
+            ->whereIn('type', ['overpayment_credit', 'invoice_payment'])
+            ->selectRaw('type, SUM(amount) as total')->groupBy('type')->pluck('total', 'type');
+        // Wallet money used on this invoice can also have covered its late penalty, which is a separate invoice.
+        $fromWallet = min((int) $invoice->amount_paid, -(int) ($movements['invoice_payment'] ?? 0));
+
+        return (int) $invoice->amount_paid - $fromWallet + (int) ($movements['overpayment_credit'] ?? 0);
+    }
+
+    /**
+     * Soft-cancel an invoice while preserving the audit trail.
+     *
+     * @param int|null $receivedCents What was really received, when the payment was recorded wrongly. Only this
+     *                                much of the recorded payment stays in the wallet. Null: the payment was right.
+     */
+    public function voidInvoice(Invoice $invoice, string $reason, ?int $receivedCents = null): void
+    {
+        DB::transaction(function () use ($invoice, $reason, $receivedCents) {
             $refundService = app(RefundService::class);
             $refunds = $refundService->assertInvoiceVoidAllowed($invoice);
             $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
@@ -286,6 +310,8 @@ class InvoiceService
             if (trim($reason) === '') {
                 throw \Illuminate\Validation\ValidationException::withMessages(['reason' => 'Enter a reason for voiding the invoice.']);
             }
+            $neverReceivedCents = $receivedCents === null ? 0 : $this->neverReceivedCents($invoice, $receivedCents);
+
             // 1. If the invoice was paid or partial, refund the actual amount paid into the user's wallet
             $amountPaid = $invoice->amount_paid ?? 0;
             $amountInCents = (int) round($amountPaid); // Ensure you are working with cents consistently
@@ -298,6 +324,10 @@ class InvoiceService
                     $this->walletService->credit($userId, $amountInCents, 'refund', $invoice->id,
                         "Refund from voided invoice #{$invoice->invoice_no}: {$reason}");
                 }
+            }
+
+            if ($neverReceivedCents > 0) {
+                $this->takeBackNeverReceived($invoice, $neverReceivedCents, $receivedCents);
             }
 
             // A credit invoice put money into the wallet, so voiding takes it back out.
@@ -321,6 +351,39 @@ class InvoiceService
             ]);
             foreach ($refunds as $refund) $refundService->refreshSettlement($refund);
         }, 3);
+    }
+
+    /** The part of the recorded payment that was never received. */
+    private function neverReceivedCents(Invoice $invoice, int $receivedCents): int
+    {
+        $recordedCents = $this->recordedReceivedCents($invoice);
+        $message = match (true) {
+            $recordedCents <= 0 => 'This invoice has no recorded payment to correct. Untick Wrong payment received and try again.',
+            $receivedCents < 0 => 'The actual amount received cannot be below zero.',
+            $receivedCents >= $recordedCents => 'The actual amount received must be less than the '.Money::rm($recordedCents)
+                .' recorded. If the recorded payment is right, untick Wrong payment received.',
+            default => null,
+        };
+        if ($message) throw \Illuminate\Validation\ValidationException::withMessages(['received_amount' => $message]);
+
+        return $recordedCents - $receivedCents;
+    }
+
+    /** Runs after the recorded payment is back in the wallet, so only money really received stays there. */
+    private function takeBackNeverReceived(Invoice $invoice, int $amountCents, int $receivedCents): void
+    {
+        $userId = $invoice->payerUserId();
+        $balanceCents = (int) Wallet::where('user_id', $userId)->lockForUpdate()->value('balance');
+        if ($balanceCents < $amountCents) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['received_amount' => Money::rm($amountCents - $balanceCents)
+                .' of the money that was never received has already been used from the wallet, so this invoice cannot be voided yet.'
+                .' Check the wallet history to see which invoice it paid, void that invoice first, then try again.']);
+        }
+        // The money was never received, so it comes off the account it was recorded in.
+        $method = $invoice->transactions()->whereRaw("LOWER(payment_method) <> 'wallet'")->latest()->value('payment_method');
+        $this->walletService->debit($userId, $amountCents, 'wallet_correction', $invoice->id,
+            'Wrong payment on voided invoice '.$invoice->invoice_no.': '.Money::rm($receivedCents + $amountCents)
+                .' recorded, '.Money::rm($receivedCents).' really received', payment: ['payment_method' => $method]);
     }
 
     /**

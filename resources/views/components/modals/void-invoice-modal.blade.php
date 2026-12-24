@@ -7,6 +7,8 @@
             'invoiceNumber' => $failedVoidModal['invoice_number'],
             'leaseId' => $failedVoidModal['lease_id'],
             'reason' => old('reason', ''),
+            'wrongPayment' => (bool) old('wrong_payment'),
+            'receivedAmount' => (string) old('received_amount', ''),
         ] : null;
 @endphp
 <x-modals.confirmation-modal id="void-modal" title="Void Invoice" maxWidth="sm:max-w-lg">
@@ -17,6 +19,8 @@
             invoiceNumber = $event.detail.invoiceNumber;
             leaseId = $event.detail.leaseId || '';
             reason = $event.detail.reason || '';
+            $dispatch('check-void-payment', { url: actionUrl.replace(/\/void$/, '/recorded-payment'),
+                wrongPayment: $event.detail.wrongPayment, receivedAmount: $event.detail.receivedAmount });
         ">
             <!-- Optional: Display invoice number in the modal content -->
             <x-form.form :action="''" x-bind:action="actionUrl" method="POST" loading="loading">
@@ -40,6 +44,8 @@
                         <textarea @keydown.enter.stop="if ($event.ctrlKey &amp;&amp; !$event.isComposing &amp;&amp; $event.keyCode !== 229) { $event.preventDefault(); if (!loading) $el.form.requestSubmit(); }" name="reason" x-model="reason" rows="3" required
                             class="w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm"></textarea>
                     </div>
+
+                    <x-invoices.wrong-payment-fields event="check-void-payment" />
                 </div>
 
                 <div class="px-6 py-4 bg-gray-50/50 border-t border-gray-100 flex justify-end space-x-3">

@@ -185,6 +185,22 @@ class TrialBalanceTest extends TestCase
         $this->assertSame('Typed wrong', $checks['Invoices voided on this day']['rows'][0]['detail']);
     }
 
+    public function test_a_wrong_payment_corrected_on_void_leaves_only_the_real_money(): void
+    {
+        $invoice = $this->invoice('wrong', ['rent' => 1700]);
+        $this->pay('wrong', 288);
+        Carbon::setTestNow('2026-12-22 10:00:00');
+        Model::withoutEvents(fn () => app(InvoiceService::class)->voidInvoice($invoice->fresh(), 'Typed wrong', 1700));
+
+        $this->assertSame(28800, $this->report()['summary']['cash_in']); // the day itself keeps its history
+        $report = $this->report('2026-12-22');
+        $figures = $this->figures($report);
+        $this->assertSame(1700, $figures[LedgerLines::CASH][3]);
+        $this->assertSame(-1700, $figures[LedgerLines::WALLET][3]);
+        $this->assertArrayNotHasKey(LedgerLines::DIFFERENCE, $figures);
+        $this->assertSame(0, $report['accounts'][LedgerLines::RECEIVABLE_TENANTS]['closing']);
+    }
+
     public function test_checkout_refund_gives_back_the_deposit_and_keeps_the_deductions(): void
     {
         $this->invoice('deposit-bill', ['deposit' => 50000]);

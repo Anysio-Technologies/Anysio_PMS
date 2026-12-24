@@ -259,6 +259,17 @@ class InvoiceController extends Controller
                     'issued_by_phone' => $transaction->approver?->phone ?? $transaction->approver?->phone_number ?? 'N/A']]]);
     }
 
+    /** Tells the Void Invoice box how much was recorded as received, so staff can correct a wrong payment. */
+    public function recordedPayment(Invoice $invoice)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('invoice.void')) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->assertInvoiceVisible($invoice);
+
+        return response()->json(['recorded_cents' => $this->invoiceService->recordedReceivedCents($invoice)]);
+    }
+
     public function void(VoidInvoiceRequest $request, Invoice $invoice)
     {
         if (Gate::denies('super-admin') && Gate::denies('invoice.void')) {
@@ -266,13 +277,14 @@ class InvoiceController extends Controller
             return redirect()->back()->withInput()->with('error', 'You have no permission.');
         }
 
-        //Gate::authorize('owner-admin', $invoice->lease);
+        $this->assertInvoiceVisible($invoice);
+
         if ($invoice->settlement_refund_id && Gate::denies('super-admin') && Gate::denies('leases.create refund adjustment')) {
             $request->rememberModal($invoice);
             return back()->withInput()->with('error', 'You have no permission to change a post-refund adjustment.');
         }
         try {
-            $this->invoiceService->voidInvoice($invoice, $request->validated('reason'));
+            $this->invoiceService->voidInvoice($invoice, $request->validated('reason'), $request->receivedCents());
         } catch (\Illuminate\Validation\ValidationException $e) {
             $request->rememberModal($invoice);
             return $this->actionError($request, $e);

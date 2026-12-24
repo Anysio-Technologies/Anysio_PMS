@@ -48,14 +48,15 @@ class CheckoutChargeService
     /**
      * Voids an invoice listed in the Check Out window (unpaid invoice, maintenance job or deduction);
      * anything already paid on it goes back to the tenant's wallet and the refund drops it.
+     * $receivedCents corrects a wrongly recorded payment, see InvoiceService::voidInvoice.
      */
-    public function remove(Lease $lease, Invoice $invoice, string $reason): void
+    public function remove(Lease $lease, Invoice $invoice, string $reason, ?int $receivedCents = null): void
     {
         if ((string) $invoice->lease_id !== (string) $lease->id) {
             abort(404);
         }
         $this->refunds->assertCheckoutOpen($lease, self::WHAT, self::AFTER_CHECKOUT);
-        $this->invoices->voidInvoice($invoice, trim($reason));
+        $this->invoices->voidInvoice($invoice, trim($reason), $receivedCents);
     }
 
     /** Deduction invoices on this lease for the Check Out window, newest first. */
