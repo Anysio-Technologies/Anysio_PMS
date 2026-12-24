@@ -148,4 +148,76 @@ class MaintenanceInvoiceTemplateTest extends TestCase
             'maintenance_ids' => [$job->id], 'invoice_remarks' => str_repeat('a', 256)])->assertSessionHasErrors('invoice_remarks');
         $this->assertNull($job->fresh()->invoice);
     }
+
+    public function test_an_existing_invoice_can_change_format_without_changing_its_data(): void
+    {
+        $normal = $this->template($this->agent, 'invoice');
+        $system = $this->template(null, 'invoice');
+        $foreign = $this->template($this->other, 'invoice');
+        $invoice = $this->invoice([$this->job(2, 5000)]);
+        $this->assertSame($normal->id, $invoice->document_template_id);
+        $maintenance = $this->template($this->agent, 'maintenance_invoice');
+
+        $url = route('admin.invoices.document-data', $invoice);
+        $format = $this->getJson($url)->assertOk()->json('format');
+        $this->assertSame($normal->id, $format['options'][0]['value'], 'The format in use comes first.');
+        $this->assertEqualsCanonicalizing([$normal->id, $system->id, $maintenance->id], array_column($format['options'], 'value'));
+
+        // Looking at another format saves nothing.
+        $preview = $this->getJson($url.'?format='.$maintenance->id)->assertOk()->json();
+        $this->assertSame('<p>maintenance_invoice</p>', $preview['content']);
+        $this->assertSame('61-1-8', $preview['variables']['unit_number']);
+        $this->assertSame([$normal->id, $maintenance->id], [$preview['format']['saved'], $preview['format']['selected']]);
+        $this->assertSame($normal->id, $invoice->fresh()->document_template_id);
+
+        $before = \Illuminate\Support\Arr::except($invoice->fresh()->getAttributes(), ['document_template_id', 'updated_at']);
+        $items = $invoice->items()->get()->toArray();
+        $this->patchJson(route('admin.invoices.format', $invoice), ['format' => $maintenance->id])->assertOk();
+        $this->assertSame($maintenance->id, $invoice->fresh()->document_template_id);
+        $this->assertSame($before, \Illuminate\Support\Arr::except($invoice->fresh()->getAttributes(), ['document_template_id', 'updated_at']));
+        $this->assertSame($items, $invoice->items()->get()->toArray());
+
+        $this->patchJson(route('admin.invoices.format', $invoice), ['format' => $foreign->id])->assertStatus(422);
+        $this->getJson($url.'?format='.$foreign->id)->assertStatus(422);
+        $this->assertSame($maintenance->id, $invoice->fresh()->document_template_id);
+    }
+
+    public function test_formats_offer_the_newest_version_and_maintenance_only_for_maintenance(): void
+    {
+        $first = $this->template($this->agent, 'invoice');
+        $invoice = $this->invoice([$this->job(1, 5000)]);
+        $second = DocumentTemplate::withoutEvents(fn () => DocumentTemplate::create(['parent_id' => $first->id, 'user_id' => $this->agent->id, 'category' => 'invoice',
+            'title' => 'invoice', 'version' => '1.1.0', 'details' => '', 'html_template' => '<p>2</p>', 'status' => 'inactive']));
+        $third = DocumentTemplate::withoutEvents(fn () => DocumentTemplate::create(['parent_id' => $first->id, 'user_id' => $this->agent->id, 'category' => 'invoice',
+            'title' => 'invoice', 'version' => '1.2.0', 'details' => '', 'html_template' => '<p>3</p>', 'status' => 'active']));
+        $maintenance = $this->template($this->agent, 'maintenance_invoice');
+        $formats = app(\App\Services\InvoiceFormatService::class);
+
+        $values = array_column($formats->options($invoice->fresh()), 'value');
+        $this->assertEqualsCanonicalizing([$first->id, $third->id, $maintenance->id], $values);
+        $this->assertNotContains($second->id, $values);
+
+        $rent = Invoice::withoutEvents(fn () => Invoice::forceCreate(['id' => (string) Str::ulid(), 'invoice_no' => 'INV-RENT', 'type' => 'rent', 'context' => 'lease',
+            'lease_id' => $this->lease->id, 'document_template_id' => $first->id, 'total_amount' => 1000, 'amount_paid' => 0, 'amount_balance' => 1000, 'status' => 'unpaid', 'period' => today(), 'due_date' => today()]));
+        $this->assertEqualsCanonicalizing([$first->id, $third->id], array_column($formats->options($rent), 'value'));
+        $package = new Invoice(['type' => 'subscription', 'context' => 'subscription', 'document_template_id' => $first->id]);
+        $this->assertSame([], $formats->options($package));
+    }
+
+    public function test_changing_the_format_needs_permission_and_the_accounts_own_invoice(): void
+    {
+        $normal = $this->template($this->agent, 'invoice');
+        $invoice = $this->invoice([$this->job(1, 5000)]);
+        $maintenance = $this->template($this->agent, 'maintenance_invoice');
+        $change = route('admin.invoices.format', $invoice);
+
+        $this->actingAs($this->other)->patchJson($change, ['format' => $maintenance->id])->assertForbidden();
+
+        User::withoutEvents(fn () => $this->agent->forceFill(['account_permissions' => array_values(array_diff(AccountPermissionService::names(), ['document template.set active document']))])->save());
+        app()->forgetInstance(\App\Services\AccountPermissionService::class);
+        $this->actingAs($this->agent->fresh())->patchJson($change, ['format' => $maintenance->id])->assertForbidden()->assertJson(['message' => 'You have no permission.']);
+        $url = route('admin.invoices.document-data', $invoice);
+        $this->getJson($url.'?format='.$maintenance->id)->assertOk()->assertJson(['format' => null, 'content' => '<p>invoice</p>']);
+        $this->assertSame($normal->id, $invoice->fresh()->document_template_id);
+    }
 }
