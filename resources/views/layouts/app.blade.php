@@ -180,16 +180,15 @@
         // Invoice & Receipt
         // =========================================================
 
-        window.openDocumentPreview = function(
+        // Fills a template with the details and items of one invoice or receipt.
+        // Used by the preview and by Print All Invoices, so both always look the same.
+        window.fillDocumentTemplate = function(
             type,
             content,
             baseVariables,
             items,
-            title,
             extra = {}
         ) {
-
-            if (!content) return;
 
 
             // -----------------------------------------------------
@@ -208,11 +207,6 @@
                 );
 
             }
-
-
-            console.log('[Receipt Debug] baseVariables:', baseVariables);
-            console.log('[Receipt Debug] receiptVariables:', extra.receiptVariables);
-            console.log('[Receipt Debug] finalVariables:', finalVariables);
 
             // -----------------------------------------------------
             // Receipt 专属变量
@@ -524,7 +518,23 @@
             // 6. 变量替换
             // -----------------------------------------------------
 
-            content = window.replaceDocumentTemplateVariables(content, finalVariables);
+            return window.replaceDocumentTemplateVariables(content, finalVariables);
+
+        };
+
+
+        window.openDocumentPreview = function(
+            type,
+            content,
+            baseVariables,
+            items,
+            title,
+            extra = {}
+        ) {
+
+            if (!content) return;
+
+            content = window.fillDocumentTemplate(type, content, baseVariables, items, extra);
 
             // =====================================================
             // 7. 根据类型打开对应 Modal

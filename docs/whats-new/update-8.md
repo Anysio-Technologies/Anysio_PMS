@@ -3,7 +3,7 @@
 Changes made after Update 7. Not on the server yet.
 
 **Title:** Unit statement, Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
-**Summary:** The invoice statement now shows the account of each unit with a running balance, and you can print it with your own template. A new Trial Balance page shows the money of each day, account by account, so you can check it. Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard. Reminders after sign-in open one at a time and wait in the new Reminders button.
+**Summary:** You can now download all the invoices of a period as PDF files in one zip. The invoice statement now shows the account of each unit with a running balance, and you can print it with your own template. A new Trial Balance page shows the money of each day, account by account, so you can check it. Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard. Reminders after sign-in open one at a time and wait in the new Reminders button.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -81,7 +81,7 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/trial-balance-before.png
 - **After picture:** images/update-8/trial-balance-after.png
 
-### 7. Check the maintenance of any management user
+### 9. Check the maintenance of any management user
 - **Category:** Maintenance
 - **Type:** New
 - **Page or module:** Maintenance
@@ -89,3 +89,12 @@ Changes made after Update 7. Not on the server yet.
 - **Details:** The Maintenance page has a new **Select Management User** box. Choose an agent or owner admin to see their maintenance jobs, search them, open **Maintenance Details** and see their **Maintenance History**. Another account's jobs are view only: creating, assigning, completing and invoicing stay with that account. Choose **My own account** to go back.
 - **Before picture:** images/update-8/maintenance-management-user-before.png
 - **After picture:** images/update-8/maintenance-management-user-after.png
+
+### 10. Print all invoices in one download
+- **Category:** Invoice
+- **Type:** New
+- **Page or module:** Invoices, Print All Invoices
+- **Show to:** Management User
+- **Details:** The Invoices page has a new **Print All Invoices** button. Choose the invoice dates and check the list. Click **X** beside an invoice you do not want to print, or **Put back** if you change your mind. **Download Zip** then saves one zip file with a PDF for each invoice, in the invoice's own format. Voided invoices are not included. You need the **view invoice** and **print** switches in your role.
+- **Before picture:** images/update-8/print-all-invoices-before.png
+- **After picture:** images/update-8/print-all-invoices-after.png

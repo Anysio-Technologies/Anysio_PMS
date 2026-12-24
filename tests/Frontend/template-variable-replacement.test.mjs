@@ -34,7 +34,7 @@ test('lease invoice preview returns to the loading modal with its request ID', (
 
 test('lease invoice and receipt previews populate dynamic items before opening once', () => {
     const source = readFileSync('resources/views/layouts/app.blade.php', 'utf8');
-    const start = source.indexOf('window.openDocumentPreview = function(');
+    const start = source.indexOf('window.fillDocumentTemplate = function(');
     const end = source.indexOf('</script>', start);
     for (const type of ['invoice', 'receipt']) {
         const events = [];

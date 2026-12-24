@@ -56,6 +56,21 @@ Only the format changes. The invoice number, amounts, items, dates, status and r
 - If you see only one format, create another template first. See [Manage document templates](handbook:staff/manage-agreement-templates).
 - You need the **view invoice** and **set active document** switches in your role.
 
+## Print all invoices
+
+Download the invoices of a period in one zip file, with one PDF for each invoice.
+
+1. Click **Print All Invoices** at the top of the page.
+2. Choose **Invoice Date From** and **Invoice Date To**. It starts with this month.
+3. Check the list. Click an invoice number to see the invoice. Click **X** beside an invoice you do not want to print. **Put back** returns every invoice you removed.
+4. Click **Download Zip**. Keep the page open until the file is saved. **Stop** ends it without saving a file.
+
+- Each PDF uses the invoice's own format, the same as when you open the invoice. To print one in another format, change it first. See **Change the format of an invoice** above.
+- Removing an invoice here only leaves it out of this download. The invoice itself does not change.
+- Voided invoices are not listed. One download holds up to 1,000 invoices. For more, choose a shorter period.
+- If an invoice could not be added, a message tells you its number.
+- You need the **view invoice** switch, and the **print** switch of **document template**, in your role.
+
 ## View the statement
 
 Click **View Statement** at the top. The **Invoice Statement** window lists every charge and payment, oldest first, with **Debit**, **Credit** and the running **Balance**.
