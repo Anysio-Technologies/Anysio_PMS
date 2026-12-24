@@ -1,136 +1,119 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { invoiceStatement } from '../../resources/js/invoice-statement.js';
+import { invoiceStatement, statementTemplatePicker } from '../../resources/js/invoice-statement.js';
+import { sampleStatement, statementRows } from '../../resources/js/statement-rows.js';
 
 const endpoint = 'http://localhost/admin/invoices/statement';
-const setup = () => {
-    globalThis.window ??= { location: { origin: 'http://localhost', href: 'http://localhost/admin/invoices?statement_kind=payment' } };
-    const state = invoiceStatement(endpoint);
+const ok = data => ({ ok: true, json: async () => data });
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+const setup = (hasPlaces = true) => {
+    globalThis.window = { location: { origin: 'http://localhost' } };
+    globalThis.document = { activeElement: null };
+    const state = invoiceStatement(endpoint, `${endpoint}/document`, hasPlaces);
     state.$nextTick = callback => callback();
-    state.$refs = { content: { innerHTML: '', contains: () => true } };
+    state.events = [];
+    state.$dispatch = (name, detail) => state.events.push([name, detail]);
     return state;
 };
 
-test('opening discards stale statement filters and pagination without a form', () => {
-    globalThis.document = { activeElement: null };
-    const state = setup();
-    const filtered = invoiceStatement(endpoint + '?statement_kind=payment&statement_page=3&statement_from=2026-01-01');
-    Object.assign(filtered, { $refs: state.$refs, $nextTick: state.$nextTick });
-    let loaded;
-    filtered.load = url => { loaded = url; };
-    filtered.openStatement();
-    assert.equal(loaded, endpoint);
-    filtered.clearFilters(null);
-});
-
-test('loads lazily, renders results and refreshes on reopening', async () => {
-    let calls = 0, focused = false;
-    globalThis.document = { activeElement: { focus: () => { focused = true; } } };
-    globalThis.fetch = async () => ({ ok: true, json: async () => ({ html: `result ${++calls}` }) });
-    const state = setup();
-    assert.equal(calls, 0);
+const opened = async (hasPlaces = true) => {
+    const state = setup(hasPlaces);
+    globalThis.fetch = async () => ok({ html: 'all', from: '2026-01-01', to: '2026-12-23', places: [{ value: 'unit:u1', label: 'Unit 1' }] });
     state.openStatement();
-    assert.equal(state.statementLoading, true);
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(state.$refs.content.innerHTML, 'result 1');
+    await settle();
+    return state;
+};
+
+test('opening loads the usual period and the places, and closing returns the focus', async () => {
+    const state = setup();
+    let url, focused = false;
+    globalThis.document.activeElement = { focus: () => { focused = true; } };
+    globalThis.fetch = async requested => { url = requested; return ok({ html: 'all', from: '2026-01-01', to: '2026-12-23', places: [{ value: 'unit:u1', label: 'Unit 1' }] }); };
+    state.openStatement();
+    await settle();
+    assert.equal(url, `${endpoint}?statement_places=1`);
+    assert.deepEqual([state.html, state.filters.from, state.filters.to, state.places.length], ['all', '2026-01-01', '2026-12-23', 1]);
     state.closeStatement();
     assert.equal(focused, true);
-    state.openStatement();
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(state.$refs.content.innerHTML, 'result 2');
+    assert.equal(state.html, '');
 });
 
-test('closing or replacing requests prevents stale response rendering', async () => {
+test('choosing a unit loads it once and allows printing', async () => {
+    const state = await opened();
+    const urls = [];
+    globalThis.fetch = async url => { urls.push(url); return ok({ html: 'unit', from: '2026-01-01', to: '2026-12-23' }); };
+    state.applyFilters();
+    assert.equal(urls.length, 0);
+    assert.equal(state.canPrint, false);
+    state.filters.place = 'unit:u1';
+    await state.applyFilters();
+    state.applyFilters();
+    assert.deepEqual(urls, [`${endpoint}?statement_from=2026-01-01&statement_to=2026-12-23&statement_place=unit%3Au1&statement_payer=`]);
+    assert.equal(state.html, 'unit');
+    assert.equal(state.canPrint, true);
+    assert.equal((await opened(false)).canPrint, true);
+});
+
+test('an older answer never replaces a newer one', async () => {
+    const state = await opened();
     const pending = [];
     globalThis.fetch = () => new Promise(resolve => pending.push(resolve));
-    const state = setup();
-    const old = state.load(endpoint);
-    state.closeStatement();
-    const current = state.load(endpoint + '?statement_page=2');
-    pending[1]({ ok: true, json: async () => ({ html: 'page two' }) });
+    const old = state.load(`${endpoint}?statement_page=1`);
+    const current = state.load(`${endpoint}?statement_page=2`);
+    pending[1](ok({ html: 'page two' }));
     await current;
-    pending[0]({ ok: true, json: async () => ({ html: 'stale' }) });
+    pending[0](ok({ html: 'stale' }));
     await old;
-    assert.equal(state.$refs.content.innerHTML, 'page two');
+    assert.equal(state.html, 'page two');
     assert.equal(state.statementLoading, false);
 });
 
-test('pagination keeps rows while pending, deduplicates requests and preserves rows on failure', async () => {
-    const pending = [];
-    globalThis.fetch = (url, options) => new Promise(resolve => pending.push({ resolve, signal: options.signal }));
-    const state = setup();
-    state.$refs.content.innerHTML = 'page one';
-    const url = endpoint + '?statement_page=2';
-    const next = state.load(url);
-    await state.load(url);
-    assert.equal(pending.length, 1);
-    assert.equal(state.$refs.content.innerHTML, 'page one');
-    pending[0].resolve({ ok: false, status: 500, json: async () => ({}) });
-    await next;
-    assert.equal(state.$refs.content.innerHTML, 'page one');
+test('failures keep the rows and say what to fix', async () => {
+    const state = await opened();
+    globalThis.fetch = async () => ({ ok: false, status: 422, json: async () => ({ message: 'x', errors: { statement_to: ['The From date must be on or before the To date.'] } }) });
+    await state.load(endpoint);
+    assert.equal(state.error, 'The From date must be on or before the To date.');
+    assert.equal(state.html, 'all');
+    globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ message: 'SQL error' }) });
+    await state.load(`${endpoint}?statement_page=2`);
     assert.match(state.error, /Unable to load/);
-    const retry = state.load(state.lastUrl);
-    pending[1].resolve({ ok: true, json: async () => ({ html: 'page two' }) });
-    await retry;
-    assert.equal(state.$refs.content.innerHTML, 'page two');
+    assert.equal(state.canPrint, false);
 });
 
-test('switching leases and reopening cannot display old rows or accept a cancelled response', async () => {
-    const pending = [];
-    globalThis.document = { activeElement: null };
-    globalThis.fetch = (url, options) => new Promise(resolve => pending.push({ url, resolve, signal: options.signal }));
-    const first = setup();
-    first.$refs.content.innerHTML = 'previous lease';
-    first.openStatement();
-    assert.equal(first.$refs.content.innerHTML, '');
-    first.closeStatement();
-    assert.equal(pending[0].signal.aborted, true);
-    const second = invoiceStatement('http://localhost/admin/leases/second/statement');
-    Object.assign(second, { $refs: first.$refs, $nextTick: first.$nextTick });
-    second.openStatement();
-    assert.equal(second.$refs.content.innerHTML, '');
-    pending[1].resolve({ ok: true, json: async () => ({ html: 'second lease' }) });
-    await new Promise(resolve => setImmediate(resolve));
-    pending[0].resolve({ ok: true, json: async () => ({ html: 'stale first lease' }) });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(second.$refs.content.innerHTML, 'second lease');
-    assert.equal(pending[1].url, 'http://localhost/admin/leases/second/statement');
-    second.closeStatement();
-    assert.equal(second.$refs.content.innerHTML, '');
-    second.openStatement();
-    assert.equal(second.$refs.content.innerHTML, '');
-    pending[2].resolve({ ok: true, json: async () => ({ html: 'fresh second lease' }) });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(second.$refs.content.innerHTML, 'fresh second lease');
-});
-
-test('validation and network failures are recoverable inside the modal', async () => {
+test('page links stay in the window and other links are left alone', () => {
     const state = setup();
-    globalThis.fetch = async () => ({ ok: false, status: 422, json: async () => ({ errors: { statement_from: ['Invalid date'] } }) });
-    await state.load(endpoint);
-    assert.equal(state.error, 'Invalid date');
-    globalThis.fetch = async () => { throw new Error('Network unavailable'); };
-    await state.load(endpoint);
-    assert.equal(state.statementLoading, false);
-    assert.equal(state.error, 'Network unavailable');
-    globalThis.fetch = async () => ({ ok: true, json: async () => ({ html: 'No statement records' }) });
-    await state.load(state.lastUrl);
-    assert.equal(state.error, '');
-    assert.equal(state.$refs.content.innerHTML, 'No statement records');
-});
-
-test('filter submission and pagination stay on the isolated endpoint', () => {
-    globalThis.window = { location: { origin: 'http://localhost', href: 'http://localhost/admin/invoices?page=3&search=rent' } };
-    globalThis.HTMLFormElement = class {};
-    globalThis.FormData = class { *[Symbol.iterator]() { yield ['statement_invoice', 'IA']; } };
-    const state = setup();
-    let loaded;
+    let loaded, prevented = 0;
     state.load = url => { loaded = url; };
-    state.submit({ target: new HTMLFormElement() });
-    assert.equal(loaded, endpoint + '?statement_invoice=IA');
-    let prevented = false;
-    state.navigate({ preventDefault: () => { prevented = true; }, target: { closest: selector => selector === 'a' ? ({ href: endpoint + '?statement_page=2', closest: () => ({}) }) : null } });
-    assert.equal(prevented, true);
-    assert.equal(loaded, endpoint + '?statement_page=2');
-    assert.equal(window.location.href, 'http://localhost/admin/invoices?page=3&search=rent');
+    const click = link => state.navigate({ preventDefault: () => { prevented += 1; }, target: { closest: () => link } });
+    click({ href: `${endpoint}?statement_page=2` });
+    assert.equal(loaded, `${endpoint}?statement_page=2`);
+    click(null);
+    assert.equal(prevented, 1);
+});
+
+test('printed lines start with the balance brought forward, end with the total and escape text', () => {
+    const html = statementRows({ ...sampleStatement, rows: [{ ...sampleStatement.rows[0], description: '<b>Fee</b>' }] });
+    assert.equal(html.match(/<tr>/g).length, 3);
+    assert.ok(html.indexOf('BALANCE B/F') < html.indexOf('&lt;b&gt;Fee') && html.indexOf('&lt;b&gt;Fee') < html.indexOf('TOTAL'));
+    assert.ok(!html.includes('<b>Fee'));
+});
+
+test('the template picker only follows the statement that is open and hides for other documents', () => {
+    const picker = statementTemplatePicker();
+    const chosen = [];
+    const loaded = (requestId, current) => picker.loaded({ requestId, current, templates: [{ value: 'a' }, { value: 'b' }], choose: id => chosen.push(id) });
+    picker.opening('statement-document-1');
+    loaded('statement-document-1', 'a');
+    picker.choose('a');
+    picker.choose('b');
+    assert.deepEqual(chosen, ['b']);
+    picker.opening('statement-document-2');
+    assert.equal(picker.templates.length, 2);
+    loaded('statement-document-1', 'b');
+    assert.equal(picker.current, 'a');
+    picker.opening('invoice-document-1');
+    assert.equal(picker.templates.length, 0);
+    loaded('statement-document-2', 'b');
+    assert.equal(picker.templates.length, 0);
 });

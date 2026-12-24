@@ -116,6 +116,7 @@
                                         'invoice'   => 'bg-emerald-100 text-emerald-700 border-emerald-200',
                                         'maintenance_invoice' => 'bg-teal-100 text-teal-700 border-teal-200',
                                         'receipt'   => 'bg-amber-100 text-amber-700 border-amber-200',
+                                        'statement' => 'bg-indigo-100 text-indigo-700 border-indigo-200',
                                         'tos'       => 'bg-purple-100 text-purple-700 border-purple-200',
                                         'privacy'   => 'bg-rose-100 text-rose-700 border-rose-200',
                                     ];
@@ -219,7 +220,7 @@
                                     </div>
                                 </template>
 
-                                {{-- Agreements can have many active templates, so an active one can be switched off. --}}
+                                {{-- Agreements and statements can have many active templates, so an active one can be switched off. --}}
                                 @if(\App\Models\DocumentTemplate::allowsManyActive($agreement->category))
                                 @canany(['super-admin', 'document template.set active document'])
                                 <template x-if="currentStatus === 'active'">

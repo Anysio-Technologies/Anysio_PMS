@@ -1,9 +1,9 @@
-# Update 8: Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
+# Update 8: Unit statement, Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
 
 Changes made after Update 7. Not on the server yet.
 
-**Title:** Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
-**Summary:** A new Trial Balance page shows the money of each day, account by account, so you can check it. Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard. Reminders after sign-in open one at a time and wait in the new Reminders button.
+**Title:** Unit statement, Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
+**Summary:** The invoice statement now shows the account of each unit with a running balance, and you can print it with your own template. A new Trial Balance page shows the money of each day, account by account, so you can check it. Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard. Reminders after sign-in open one at a time and wait in the new Reminders button.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -36,7 +36,25 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/maintenance-invoice-before.png
 - **After picture:** images/update-8/maintenance-invoice-after.png
 
-### 4. Change the format of an invoice you already created
+### 4. The invoice statement shows the account of each unit
+- **Category:** Invoice
+- **Type:** Improved
+- **Page or module:** Invoices, View Statement, and the statement on a lease
+- **Show to:** Management User
+- **Details:** **View Statement** now reads like a statement of account: every charge and payment, oldest first, with **Debit**, **Credit** and a running **Balance**. On the Invoices page, choose a **Property / Unit / Room** to see only that account, then **Billed To** for only the owner or only the tenant. The statement shows the unit number and the name of its owner, and the printed copy adds the owner's contact number and the unit's address. **From** and **To** set the period, and **Balance B/F** shows what was unpaid before it. Voided invoices are no longer listed, and wallet movements are on the **Wallet** history of the tenant or owner.
+- **Before picture:** images/update-8/unit-statement-before.png
+- **After picture:** images/update-8/unit-statement-after.png
+
+### 5. Print a statement with your own template
+- **Category:** Invoice
+- **Type:** New
+- **Page or module:** Invoices, View Statement, and Templates
+- **Show to:** Management User
+- **Details:** Choose a unit in the statement and click **PRINT**. The statement opens in the same preview window as your invoices and receipts, where you choose the **Template** and print. **Standard Statement** is ready to use, and it is now in **Templates** like your other documents. Click the pencil to change it, for example to add your bank details or a note. Anysio fills in the unit, the owner or tenant, your company details and the balance. You can keep several statement templates and choose one each time you print.
+- **Before picture:** images/update-8/statement-template-before.png
+- **After picture:** images/update-8/statement-template-after.png
+
+### 6. Change the format of an invoice you already created
 - **Category:** Invoice
 - **Type:** New
 - **Page or module:** Invoice preview (Invoices, leases, tenants, owners, properties and Maintenance)
@@ -45,7 +63,7 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/change-invoice-format-before.png
 - **After picture:** images/update-8/change-invoice-format-after.png
 
-### 5. Reminders after sign-in, one at a time
+### 7. Reminders after sign-in, one at a time
 - **Category:** General
 - **Type:** Design change
 - **Page or module:** All pages after signing in
@@ -54,7 +72,7 @@ Changes made after Update 7. Not on the server yet.
 - **Before picture:** images/update-8/sign-in-reminders-before.png
 - **After picture:** images/update-8/sign-in-reminders-after.png
 
-### 6. Trial Balance to check the money of each day
+### 8. Trial Balance to check the money of each day
 - **Category:** Payment & Wallet
 - **Type:** New
 - **Page or module:** Billing, Trial Balance

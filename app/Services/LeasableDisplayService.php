@@ -96,6 +96,14 @@ class LeasableDisplayService
         return filled($name) ? (string) $name : 'N/A';
     }
 
+    /** The unit number on a document, for example 61-1-8. A room follows its unit; a whole property shows its name. */
+    public static function unitNumber(Property|Unit|Room $place): string
+    {
+        return $place instanceof Room && $place->unit
+            ? self::baseName($place->unit).', Room '.self::baseName($place)
+            : self::baseName($place);
+    }
+
     /** Address used for the road number: the unit's own address, else its property's. */
     public static function addressOf(Property|Unit|Room $place): ?string
     {
