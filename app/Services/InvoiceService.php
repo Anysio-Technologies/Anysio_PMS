@@ -406,6 +406,7 @@ class InvoiceService
             $invoice->update([
                 'status'  => 'void',
                 'remarks' => $remarks,
+                'voided_at' => now(),
             ]);
             foreach ($refunds as $refund) $refundService->refreshSettlement($refund);
         }, 3);

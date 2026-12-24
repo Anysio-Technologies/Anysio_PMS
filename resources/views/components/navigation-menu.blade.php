@@ -34,6 +34,7 @@
         $group('Billing', [
             $link('Invoices', 'admin.invoices.index', $canAny('invoice.tab'), request()->routeIs('admin.invoices.*')),
             $link('Utilities', 'admin.utilities.index', $canAny('utilities.tab') && !$can('is-tenant') && !$can('is-owner'), request()->routeIs('admin.utilities.*')),
+            $link('Trial Balance', 'admin.trial-balance.index', $canAny('trial balance.tab') && !$can('is-tenant') && !$can('is-owner'), request()->routeIs('admin.trial-balance.*')),
         ]),
         $group('Operations', [
             $link('Service Requests', 'admin.maintenance.index', $can('service-request-tickets'), request()->routeIs('admin.maintenance.*') && !request()->routeIs('admin.maintenance.work-orders.*'), true),

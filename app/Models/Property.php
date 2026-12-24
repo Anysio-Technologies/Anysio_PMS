@@ -58,6 +58,12 @@ class Property extends Model
             return $query;
         }
 
+        return $this->scopeOfManagement($query, $manager);
+    }
+
+    /** Properties of one management account, also when a super admin is looking. */
+    public function scopeOfManagement(Builder $query, User $manager): Builder
+    {
         return $query->where(function (Builder $q) use ($manager) {
             if ($manager->role === 'ownerAdmin') {
                 $q->where('properties.created_by', $manager->id)->orWhere('properties.owner_id', $manager->id);
