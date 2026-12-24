@@ -43,3 +43,14 @@ To add one, open **Settings → System**, click **Enable Edit** next to **Passke
 The first time you sign in with your password, Anysio asks once whether you want to set up a passkey. If you click **Skip**, it will not ask again; add one later from **Settings → System → Passkeys**.
 
 To sign in with a passkey, click the key button next to **Log in** on the sign-in page.
+
+## Reminders
+
+After you sign in, Anysio may remind you of a few things it is worth doing: **Advance payment available** (pay your subscription before it expires), **Turn on alerts** (get notifications on this device), **Install the app** (open Anysio from your home screen) and **Sign in with a passkey**.
+
+Only one reminder card opens at a time, at the bottom right, a few seconds after the page opens.
+
+- Click the card's main button to do it now.
+- Click **Later** or **X** to put it off. It will not open by itself again until you next sign in.
+
+Every reminder you have not done yet stays in **Reminders** at the top of the page, with a number showing how many are left. Click **Reminders**, then **Open** next to one to bring its card back. A reminder leaves the list once it is done, for example when alerts are turned on on this device.

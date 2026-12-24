@@ -51,6 +51,8 @@
                     <x-handbook.help-button />
                 @endcan
 
+                <x-ui.reminders-menu />
+
                 <div class="flex items-center">
                     <x-ui.notification-dropdown />
                 </div>
