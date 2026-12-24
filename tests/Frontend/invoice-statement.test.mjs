@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { invoiceStatement } from '../../resources/js/invoice-statement.js';
+import { invoiceStatement, statementTemplatePicker } from '../../resources/js/invoice-statement.js';
 import { sampleStatement, statementRows } from '../../resources/js/statement-rows.js';
 
 const endpoint = 'http://localhost/admin/invoices/statement';
@@ -97,4 +97,23 @@ test('printed lines start with the balance brought forward, end with the total a
     assert.equal(html.match(/<tr>/g).length, 3);
     assert.ok(html.indexOf('BALANCE B/F') < html.indexOf('&lt;b&gt;Fee') && html.indexOf('&lt;b&gt;Fee') < html.indexOf('TOTAL'));
     assert.ok(!html.includes('<b>Fee'));
+});
+
+test('the template picker only follows the statement that is open and hides for other documents', () => {
+    const picker = statementTemplatePicker();
+    const chosen = [];
+    const loaded = (requestId, current) => picker.loaded({ requestId, current, templates: [{ value: 'a' }, { value: 'b' }], choose: id => chosen.push(id) });
+    picker.opening('statement-document-1');
+    loaded('statement-document-1', 'a');
+    picker.choose('a');
+    picker.choose('b');
+    assert.deepEqual(chosen, ['b']);
+    picker.opening('statement-document-2');
+    assert.equal(picker.templates.length, 2);
+    loaded('statement-document-1', 'b');
+    assert.equal(picker.current, 'a');
+    picker.opening('invoice-document-1');
+    assert.equal(picker.templates.length, 0);
+    loaded('statement-document-2', 'b');
+    assert.equal(picker.templates.length, 0);
 });

@@ -1,5 +1,5 @@
 @props(['endpoint', 'documentEndpoint', 'places' => false])
-{{-- Statement of account and its print window. $places adds the place and payer filters. Behaviour: resources/js/invoice-statement.js. --}}
+{{-- Statement of account. PRINT opens it in the shared document preview (layouts/app). $places adds the place and payer filters. Behaviour: resources/js/invoice-statement.js. --}}
 
 <div x-data="invoiceStatement(@js($endpoint), @js($documentEndpoint), @js($places))"
     x-effect="filters.from; filters.to; filters.place; filters.payer; applyFilters()">
@@ -54,29 +54,4 @@
             </div>
         </div>
     </x-modal>
-
-    @canany(['super-admin', 'document template.print'])
-        <x-modal name="invoice-statement-print" maxWidth="7xl" :shake-on-backdrop="true">
-            <div role="dialog" aria-modal="true" aria-labelledby="statement-print-title">
-                <div class="flex flex-wrap items-end justify-between gap-4 border-b px-4 sm:px-8 py-5">
-                    <h2 id="statement-print-title" class="text-lg font-bold text-slate-900">Print Statement</h2>
-                    <div class="w-full sm:w-80">
-                        <x-form.input-label value="Template" class="mb-1" />
-                        <x-form.input-select x-model="print.chosen" x-effect="options = print.templates"
-                            @change="chooseTemplate($event.detail?.value)" :ignore-checkout-or-renew="true" placeholder="Choose a template" />
-                    </div>
-                </div>
-                <div class="h-[65vh] overflow-auto bg-gray-200 p-4" :aria-busy="print.loading">
-                    <p x-show="print.loading" class="py-24 text-center text-sm text-gray-600">Preparing the statement...</p>
-                    <p x-show="print.error" role="alert" class="py-24 text-center text-sm text-red-700" x-text="print.error"></p>
-                    <iframe title="Statement preview" sandbox="allow-same-origin" class="mx-auto block border-0" style="width: 210mm; height: 297mm"
-                        x-show="print.paper && !print.loading && !print.error" :srcdoc="print.paper" @load="window.documentLayout.resizeDocumentPaper($el)"></iframe>
-                </div>
-                <div class="flex justify-end gap-3 border-t px-4 sm:px-8 py-4">
-                    <x-form.secondary-button type="button" @click="closePrint()">Cancel</x-form.secondary-button>
-                    <x-form.primary-button type="button" x-bind:disabled="print.loading || !print.paper || !!print.error" @click="printStatement()">Print</x-form.primary-button>
-                </div>
-            </div>
-        </x-modal>
-    @endcanany
 </div>

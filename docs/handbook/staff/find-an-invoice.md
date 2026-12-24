@@ -75,9 +75,9 @@ How the amounts are counted:
 ### Print a statement
 
 1. Choose a property, unit or room, and **Billed To** if you need it.
-2. Click **PRINT**. The **Print Statement** window shows the document.
-3. Choose the **Template**. Every active statement template is listed. **Standard Statement** is ready to use.
-4. Click **PRINT**.
+2. Click **PRINT**. The statement opens in the same preview window as an invoice or a receipt.
+3. Choose the **Template** at the top. Every active statement template is listed. **Standard Statement** is ready to use.
+4. Click **Print**, or **Close** to go back to the statement.
 
 To add your bank details, a note or a different title, edit **Standard Statement** in **Templates**. See [Manage document templates](handbook:staff/manage-agreement-templates).
 
