@@ -33,7 +33,7 @@ Step by step: [Invoices on a lease](handbook:staff/bill-a-lease), [Bill owners a
 
 ## Corrections
 
-- **Void** cancels a wrong invoice; any amount paid goes back to the wallet. See [Void an invoice](handbook:staff/void-an-invoice).
+- **Void** cancels a wrong invoice; any amount paid goes back to the wallet. If the payment was recorded wrongly, staff tick **Wrong payment received** and only the actual amount goes to the wallet. See [Void an invoice](handbook:staff/void-an-invoice).
 - Utility invoices are corrected from the utility charge.
 - Once a checkout refund is approved, the lease's invoices are locked until the approval is revoked.
 
