@@ -71,7 +71,7 @@ Maintenance jobs can have their own invoice, different from rent and water invoi
 2. Choose **Standard layout**. It has your logo and company details, boxes for **JALAN**, **UNIT**, **INVOICE NO.** and **INVOICE DATE**, a numbered table with ruled rows, the total, a **Remark** box and **Prepared By**.
 3. Change what you need, enter the **Template Title** and click **Save Maintenance Invoice**.
 
-Every new maintenance invoice then uses it, for tenants and for owners. Until you have one, maintenance invoices use your normal **Invoice** template. Invoices already created keep their old format.
+Every new maintenance invoice then uses it, for tenants and for owners. Until you have one, maintenance invoices use your normal **Invoice** template. Invoices already created keep their old format until you change it. See [Change the format of an invoice](handbook:staff/find-an-invoice).
 
 | Detail | Prints |
 |---|---|

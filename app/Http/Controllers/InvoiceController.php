@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Invoice\{StoreInvoiceRequest, RecordPaymentRequest, VoidInvoiceRequest};
 use App\Models\{Invoice, Lease, Payment, Owners, Tenants, Transaction, Room, Unit, Property};
-use App\Services\{InvoiceService, InvoiceStatementService, WalletService};
+use App\Services\{InvoiceFormatService, InvoiceService, InvoiceStatementService, WalletService};
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -202,16 +202,38 @@ class InvoiceController extends Controller
             $tenant->getKey(), Auth::id(), $manager?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
     }
 
+    /** The invoice as a document, with the formats to choose from for staff who can change it. */
     public function documentData(Invoice $invoice)
     {
         abort_unless(Gate::allows('super-admin') || Gate::allows('invoice.view invoice'), 403);
         $this->assertInvoiceVisible($invoice);
         $invoice->loadMissing('documentTemplate', 'items.feeType');
         abort_unless($invoice->documentTemplate, 404);
+        $formats = $this->canChangeFormat() ? app(InvoiceFormatService::class)->options($invoice) : [];
         return response()->json(['type' => 'invoice', 'title' => 'Invoice: '.$invoice->invoice_no,
             'content' => $invoice->documentTemplate->html_template,
             'variables' => $this->invoiceService->getInvoiceVariables($invoice),
-            'items' => $this->invoiceService->documentItems($invoice)]);
+            'items' => $this->invoiceService->documentItems($invoice),
+            'format' => $formats ? ['options' => $formats, 'current' => $invoice->document_template_id,
+                'url' => route('admin.invoices.format', $invoice)] : null]);
+    }
+
+    /** Print the invoice with another template. Amounts, items and dates stay as they are. */
+    public function changeFormat(Request $request, InvoiceFormatService $formats, Invoice $invoice)
+    {
+        if (!$this->canChangeFormat()) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->assertInvoiceVisible($invoice);
+        $template = $formats->change($invoice, $request->validate(['format' => ['required', 'string', 'max:40']])['format']);
+
+        return response()->json(['message' => "Invoice {$invoice->invoice_no} now uses the format {$template->title}."]);
+    }
+
+    private function canChangeFormat(): bool
+    {
+        return Gate::allows('super-admin')
+            || (Gate::allows('invoice.view invoice') && Gate::allows('document template.set active document'));
     }
 
     public function receiptData(Invoice $invoice, Transaction $transaction)

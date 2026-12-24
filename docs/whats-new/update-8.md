@@ -53,3 +53,12 @@ Changes made after Update 7. Not on the server yet.
 - **Details:** Choose a unit in the statement, click **PRINT**, then choose the **Template**. **Standard Statement** is ready to use, and it is now in **Templates** like your other documents. Click the pencil to change it, for example to add your bank details or a note. Anysio fills in the unit, the owner or tenant, your company details and the balance. You can keep several statement templates and choose one each time you print.
 - **Before picture:** images/update-8/statement-template-before.png
 - **After picture:** images/update-8/statement-template-after.png
+
+### 6. Change the format of an invoice you already created
+- **Category:** Invoice
+- **Type:** New
+- **Page or module:** Invoice preview (Invoices, leases, tenants, owners, properties and Maintenance)
+- **Show to:** Management User
+- **Details:** Open an invoice and choose another template under **Invoice Format**. The change is saved right away and the invoice shows in the new format. Only the format changes: the amounts, items, dates and status stay the same. You can choose from your own invoice templates, and a **Maintenance Invoice** template for maintenance invoices.
+- **Before picture:** images/update-8/change-invoice-format-before.png
+- **After picture:** images/update-8/change-invoice-format-after.png

@@ -112,6 +112,8 @@
                         </button>
                     </div>
 
+                    <x-invoices.format-picker />
+
                     {{-- 内容区 --}}
                     <div :aria-busy="previewLoading" style="max-height: 65vh; overflow: auto; padding: 24px; background: #e5e7eb;">
                         <x-loading-skeleton variant="document" label="Loading document preview..." x-show="previewLoading" class="max-w-3xl mx-auto bg-white p-6 sm:p-12 shadow-sm" />

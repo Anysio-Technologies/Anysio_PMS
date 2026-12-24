@@ -16,6 +16,7 @@ Route::get('/owners/{owner}/invoice-rows', [InvoiceController::class, 'ownerRows
 Route::get('/tenants/{tenant}/invoice-rows', [InvoiceController::class, 'tenantRows'])->name('invoices.tenant-rows');
 Route::get('/invoices/{invoice}/document-data', [InvoiceController::class, 'documentData'])->name('invoices.document-data');
 Route::get('/invoices/{invoice}/receipts/{transaction}/document-data', [InvoiceController::class, 'receiptData'])->name('invoices.receipt-data');
+Route::patch('/invoices/{invoice}/format', [InvoiceController::class, 'changeFormat'])->name('invoices.format');
 Route::post('/invoices/{invoice}/payment', [InvoiceController::class, 'recordPayment'])->name('invoices.payment');
 Route::post('/leases/{lease}/invoices/manual', [InvoiceController::class, 'storeManualInvoice'])->name('invoices.store-manual');
 Route::post('/leases/{lease}/charges/{chargeId}/regenerate-invoice', [InvoiceController::class, 'regenerateChargeInvoice'])->name('invoices.regenerate-charge');
