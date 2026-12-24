@@ -84,7 +84,7 @@
                 <div x-show="@js($invoicedPayers).includes(paidBy[0])" x-cloak>
                     <x-form.input-label for="maintenance-charge-amount" value="Charge Amount (RM)" :required="true" />
                     <x-form.text-input id="maintenance-charge-amount" name="charge_amount" type="text" inputmode="decimal" pattern="\d{1,8}(\.\d{1,2})?"
-                        :value="$charge['can_invoice'] || !$chargeAgain ? $charge['amount'] : '0'" required placeholder="0.00" title="Enter an amount like 25 or 25.50" x-bind:disabled="loading || !@js($invoicedPayers).includes(paidBy[0])" />
+                        :value="$charge['can_invoice'] || !$chargeAgain ? $charge['amount'] : '0'" required placeholder="0.00" title="Enter an amount like 25 or 25.50" x-bind:disabled="loading || !{{ Js::from($invoicedPayers) }}.includes(paidBy[0])" />
                     <p class="mt-1 text-xs text-gray-500">
                         @if(!$chargeAgain)
                             Starts at the job's cost (price × quantity). Change it if needed, or enter 0 to not charge.
@@ -103,9 +103,12 @@
                 </div>
             @endif
         </div>
+        @if($chargeAgain)
+            <x-maintenance.invoice-remarks />
+        @endif
         <p data-maintenance-error role="alert" class="whitespace-pre-line text-red-700"></p>
         <div class="flex justify-end gap-2">
-            <x-form.secondary-button type="button" ::disabled="loading" x-on:click="$dispatch('close-modal', @js($modal))">Cancel</x-form.secondary-button>
+            <x-form.secondary-button type="button" ::disabled="loading" x-on:click="$dispatch('close-modal', {{ Js::from($modal) }})">Cancel</x-form.secondary-button>
             <x-form.primary-button loading="loading">{{ $chargeAgain ? 'Create invoice' : 'Confirm completed' }}</x-form.primary-button>
         </div>
     </x-form.form>

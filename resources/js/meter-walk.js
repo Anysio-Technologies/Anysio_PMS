@@ -422,14 +422,18 @@ export function meterWalk(options = {}) {
                 const response = await fetch(options.saveUrl, { method: 'POST', body, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': options.csrf } });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw Object.assign(new Error(data.message || 'This reading could not be saved.'), { status: response.status });
+                const leftOut = (data.leftOut || []).find(entry => entry.id === row.id && !entry.same);
                 for (const fresh of data.rows || []) {
                     const saved = this.rowsById[fresh.id];
                     if (!saved) continue;
                     Object.assign(saved, fresh, { scanId: '', scanBusy: false });
-                    saved.original = this.signature(saved);
+                    this.syncRow(saved);
                     if (saved.scan) saved.scan = { ...saved.scan, open: false };
+                    // Nothing is saved for it yet, so the reading stays to be checked with the new details.
+                    if (leftOut?.reason === 'changed' && saved === row) Object.assign(saved, { current, scanId });
                 }
-                this.walkSetStatus(row.id, 'saved');
+                if (leftOut) this.addNotices([leftOut]);
+                this.walkSetStatus(row.id, leftOut ? 'check' : 'saved', leftOut ? this.noticeText(leftOut) : '');
                 this.walkForgetTyped(row.id);
                 this.persistDraft?.();
             } catch (error) {

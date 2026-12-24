@@ -267,7 +267,7 @@ class UtilityController extends Controller
         if ($request->boolean('preview_invoices')) {
             if (!Gate::any(['super-admin', 'utilities.generate invoices'])) return view('errors.403');
             $invoicePreview = app(UtilityInvoiceService::class)->preview($manager, $month);
-            if ($invoicePreview['entries']) {
+            if ($invoicePreview['entries'] || $invoicePreview['charges']) {
                 $invoicePreviewToken = (string) Str::ulid();
                 $plans = $request->session()->get('utility_invoice_previews', []);
                 $plans[$invoicePreviewToken] = ['manager' => $manager->id, 'month' => $month,
@@ -292,6 +292,8 @@ class UtilityController extends Controller
         if (!$plan || $plan['manager'] !== $manager->id || $plan['expires'] < now()->timestamp) {
             throw ValidationException::withMessages(['invoices' => 'The invoice preview expired or is unavailable. Open a fresh preview.']);
         }
+        // Hundreds of invoices are saved in one go; the normal page time limit can be too short.
+        @set_time_limit(300);
         $walletSummary = null;
         try {
             $count = $invoices->generate($manager, $plan['month'], $plan['digest'], $walletSummary);
@@ -300,7 +302,7 @@ class UtilityController extends Controller
         }
         $request->session()->forget('utility_invoice_previews.'.$data['preview_token']);
         $response = redirect()->route('admin.utilities.readings', ['management_user_id' => $manager->id, 'month' => $plan['month']])
-            ->with('success', "Generated {$count} water invoice(s). Invoiced readings are marked in Utilities and Reading History.");
+            ->with('success', "Generated {$count} invoice(s). Invoiced readings are marked in Utilities and Reading History.");
         if ($walletSummary) $response->with('wallet_auto_payment_summary', $walletSummary);
         return $response;
     }
@@ -311,19 +313,29 @@ class UtilityController extends Controller
         $manager = $this->managementAccount($request);
         if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
         $context = $request->validate(['building' => ['nullable', 'ulid']]);
-        $result = $readingService->save($manager, $request->all());
+        $result = $readingService->save($manager, $request->all(), keepFirst: true);
         if ($request->expectsJson()) {
             // Smart Scan Walk Round saves each meter as soon as it is read, and gets the saved rows back so the page
             // stays in step with the server (new revisions, saved photo) without reloading.
             $ids = collect(json_decode((string) $request->input('readings'), true))->pluck('id')->all();
-            return response()->json(['count' => $result['count'], 'rows' => array_values(array_filter(
+            return response()->json(['count' => $result['count'], 'leftOut' => $result['leftOut'], 'rows' => array_values(array_filter(
                 $this->readingRows($readingService, $manager, $request->input('month')), fn ($row) => in_array($row['id'], $ids, true)))]);
         }
+        $leftOut = collect($result['leftOut']); $notSaved = $leftOut->where('same', false)->values(); $already = $leftOut->where('same', true)->count();
+        // A meter whose details changed before anything was saved for it stays in the draft, to be checked and saved again.
+        $stillDraft = $leftOut->where('reason', 'changed')->pluck('id')->all();
+        $message = implode(' ', array_filter([
+            $result['count'] ? "Saved {$result['count']} water reading(s). No invoices were generated." : null,
+            $already ? "{$already} water reading(s) were already saved." : null,
+            $notSaved->isNotEmpty() ? "{$notSaved->count()} not saved: see the list on this page." : null,
+        ]));
         return redirect()->route('admin.utilities.readings', ['management_user_id' => $manager->id, 'month' => $request->input('month'),
             'building' => $context['building'] ?? null])
+            ->with('utility_reading_notices', $notSaved->all())
             ->with('utility_reading_draft_saved', ['scope' => Auth::id().':'.$manager->id.':'.$request->input('month'),
-                'readingDate' => $request->input('reading_date'), 'rows' => json_decode($request->input('readings'), true)])
-            ->with('success', "Saved {$result['count']} water reading(s). No invoices were generated.");
+                'readingDate' => $request->input('reading_date'), 'leftOut' => $leftOut->pluck('id')->all(),
+                'rows' => array_values(array_filter(json_decode($request->input('readings'), true), fn ($entry) => !in_array($entry['id'], $stillDraft, true)))])
+            ->with($result['count'] || $notSaved->isEmpty() ? 'success' : 'error', $message);
     }
 
     /** Saved readings keep the tariff they were saved with; this recalculates the month's open ones with the current tariff. */

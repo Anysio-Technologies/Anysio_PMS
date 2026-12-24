@@ -16,7 +16,7 @@ Utilities turns monthly water meter readings into invoices. Recording staff ente
 1. **Meter**: a water meter belongs to a property, unit or room. See [Set up a water meter](handbook:staff/set-up-a-water-meter).
 2. **Readings**: staff enter the current reading each billing month. See [Enter water meter readings](handbook:staff/enter-water-meter-readings).
 3. **Charges**: Anysio works out usage and the charge from the tariff assigned to the meter. See [Set up water tariffs](handbook:staff/set-up-water-tariffs).
-4. **Invoices**: reviewed charges become invoices. See [Generate water invoices](handbook:staff/generate-water-invoices).
+4. **Invoices**: reviewed charges become invoices. See [Generate water invoices](handbook:staff/generate-water-invoices). Owner charges set to **Manual generate**, such as a management fee, are added to the owner's water invoice. See [Bill owners automatically](handbook:staff/bill-owners-automatically).
 
 ## Who pays
 
@@ -40,6 +40,8 @@ A shared source meter is split between tenants and vacant spaces by equal shares
 ## Corrections
 
 An issued water invoice is corrected from its charge: the invoice is voided and replaced, and any payment goes to the payer's wallet. Wrong physical readings are fixed with a meter event, so history stays intact.
+
+A reading lower than the last one is billed as a credit, shown in brackets, and the credit goes to the payer's wallet. A replaced meter, or one that went past its highest number, needs a meter event instead.
 
 ## Permissions
 

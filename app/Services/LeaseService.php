@@ -410,6 +410,24 @@ class LeaseService
         return ['cents' => (int) $cents, 'frequency' => $frequency, 'error' => null];
     }
 
+    /** The lease and every earlier term it renews, newest first. */
+    private function leaseTerms(Lease $lease): \Illuminate\Support\Collection
+    {
+        $terms = collect([$lease]);
+        $visitedLeaseIds = [(string) $lease->getKey() => true];
+
+        for ($term = $lease; $term->parent_lease_id && !isset($visitedLeaseIds[(string) $term->parent_lease_id]); $term = $parent) {
+            $parent = Lease::with('charges.feeType')->find($term->parent_lease_id);
+            if (!$parent) {
+                break;
+            }
+            $visitedLeaseIds[(string) $parent->getKey()] = true;
+            $terms->push($parent);
+        }
+
+        return $terms;
+    }
+
     /** Read-only variables shared by every live agreement preview and its PDF. */
     public function getAgreementVariables(Lease $lease): array
     {
@@ -439,6 +457,7 @@ class LeaseService
         };
         $owner = $unit?->owner ?? $leasable?->owner;
         $charges = $lease->charges;
+        $terms = $this->leaseTerms($lease);
         $money = function ($selected, string $legacy) use ($lease, $charges): string {
             if ($selected->isNotEmpty()) {
                 return number_format($selected->sum('amount') / 100, 2);
@@ -448,39 +467,32 @@ class LeaseService
             return $charges->isEmpty() && $raw !== null ? number_format($raw / 100, 2) : 'Not recorded';
         };
         $rent = $charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::RENT);
-        $deposit = $charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::DEPOSIT);
         $rentValue = $money($rent, 'rent_price');
         // Do not invent a monthly equivalent for daily/weekly/yearly agreements.
         if ($rent->isNotEmpty() && $rent->contains(fn ($c) => $c->frequency !== 'monthly')) {
             $rentValue = $rent->map(fn ($c) => number_format($c->amount / 100, 2).' ('.$c->frequency.')')->implode('; ');
         }
+        // A renewal keeps the deposits collected on its earlier terms, so add up the
+        // whole chain, as the Renew window and the refund do.
         // Same rule as the new-lease preview: a deposit counts as security or
         // utilities by its name ("Security & Utilities Deposit" counts in both).
         // deposit_amount keeps meaning every deposit on the lease.
-        $depositNamed = fn (string $word) => $deposit->filter(fn ($c) => str_contains(
-            strtolower((string) ($c->feeType?->name ?: $c->description)), $word
-        ));
-        $allDeposits = $money($deposit, 'security_deposit');
-        $security = $money($depositNamed('security'), 'security_deposit');
+        $depositMoney = function (string $word = '', ?string $legacy = null) use ($terms): string {
+            $amounts = $terms->map(function (Lease $term) use ($word, $legacy) {
+                $selected = $term->charges->filter(fn ($c) => $c->feeType?->category === FeeTypeCategory::DEPOSIT
+                    && str_contains(strtolower((string) ($c->feeType?->name ?: $c->description)), $word));
+                if ($selected->isNotEmpty()) {
+                    return $selected->sum('amount');
+                }
+
+                // Legacy columns are cents too. Never turn an absent value into zero.
+                return $legacy && $term->charges->isEmpty() ? ($term->getAttributes()[$legacy] ?? null) : null;
+            })->reject(fn ($amount) => $amount === null);
+
+            return $amounts->isEmpty() ? 'Not recorded' : number_format($amounts->sum() / 100, 2);
+        };
         $address = trim($property?->full_address ?? '');
-        $firstLease = $lease;
-        $visitedLeaseIds = [(string) $lease->getKey() => true];
-
-        while ($firstLease->parent_lease_id) {
-            $parentLeaseId = (string) $firstLease->parent_lease_id;
-
-            if (isset($visitedLeaseIds[$parentLeaseId])) {
-                break;
-            }
-
-            $parentLease = Lease::find($parentLeaseId);
-            if (!$parentLease) {
-                break;
-            }
-
-            $visitedLeaseIds[$parentLeaseId] = true;
-            $firstLease = $parentLease;
-        }
+        $firstLease = $terms->last();
 
         $leasePeriod = $firstLease->start_date && $lease->end_date
             ? $firstLease->start_date->format('d/m/Y').' - '.$lease->end_date->format('d/m/Y')
@@ -510,10 +522,10 @@ class LeaseService
             'rent_mode' => $lease->term_type ?? 'N/A',
             'rent_price' => $rentValue,
             'deposit_mode' => $lease->deposit_mode ?? 'N/A',
-            'security_deposit' => $security,
-            'deposit_amount' => $allDeposits,
-            'utilities_deposit' => $money($depositNamed('utilit'), 'utilities_deposit'),
-            'total_deposit' => $deposit->isNotEmpty() ? number_format($deposit->sum('amount') / 100, 2) : 'Not recorded',
+            'security_deposit' => $depositMoney('security', 'security_deposit'),
+            'deposit_amount' => $depositMoney('', 'security_deposit'),
+            'utilities_deposit' => $depositMoney('utilit', 'utilities_deposit'),
+            'total_deposit' => $depositMoney(),
             'start_date' => $lease->start_date?->format('d/m/Y') ?? 'N/A',
             'start_date_formatted' => $lease->start_date?->format('dS F Y') ?? 'N/A',
             'end_date' => $lease->end_date?->format('d/m/Y') ?? 'N/A',
@@ -625,8 +637,11 @@ class LeaseService
         return $lease->parent_lease_id ? 'Renew' : 'New';
     }
 
-    /** Stops the undo, with the reason staff see, when the refund has moved on or the place is taken. */
-    public function assertCheckoutCanBeUndone(Lease $lease): void
+    /**
+     * Stops the undo, with the reason staff see, when the refund has moved on or the place is taken.
+     * $nextTerm is the lease about to be linked as this one's renewal, so it does not count as taking the place.
+     */
+    public function assertCheckoutCanBeUndone(Lease $lease, ?Lease $nextTerm = null): void
     {
         $fail = fn (string $message) => throw ValidationException::withMessages(['lease' => $message]);
 
@@ -653,13 +668,13 @@ class LeaseService
             $fail('This is an older type of check-out record and cannot be undone here. Please contact Anysio support.');
         }
 
-        if ($lease->is_current && $this->placeHasAnotherLease($lease)) {
+        if ($lease->is_current && $this->placeHasAnotherLease($lease, $nextTerm)) {
             $fail('This place already has another current lease, so the check-out cannot be undone.');
         }
     }
 
     /** Another running lease on the same place, on a place inside it, or on the unit / property that contains it. */
-    private function placeHasAnotherLease(Lease $lease): bool
+    private function placeHasAnotherLease(Lease $lease, ?Lease $nextTerm = null): bool
     {
         $place = $lease->leasable;
         if (!$place) {
@@ -678,6 +693,7 @@ class LeaseService
         }
 
         return Lease::whereKeyNot($lease->id)
+            ->when($nextTerm, fn ($query) => $query->whereKeyNot($nextTerm->id))
             ->where('is_current', true)
             ->whereIn('status', ['New', 'Renew', 'End'])
             ->where(function ($query) use ($places) {
@@ -717,14 +733,7 @@ class LeaseService
             }
 
             $status = $this->statusBeforeCheckout($lease);
-            $refund = $lease->openRefunds()->latest('created_at')->first();
-            if ($refund) {
-                $note = sprintf('[%s] Check-out undone by user %s: %s', now()->toDateTimeString(), Auth::id() ?? 'system', trim($reason));
-                $refund->update([
-                    'status' => RefundStatus::CANCELLED,
-                    'internal_notes' => trim(($refund->internal_notes ?? '')."\n".$note),
-                ]);
-            }
+            $this->cancelUndoneRefund($lease, $reason);
 
             $lease->update(['status' => $status, 'checked_out_at' => null, 'refund_document_id' => null]);
             // The reason is kept even when there was no refund to note it on.
@@ -741,6 +750,86 @@ class LeaseService
             }
 
             return $lease;
+        }, 3);
+    }
+
+    /** The draft refund of an undone check-out is cancelled with a note, never deleted. */
+    private function cancelUndoneRefund(Lease $lease, string $reason): void
+    {
+        $refund = $lease->openRefunds()->latest('created_at')->first();
+        if ($refund) {
+            $note = sprintf('[%s] Check-out undone by user %s: %s', now()->toDateTimeString(), Auth::id() ?? 'system', trim($reason));
+            $refund->update([
+                'status' => RefundStatus::CANCELLED,
+                'internal_notes' => trim(($refund->internal_notes ?? '')."\n".$note),
+            ]);
+        }
+    }
+
+    /** Stops the link, with the reason, unless $next is really the term that follows the checked-out $previous. */
+    public function assertCanLinkRenewal(Lease $previous, Lease $next): void
+    {
+        $fail = fn (string $message) => throw ValidationException::withMessages(['lease' => $message]);
+
+        if ($previous->is($next)) {
+            $fail('Choose two different leases.');
+        }
+        if ((string) $previous->tenant_id !== (string) $next->tenant_id) {
+            $fail('The two leases have different tenants.');
+        }
+        if ($previous->leasable_type !== $next->leasable_type || (string) $previous->leasable_id !== (string) $next->leasable_id) {
+            $fail('The two leases are for different places.');
+        }
+        if ($next->parent_lease_id) {
+            $fail('The later lease is already a renewal of another lease.');
+        }
+        if (!$next->is_current || $next->cancelled_at || !in_array(strtolower(trim((string) $next->status)), ['new', 'end'], true)) {
+            $fail('The later lease must be a current lease that is not cancelled or checked out.');
+        }
+        if (!$previous->end_date || !$next->start_date || $next->start_date->toDateString() <= $previous->end_date->toDateString()) {
+            $fail('The later lease must start after the earlier lease ends.');
+        }
+        // Same rule as Renew Lease.
+        if ($previous->invoices()->whereNotIn('status', ['paid', 'void'])->exists()) {
+            $fail('The earlier lease still has unpaid invoices. Settle or void them first.');
+        }
+        $this->assertCheckoutCanBeUndone($previous, $next);
+    }
+
+    /**
+     * Join a lease that was entered as new to the checked-out lease it really renews. The check-out is undone and its
+     * draft refund cancelled; both leases keep their own charges, invoices and payments, and nothing is billed.
+     */
+    public function linkRenewal(Lease $previous, Lease $next, string $reason): void
+    {
+        DB::transaction(function () use ($previous, $next, $reason) {
+            $leases = Lease::whereKey([$previous->id, $next->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $previous = $leases[$previous->id];
+            $next = $leases[$next->id];
+            Refund::where('lease_id', $previous->id)->lockForUpdate()->get();
+            $this->assertCanLinkRenewal($previous, $next);
+
+            $old = ['previous_status' => $previous->status, 'next_status' => $next->status, 'parent_lease_id' => null];
+            $this->cancelUndoneRefund($previous, $reason);
+            $previous->update(['status' => $this->statusBeforeCheckout($previous), 'is_current' => false, 'is_pending_renewal' => false,
+                'checked_out_at' => null, 'refund_document_id' => null]);
+            $next->update(['parent_lease_id' => $previous->id,
+                'status' => strtolower(trim((string) $next->status)) === 'new' ? 'Renew' : $next->status]);
+
+            AuditLog::create([
+                'user_id' => Auth::id(), 'event' => 'renewal_linked',
+                'auditable_type' => Lease::class, 'auditable_id' => $next->id,
+                'old_values' => $old,
+                'new_values' => ['previous_status' => $previous->status, 'next_status' => $next->status,
+                    'parent_lease_id' => $previous->id, 'reason' => trim($reason)],
+                'ip_address' => request()->ip(), 'user_agent' => request()->userAgent(),
+            ]);
+
+            // The check-out may have left the place in Maintenance although the tenant is still there.
+            $place = $next->leasable;
+            if ($place && strtolower((string) $place->status) !== 'occupied') {
+                $this->updateLeasableStatus($place, 'Renew');
+            }
         }, 3);
     }
 

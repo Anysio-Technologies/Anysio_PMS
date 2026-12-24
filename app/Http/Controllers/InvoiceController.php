@@ -4,7 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Invoice\{StoreInvoiceRequest, RecordPaymentRequest, VoidInvoiceRequest};
 use App\Models\{Invoice, Lease, Payment, Owners, Tenants, Transaction, Room, Unit, Property};
-use App\Services\{InvoiceService, WalletService};
+use App\Services\{InvoiceFormatService, InvoiceService, InvoiceStatementService, WalletService};
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -36,22 +37,61 @@ class InvoiceController extends Controller
             Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'), $request->integer('page', 1), $request->input('search')));
     }
 
-    public function statement(Request $request, ?Lease $lease = null)
+    /** The statement window: every invoice the viewer can see, or one lease, filtered by place, payer and dates. */
+    public function statement(Request $request, InvoiceStatementService $statements, ?Lease $lease = null)
     {
-        abort_unless(Gate::allows('super-admin') || Gate::allows($lease ? 'leases.show' : 'invoice.tab'), 403);
-        $actualId = Auth::id();
-        $effectiveId = get_effective_user()?->id;
-        $superAdmin = Gate::allows('super-admin');
-        if ($lease) {
-            abort_unless(Invoice::statementLeases($actualId, $effectiveId, $superAdmin)->whereKey($lease->id)->exists(), 403);
-        }
-        $filters = $request->validate(InvoiceService::statementFilterRules());
-        $statement = $this->invoiceService->getStatement($actualId, $effectiveId, $superAdmin, $filters, $lease?->id);
-        $summary = $this->invoiceService->getStatementSummary($actualId, $effectiveId, $superAdmin, $lease?->id);
-        $showTenant = $lease === null;
-        $scopeLabel = $lease ? 'Records for this lease only' : 'All records you can view';
+        [$invoices, $place, $from, $to] = $this->statementFor($request, $statements, $lease);
+        $statement = $statements->build($invoices, $from, $to, $request->integer('statement_page', 1));
+        $statement['page']->withPath($request->url())->appends($request->only(['statement_from', 'statement_to', 'statement_place', 'statement_payer']));
 
-        return response()->json(['html' => view('components.invoice-statement', compact('statement', 'filters', 'scopeLabel', 'summary', 'showTenant'))->render()]);
+        return response()->json([
+            'html' => view('components.invoice-statement', [
+                'statement' => $statement,
+                'account' => $place || $lease ? $statements->account($invoices, $place, $lease) : null,
+            ])->render(),
+            'from' => $from?->toDateString() ?? '',
+            'to' => $to->toDateString(),
+        ] + ($request->boolean('statement_places') && !$lease
+            ? ['places' => $statements->placeOptions(Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'))] : []));
+    }
+
+    /** The same statement as a document, with the statement templates the viewer can print it with. */
+    public function statementDocument(Request $request, InvoiceStatementService $statements, ?Lease $lease = null)
+    {
+        abort_unless(Gate::allows('super-admin') || Gate::allows('document template.print'), 403, 'You have no permission.');
+        [$invoices, $place, $from, $to] = $this->statementFor($request, $statements, $lease);
+        $request->validate(['template' => ['nullable', 'string', 'max:40']]);
+        abort_unless($place || $lease, 422, 'Choose a property, unit or room first.');
+
+        return response()->json($statements->document(
+            $statements->build($invoices, $from, $to), $statements->account($invoices, $place, $lease), $request->input('template')));
+    }
+
+    /** Permission, account and filter checks of the statement. A lease shows all its history, the rest starts this year. */
+    private function statementFor(Request $request, InvoiceStatementService $statements, ?Lease $lease): array
+    {
+        abort_unless(Gate::allows('super-admin') || Gate::allows($lease ? 'leases.show' : 'invoice.tab'), 403, 'You have no permission.');
+        $viewer = [Auth::id(), get_effective_user()?->id, Gate::allows('super-admin')];
+        if ($lease) {
+            abort_unless(Invoice::statementLeases(...$viewer)->whereKey($lease->id)->exists(), 403, 'You have no permission.');
+        }
+        $filters = $request->validate(InvoiceStatementService::filterRules(), InvoiceStatementService::filterMessages());
+        $place = null;
+        if (!$lease && filled($filters['statement_place'] ?? null)) {
+            $place = $statements->findPlace($filters['statement_place'], ...$viewer);
+            abort_unless($place, 404, 'This place has no invoices you can see.');
+        }
+        $to = filled($filters['statement_to'] ?? null) ? Carbon::parse($filters['statement_to']) : today();
+        $from = match (true) {
+            filled($filters['statement_from'] ?? null) => Carbon::parse($filters['statement_from']),
+            // An emptied From date means from the beginning; not sending one means the usual period.
+            $lease !== null || $request->has('statement_from') => null,
+            default => today()->startOfYear(),
+        };
+        $invoices = $statements->scope($viewer[0], $viewer[1], $viewer[2], $lease, $place)
+            ->when($filters['statement_payer'] ?? null, fn ($query, $payer) => $query->where('context', $payer));
+
+        return [$invoices, $place, $from, $to];
     }
 
     public function show(Lease $lease, Invoice $invoice)
@@ -162,17 +202,38 @@ class InvoiceController extends Controller
             $tenant->getKey(), Auth::id(), $manager?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
     }
 
+    /** The invoice as a document, with the formats to choose from for staff who can change it. */
     public function documentData(Invoice $invoice)
     {
         abort_unless(Gate::allows('super-admin') || Gate::allows('invoice.view invoice'), 403);
         $this->assertInvoiceVisible($invoice);
         $invoice->loadMissing('documentTemplate', 'items.feeType');
         abort_unless($invoice->documentTemplate, 404);
+        $formats = $this->canChangeFormat() ? app(InvoiceFormatService::class)->options($invoice) : [];
         return response()->json(['type' => 'invoice', 'title' => 'Invoice: '.$invoice->invoice_no,
             'content' => $invoice->documentTemplate->html_template,
             'variables' => $this->invoiceService->getInvoiceVariables($invoice),
-            'items' => $invoice->items->map(fn ($item) => ['name' => $item->feeType?->name ?? 'Item',
-                'description' => $item->description, 'amount' => number_format($item->amount / 100, 2)])]);
+            'items' => $this->invoiceService->documentItems($invoice),
+            'format' => $formats ? ['options' => $formats, 'current' => $invoice->document_template_id,
+                'url' => route('admin.invoices.format', $invoice)] : null]);
+    }
+
+    /** Print the invoice with another template. Amounts, items and dates stay as they are. */
+    public function changeFormat(Request $request, InvoiceFormatService $formats, Invoice $invoice)
+    {
+        if (!$this->canChangeFormat()) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->assertInvoiceVisible($invoice);
+        $template = $formats->change($invoice, $request->validate(['format' => ['required', 'string', 'max:40']])['format']);
+
+        return response()->json(['message' => "Invoice {$invoice->invoice_no} now uses the format {$template->title}."]);
+    }
+
+    private function canChangeFormat(): bool
+    {
+        return Gate::allows('super-admin')
+            || (Gate::allows('invoice.view invoice') && Gate::allows('document template.set active document'));
     }
 
     public function receiptData(Invoice $invoice, Transaction $transaction)
@@ -186,8 +247,7 @@ class InvoiceController extends Controller
         return response()->json(['type' => 'receipt', 'title' => 'Receipt: '.$transaction->receipt_no,
             'content' => $transaction->documentTemplate->html_template,
             'variables' => $this->invoiceService->getInvoiceVariables($invoice),
-            'items' => $invoice->items->map(fn ($item) => ['name' => $item->feeType?->name ?? 'Item',
-                'description' => $item->description, 'amount' => number_format($item->amount / 100, 2)]),
+            'items' => $this->invoiceService->documentItems($invoice),
             'extra' => ['receiptNo' => $transaction->receipt_no,
                 'paymentDate' => $transaction->payment_date ? \Carbon\Carbon::parse($transaction->payment_date)->format('d/m/Y') : $transaction->created_at?->format('d/m/Y'),
                 'paidAmount' => number_format($transaction->amount_paid / 100, 2),
@@ -199,6 +259,17 @@ class InvoiceController extends Controller
                     'issued_by_phone' => $transaction->approver?->phone ?? $transaction->approver?->phone_number ?? 'N/A']]]);
     }
 
+    /** Tells the Void Invoice box how much was recorded as received, so staff can correct a wrong payment. */
+    public function recordedPayment(Invoice $invoice)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('invoice.void')) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->assertInvoiceVisible($invoice);
+
+        return response()->json(['recorded_cents' => $this->invoiceService->recordedReceivedCents($invoice)]);
+    }
+
     public function void(VoidInvoiceRequest $request, Invoice $invoice)
     {
         if (Gate::denies('super-admin') && Gate::denies('invoice.void')) {
@@ -206,13 +277,14 @@ class InvoiceController extends Controller
             return redirect()->back()->withInput()->with('error', 'You have no permission.');
         }
 
-        //Gate::authorize('owner-admin', $invoice->lease);
+        $this->assertInvoiceVisible($invoice);
+
         if ($invoice->settlement_refund_id && Gate::denies('super-admin') && Gate::denies('leases.create refund adjustment')) {
             $request->rememberModal($invoice);
             return back()->withInput()->with('error', 'You have no permission to change a post-refund adjustment.');
         }
         try {
-            $this->invoiceService->voidInvoice($invoice, $request->validated('reason'));
+            $this->invoiceService->voidInvoice($invoice, $request->validated('reason'), $request->receivedCents());
         } catch (\Illuminate\Validation\ValidationException $e) {
             $request->rememberModal($invoice);
             return $this->actionError($request, $e);

@@ -36,7 +36,7 @@
                 {{-- Modify Lease (current term only) --}}
                 @if($chargeEditor)
                     <x-form.primary-button type="button"
-                        x-show="activeId === @js($chargeEditor['lease_id'])" x-cloak
+                        x-show="activeId === {{ Js::from($chargeEditor['lease_id']) }}" x-cloak
                         @click.stop="$dispatch('open-modal', 'modify-lease')">
                         Modify Lease
                     </x-form.primary-button>
@@ -334,7 +334,8 @@
                 </template>
             </div>
 
-            <x-invoice-statement-modal :endpoint="route('admin.leases.invoice-statement', $lease)" />
+            <x-invoice-statement-modal :endpoint="route('admin.leases.invoice-statement', $lease)"
+                :document-endpoint="route('admin.leases.invoice-statement.document', $lease)" />
 
             <div class="mt-8">
                 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden p-6 space-y-6">

@@ -63,7 +63,7 @@
                     <x-form.primary-button
                         type="button"
                         loading="loading"
-                        @click="loading = true; window.location.href = '{{ route('admin.document-templates.create') }}'">
+                        @click="loading = true; window.location.href = '{{ route('admin.document-templates.create', array_filter(['category' => in_array($categoryFilter, ['all', 'agreement'], true) ? null : $categoryFilter])) }}'">
 
                         <svg x-show="!loading" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -114,7 +114,9 @@
                                     $catColors = [
                                         'agreement' => 'bg-blue-100 text-blue-700 border-blue-200',
                                         'invoice'   => 'bg-emerald-100 text-emerald-700 border-emerald-200',
+                                        'maintenance_invoice' => 'bg-teal-100 text-teal-700 border-teal-200',
                                         'receipt'   => 'bg-amber-100 text-amber-700 border-amber-200',
+                                        'statement' => 'bg-indigo-100 text-indigo-700 border-indigo-200',
                                         'tos'       => 'bg-purple-100 text-purple-700 border-purple-200',
                                         'privacy'   => 'bg-rose-100 text-rose-700 border-rose-200',
                                     ];
@@ -218,7 +220,7 @@
                                     </div>
                                 </template>
 
-                                {{-- Agreements can have many active templates, so an active one can be switched off. --}}
+                                {{-- Agreements and statements can have many active templates, so an active one can be switched off. --}}
                                 @if(\App\Models\DocumentTemplate::allowsManyActive($agreement->category))
                                 @canany(['super-admin', 'document template.set active document'])
                                 <template x-if="currentStatus === 'active'">
@@ -287,6 +289,10 @@
     </div>
 
     <script>
+        @if(session('success'))
+        // The agreement is stored now, so its unsaved copy on this computer is no longer needed.
+        document.addEventListener('DOMContentLoaded', () => window.clearTemplateDrafts?.());
+        @endif
         function documentTemplatePreviewHtml(content) {
             return window.documentLayout.documentHtml(content, { paged: true });
         }

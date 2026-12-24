@@ -16,7 +16,7 @@
                 </div>
 
                 <!-- Shared desktop navigation -->
-                <div class="hidden xl:-my-px xl:ms-8 xl:flex xl:gap-5" aria-label="{{ __('Main navigation') }}">
+                <div class="hidden xl:-my-px xl:ms-6 xl:flex xl:gap-3 2xl:ms-8 2xl:gap-5" aria-label="{{ __('Main navigation') }}">
                     <x-navigation-menu />
                 </div>
             </div>

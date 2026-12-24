@@ -52,11 +52,11 @@
     <div>
         <x-form.input-label for="fee-category-view" :value="__('Category')" />
         <x-form.input-select id="fee-category-view" :options="['all' => __('All Categories')] + $categoryOptions" :value="request('category', 'all')"
-            @change="if ($event.detail?.value && $event.detail.value !== @js(request('category', 'all'))) {
-                const target = new URL(@js(route('admin.fee-types.index')));
+            @change="if ($event.detail?.value && $event.detail.value !== {{ Js::from(request('category', 'all')) }}) {
+                const target = new URL({{ Js::from(route('admin.fee-types.index')) }});
                 target.searchParams.set('category', $event.detail.value);
-                if (@js(request()->attributes->get('settings_account')?->id)) target.searchParams.set('account_id', @js(request()->attributes->get('settings_account')?->id));
-                if (@js(request('search', ''))) target.searchParams.set('search', @js(request('search', '')));
+                if ({{ Js::from(request()->attributes->get('settings_account')?->id) }}) target.searchParams.set('account_id', {{ Js::from(request()->attributes->get('settings_account')?->id) }});
+                if ({{ Js::from(request('search', '')) }}) target.searchParams.set('search', {{ Js::from(request('search', '')) }});
                 window.location.assign(target.href);
             }" />
     </div>
@@ -171,7 +171,7 @@
     @canany(['super-admin', 'fee types.create', 'fee types.edit'])
     <x-modals.confirmation-modal id="fee-type-editor" :title="__('Fee Type')" max-width="sm:max-w-lg" :overflow-visible="true">
         <x-form.form method="POST" :autofocus="false"
-            x-bind:action="fee.id ? @js(route('admin.fee-types.update', '__FEE__')).replace('__FEE__', fee.id) : @js(route('admin.fee-types.store'))"
+            x-bind:action="fee.id ? {{ Js::from(route('admin.fee-types.update', '__FEE__')) }}.replace('__FEE__', fee.id) : {{ Js::from(route('admin.fee-types.store')) }}"
             @submit.capture="if (savingFee) $event.preventDefault(); else savingFee = true">
             <input type="hidden" name="_method" :value="fee.id ? 'PUT' : 'POST'">
             <input type="hidden" name="fee_type_action" value="save">

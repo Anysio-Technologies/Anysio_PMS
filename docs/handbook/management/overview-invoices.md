@@ -19,7 +19,7 @@ Every charge in Anysio is an invoice. Staff follow up balances and record paymen
 | Recurring rent and charges | Tenant | Automatically, or with **Auto Generate Invoice** on the lease |
 | Manual invoice | Tenant | **Add Manual Invoice** on the lease |
 | Water | Tenant, or the owner when the place has no lease | From meter readings in Utilities |
-| Owner auto invoices | Owner | Monthly, from **Owner Auto Invoices** |
+| Owner auto invoices | Owner | Monthly, from **Owner Auto Invoices**, or together with the water invoice when the charge is set to **Manual generate** |
 | Late penalty and processing fee | Tenant | When a late payment, or a payment by certain methods, is recorded |
 
 Step by step: [Invoices on a lease](handbook:staff/bill-a-lease), [Bill owners automatically](handbook:staff/bill-owners-automatically), [Generate water invoices](handbook:staff/generate-water-invoices).
@@ -33,7 +33,7 @@ Step by step: [Invoices on a lease](handbook:staff/bill-a-lease), [Bill owners a
 
 ## Corrections
 
-- **Void** cancels a wrong invoice; any amount paid goes back to the wallet. See [Void an invoice](handbook:staff/void-an-invoice).
+- **Void** cancels a wrong invoice; any amount paid goes back to the wallet. If the payment was recorded wrongly, staff tick **Wrong payment received** and only the actual amount goes to the wallet. See [Void an invoice](handbook:staff/void-an-invoice).
 - Utility invoices are corrected from the utility charge.
 - Once a checkout refund is approved, the lease's invoices are locked until the approval is revoked.
 
@@ -44,7 +44,7 @@ In **Settings**:
 - **Payment → Late Payment Penalty**: grace period, amount, frequency, maximum, and which fee categories it applies to.
 - **Payment → Processing Fee**: an extra charge for chosen payment methods.
 - **Payment → Payment Collection & Wallet Policy**: wallet auto-pay.
-- **Payment → Owner Auto Invoices**: the monthly charges for owners, their price (with a different price for some properties), the day they are generated and the month they are for.
+- **Payment → Owner Auto Invoices**: the monthly charges for owners, their price (with a different price for some properties), and whether they are generated on a chosen day or added to the water invoice.
 - **Invoice → Recurring Invoice Settings**: auto or manual recurring invoices.
 - **Invoice → Due Date**: **Due Date Days**, used by every invoice. See below.
 - **Invoice → Pay Older Invoices First**: which invoice types must be paid in date order.
@@ -67,7 +67,7 @@ Every invoice gets its due date from one setting: **Settings → Invoice → Due
 
 The setting of the account that manages the lease or place is used. Anysio subscription invoices do not use this setting.
 
-The look of invoices and receipts comes from document templates. See [Manage document templates](handbook:staff/manage-agreement-templates).
+The look of invoices, receipts and statements comes from document templates. See [Manage document templates](handbook:staff/manage-agreement-templates).
 
 ## Permissions
 

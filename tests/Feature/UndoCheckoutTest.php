@@ -260,4 +260,73 @@ class UndoCheckoutTest extends TestCase
         $this->allowed = false;
         $this->assertFalse($shown('Check Out', 'draft'));
     }
+
+    /** A 2028 lease entered as new after the renewed term was checked out, with one paid rent and a paid deposit on each. */
+    private function separateNextLease(): string
+    {
+        $next = '01kd0000000000000000000001';
+        $this->checkOut();
+        $this->lease($next, ['status' => 'New', 'start_date' => '2027-11-01', 'end_date' => '2028-10-31']);
+        foreach (['first' => 50000, $next => 70000] as $lease => $cents) {
+            DB::table('lease_charges')->insert(['id' => "deposit-$lease", 'lease_id' => $lease, 'charge_type' => 'refundable', 'amount' => $cents]);
+            DB::table('invoices')->insert(['id' => "invoice-$lease", 'lease_id' => $lease, 'invoice_no' => "INV-$lease", 'status' => 'paid', 'total_amount' => $cents, 'amount_paid' => $cents]);
+            DB::table('invoice_items')->insert(['id' => "item-$lease", 'invoice_id' => "invoice-$lease", 'lease_charge_id' => "deposit-$lease", 'amount' => $cents]);
+            DB::table('transaction_allocations')->insert(['invoice_item_id' => "item-$lease", 'amount_cents' => $cents]);
+        }
+        DB::table('units')->where('id', 'unit')->update(['status' => 'Maintenance']);
+
+        return $next;
+    }
+
+    public function test_link_renewal_previews_first_then_links_without_touching_invoices(): void
+    {
+        $next = $this->separateNextLease();
+        $snapshot = fn () => array_map(fn ($table) => DB::table($table)->orderBy('id')->get()->toArray(),
+            ['invoices', 'invoice_items', 'transaction_allocations', 'lease_charges']);
+        $money = $snapshot();
+        $leases = DB::table('leases')->orderBy('id')->get()->toArray();
+        $arguments = ['previous' => self::RENEWED, 'next' => $next];
+
+        $this->artisan('leases:link-renewal', $arguments)
+            ->expectsOutputToContain('after linking: RM 1,200.00')->expectsOutputToContain('counted twice')
+            ->expectsOutputToContain('nothing was saved')->assertSuccessful();
+        $this->artisan('leases:link-renewal', $arguments + ['--apply' => true])->expectsOutputToContain('--reason')->assertFailed();
+        $this->assertEquals($leases, DB::table('leases')->orderBy('id')->get()->toArray());
+
+        $this->artisan('leases:link-renewal', $arguments + ['--apply' => true, '--reason' => 'Entered as new by mistake'])->assertSuccessful();
+        $previous = Lease::findOrFail(self::RENEWED);
+        $linked = Lease::findOrFail($next);
+        $this->assertSame(['Renew', false, null], [$previous->status, $previous->is_current, $previous->checked_out_at]);
+        $this->assertSame(['Renew', true, self::RENEWED], [$linked->status, $linked->is_current, $linked->parent_lease_id]);
+        $this->assertSame(RefundStatus::CANCELLED, Refund::where('lease_id', self::RENEWED)->sole()->status);
+        $this->assertSame(120000, app(RefundService::class)->getDepositCollectedCents($linked));
+        $this->assertSame('occupied', strtolower(DB::table('units')->where('id', 'unit')->value('status')));
+        $this->assertStringContainsString('Entered as new by mistake', DB::table('audit_logs')->where('event', 'renewal_linked')->value('new_values'));
+        $this->assertEquals($money, $snapshot());
+        $this->artisan('leases:link-renewal', $arguments)->expectsOutputToContain('already a renewal')->assertFailed();
+    }
+
+    public function test_link_renewal_refuses_leases_that_do_not_follow_each_other(): void
+    {
+        $next = $this->separateNextLease();
+        $refused = function (string $table, string $id, array $change, string $message) use ($next) {
+            $before = (array) DB::table($table)->where('id', $id)->first(array_keys($change));
+            DB::table($table)->where('id', $id)->update($change);
+            $this->artisan('leases:link-renewal', ['previous' => self::RENEWED, 'next' => $next, '--apply' => true, '--reason' => 'x'])
+                ->expectsOutputToContain($message)->assertFailed();
+            $this->assertNull(DB::table('leases')->where('id', $next)->where('parent_lease_id', self::RENEWED)->value('id'));
+            DB::table($table)->where('id', $id)->update($before);
+        };
+        $refused('leases', $next, ['tenant_id' => 'someone-else'], 'different tenants');
+        $refused('leases', $next, ['leasable_id' => 'other-unit'], 'different places');
+        $refused('leases', $next, ['start_date' => '2027-10-31'], 'must start after');
+        $refused('leases', $next, ['status' => 'cancelled', 'is_current' => false], 'must be a current lease');
+        $refused('refunds', Refund::where('lease_id', self::RENEWED)->sole()->id, ['status' => 'pending'], 'waiting for approval');
+
+        DB::table('invoices')->insert(['id' => 'owed', 'lease_id' => self::RENEWED, 'status' => 'unpaid', 'amount_balance' => 100]);
+        $refused('leases', $next, ['status' => 'New'], 'unpaid invoices');
+        DB::table('invoices')->where('id', 'owed')->delete();
+        $this->lease('third', ['status' => 'New', 'start_date' => '2028-11-01', 'end_date' => '2029-10-31']);
+        $refused('leases', $next, ['status' => 'New'], 'already has another current lease');
+    }
 }

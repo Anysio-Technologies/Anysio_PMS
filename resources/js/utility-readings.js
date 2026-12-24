@@ -1,9 +1,18 @@
 import { smartScan } from './meter-scan.js';
 import { meterWalk } from './meter-walk.js';
-import { tariffCalculation, scaledDecimal } from './utility-decimal.js';
+import { tariffCalculation, scaledDecimal, formatDecimal, formatMoney } from './utility-decimal.js';
 
 const draftFields = ['previous', 'previousDate', 'current', 'rate', 'revision', 'eventId', 'reprice', 'billAmount', 'billReference', 'scanId'];
 const draftFingerprint = row => JSON.stringify(draftFields.map(field => field === 'reprice' ? !!row[field] : String(row[field] ?? '')));
+
+const comparedPlaces = { previous: 3, current: 3, rate: 6, billAmount: 2 };
+/** 12.5 and 12.500 are the same reading. */
+const sameValue = (field, a, b) => {
+    const [first, second] = [String(a ?? '').trim(), String(b ?? '').trim()];
+    if (first === second) return true;
+    const places = comparedPlaces[field], scaled = places === undefined ? null : scaledReading(first, places);
+    return scaled !== null && first !== '' && second !== '' && scaled === scaledReading(second, places);
+};
 
 export function scaledReading(value, places) {
     const text = String(value ?? '').trim();
@@ -46,15 +55,14 @@ export function calculateWaterReading(row) {
                 usage = closing - previous + current - opening;
             }
         } else usage = current - previous;
-        if (usage < 0n) return { usage: null, amount: null, error: 'This reading can be saved. It is lower than the previous reading and needs review before invoicing.' };
-        formatted = `${usage / 1000n}.${String(usage % 1000n).padStart(3, '0')}`;
+        formatted = formatDecimal(usage, 3);
     }
     if (row.rate !== '' && row.rate !== null) {
         if (usage === null) return { usage: formatted, amount: null, error: '' };
         const rate = scaledReading(row.rate, 6);
         if (rate === null) return { usage: formatted, amount: null, error: 'Enter a valid rate (up to 6 decimals).' };
-        const cents = (usage * rate + 5000000n) / 10000000n;
-        if (cents > 2147483647n) return { usage: formatted, amount: null, error: 'Calculated amount exceeds the supported limit.' };
+        const cents = usage < 0n ? -((-usage * rate + 5000000n) / 10000000n) : (usage * rate + 5000000n) / 10000000n;
+        if (cents > 2147483647n || cents < -2147483647n) return { usage: formatted, amount: null, error: 'Calculated amount exceeds the supported limit.' };
         return { usage: formatted, amount: Number(cents), error: '' };
     }
     if (!row.tariff) return { usage: formatted, amount: null, error: '' };
@@ -96,11 +104,14 @@ function readingsState(config) {
         // The meter open in the check panel (photo, history, meter event, provider bill).
         checkRowId: '', checkShake: false, scanPanelOpen: false,
         draftRetained: false,
+        // Typed readings that were not saved because someone saved the meter first, or it changed.
+        notices: [],
         readingDate: config.readingDate || '', commonRate: '', flatOverrideConfirmed: false, submitting: false,
         init() {
             if (this.selectedProperty && !this.buildingOptions.some(option => option.value === this.selectedProperty)) this.selectedProperty = '';
             this.rows = (config.rows || []).map(row => ({ scanId: '', scan: null, scanBusy: false, ...row }));
-            this.rows.forEach(row => { row.original = this.signature(row); });
+            this.rows.forEach(row => this.syncRow(row));
+            this.addNotices(config.notices);
             this.rowsById = Object.fromEntries(this.rows.map(row => [row.id, row]));
             this.selectedIds = (config.selectedIds || []).filter(id => this.rowsById[id]);
             this.restoreDraft();
@@ -108,15 +119,60 @@ function readingsState(config) {
             if (config.draftKey) this.persistDraft();
             this.walkInit();
         },
-        restoreRows(entries) {
+        /** Remembers the values just received from the server, which drafts are compared with and discarding goes back to. */
+        syncRow(row) {
+            row.server = Object.fromEntries(draftFields.filter(field => Object.hasOwn(row, field)).map(field => [field, row[field]]));
+            row.original = this.signature(row);
+        },
+        useServerValues(row) {
+            for (const field of draftFields) {
+                if (Object.hasOwn(row.server, field)) row[field] = row.server[field];
+                else delete row[field];
+            }
+        },
+        /**
+         * Puts typed readings back. Whoever saved first is kept: when a meter was saved after the draft was typed, the draft
+         * is dropped for the saved reading. A draft always takes the server's newest revision, or it could never be saved.
+         * @param ownSaves meters this page saved itself; what was typed after that is a newer edit, not an old one
+         */
+        restoreRows(entries, ownSaves = new Set()) {
             if (!Array.isArray(entries)) return;
             for (const old of entries) {
                 const row = Object.hasOwn(this.rowsById, old?.id) ? this.rowsById[old.id] : null;
-                // Retain the original revision: restored drafts cannot overwrite newer server data.
-                if (row && !row.locked) for (const field of draftFields) {
-                    if (Object.hasOwn(old, field)) row[field] = old[field] ?? '';
+                if (!row) continue;
+                const { server } = row, changed = Object.hasOwn(old, 'revision') && old.revision !== server.revision;
+                if (row.locked || (changed && row.hasReading && !ownSaves.has(row.id))) {
+                    this.useServerValues(row);
+                    this.noticeDropped(row, old);
+                    continue;
                 }
+                for (const field of draftFields) if (Object.hasOwn(old, field)) row[field] = old[field] ?? '';
+                if (!changed) continue;
+                row.revision = server.revision;
+                if (row.previousLocked) row.previous = server.previous;
+                if (row.previousDateLocked) row.previousDate = server.previousDate;
+                if (row.eventId && !row.events?.some(event => event.id === row.eventId)) row.eventId = server.eventId ?? '';
             }
+        },
+        noticeDropped(row, old) {
+            const typed = String(old.current ?? ''), differs = field => Object.hasOwn(old, field) && !sameValue(field, old[field], row.server[field]);
+            if (typed === '' && String(old.billAmount ?? '') === '') return;
+            if ((typed === '' || !differs('current')) && !['previous', 'previousDate', 'rate', 'eventId', 'billAmount', 'billReference'].some(differs)) return;
+            this.addNotices([{ id: row.id, label: row.label, reason: row.locked ? 'locked' : 'saved', saved: String(row.server.current ?? ''), typed }]);
+        },
+        addNotices(notices) {
+            for (const notice of notices || []) {
+                if (!notice.same) this.notices = [...this.notices.filter(entry => entry.id !== notice.id), notice];
+            }
+        },
+        noticeText({ reason, saved, typed }) {
+            const otherOnly = typed === '' || sameValue('current', saved, typed);
+            if (reason === 'changed') return 'Its previous reading, meter event or tariff changed after you opened this page.'
+                + (typed !== '' ? ' Your reading ' + typed + ' is still in the list.' : '') + ' Check it, then save again.';
+            const kept = saved === '' ? '' : saved + ' was saved first and is kept. ';
+            const lost = otherOnly ? 'The other details you entered were not saved.' : 'You typed ' + typed + ', which was not saved.';
+            return kept + lost + (reason === 'locked' ? ' This meter is invoiced, shared between tenants or has a later reading, so it can\'t be changed here.'
+                : ' To change it, edit the reading and save again.');
         },
         draftStorage() {
             return config.storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
@@ -140,7 +196,7 @@ function readingsState(config) {
                     ? config.savedDraft.rows : [];
                 const remaining = cached.rows.filter(row => !saved?.some(entry => entry.id === row.id && draftFingerprint(entry) === draftFingerprint(row)));
                 if (!remaining.length && (cached.rows.length || saved.length)) { this.draftStorage()?.removeItem(config.draftKey); return; }
-                this.restoreRows(remaining);
+                this.restoreRows(remaining, new Set(saved.map(entry => entry.id).filter(id => !config.savedDraft.leftOut?.includes(id))));
                 if (!Array.isArray(config.oldRows) && typeof cached.readingDate === 'string') this.readingDate = cached.readingDate;
                 if (!config.building && this.buildingOptions.some(option => option.value === cached.property)) this.selectedProperty = cached.property;
             } catch {
@@ -167,13 +223,7 @@ function readingsState(config) {
             }
         },
         discardDraft() {
-            for (const original of config.rows || []) {
-                const row = this.rowsById[original.id];
-                if (row) for (const field of draftFields) {
-                    if (Object.hasOwn(original, field)) row[field] = original[field];
-                    else delete row[field];
-                }
-            }
+            this.rows.forEach(row => this.useServerValues(row));
             this.readingDate = config.readingDate || '';
             this.persistDraft();
         },
@@ -265,7 +315,7 @@ function readingsState(config) {
             const kind = row.scan?.check?.kind || '';
             if (['lower', 'high', 'wrong', 'reused'].includes(kind)) return 'check';
             if (['unclear', 'same'].includes(kind)) return 'unclear';
-            if (!row.locked && this.entryError(row)) return 'check';
+            if (!row.locked && (this.entryError(row) || this.unsavedCredit(row))) return 'check';
             const method = this.profile(row)?.calculation;
             if (method === 'fixed') return 'fixed';
             if (method === 'actual_bill' && !row.locked && (row.billAmount === '' || row.billAmount == null)) return 'bill';
@@ -275,15 +325,30 @@ function readingsState(config) {
         },
         rowBadge(row) {
             const status = this.rowStatus(row);
-            const label = ['check', 'unclear'].includes(status) && scanLabels[row.scan?.check?.kind] ? scanLabels[row.scan.check.kind] : readingStatuses[status].label;
+            const label = ['check', 'unclear'].includes(status) && scanLabels[row.scan?.check?.kind] ? scanLabels[row.scan.check.kind]
+                : status === 'check' && !this.entryError(row) ? scanLabels.lower : readingStatuses[status].label;
             return { status, label, classes: readingStatuses[status].badge };
+        },
+        /** A lower reading is billed as a credit; until it is saved the page asks for a second look, in case it was typed wrong. */
+        isCredit(row) {
+            const usage = this.calculation(row).usage;
+            return usage !== null && usage.startsWith('-');
+        },
+        unsavedCredit(row) { return this.isDirty(row) && this.isCredit(row); },
+        creditMessage(row) {
+            const { usage, amount } = this.calculation(row);
+            return 'Lower than the last reading (' + row.previous + '). Usage is ' + usage + ' m³'
+                + (amount !== null && amount < 0 ? ', so the invoice will show a credit of ' + this.money(amount) : '')
+                + '. If this is right, save it. If the meter was replaced, reset or went past its highest number, record a meter event instead.';
         },
         needsCheck(row) { return readingStatuses[this.rowStatus(row)].tab === 'check'; },
         /** What the check panel says about the meter: the photo check, or why the reading can't be used. */
         statusMessage(row) {
             if (!row) return '';
-            if (row.scan?.check?.message && row.scan.check.kind !== 'ok') return row.scan.check.message;
+            if (row.scan?.check?.message && row.scan.check.kind !== 'ok' && row.scan.check.kind !== 'lower') return row.scan.check.message;
             if (!row.locked && this.entryError(row)) return this.entryError(row);
+            if (!row.locked && this.isCredit(row)) return this.creditMessage(row);
+            if (row.scan?.check?.kind === 'lower') return row.scan.check.message;
             if (this.rowStatus(row) === 'bill') return 'Enter the provider bill amount and reference for this meter.';
             return '';
         },
@@ -355,7 +420,7 @@ function readingsState(config) {
         },
         get ready() { return this.rows.filter(row => !row.locked && this.calculation(row).amount !== null && !this.error(row)).length; },
         get total() { return this.rows.reduce((sum, row) => sum + (this.calculation(row).amount ?? 0), 0); },
-        money(cents) { return new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(cents / 100); },
+        money: formatMoney,
         formatReadingDate(value) { return value ? value.split('-').reverse().join('/') : '—'; },
         get payload() {
             const visibleIds = new Set(this.visibleRows.map(row => row.id));
@@ -380,6 +445,9 @@ export function utilityAllocationEditor(sourceAmount, from, to, leases, submeter
         addLease() { this.rows.push({ lease_id: '', weight: '1', amount: '', from_date: from, to_date: to, submeter_reading_id: '' }); },
         useAllLeases() { this.rows = leases.map(lease => ({ lease_id: lease.id, weight: '1', amount: '', from_date: lease.from, to_date: lease.to, submeter_reading_id: '' })); },
         get result() {
+            // A credit is shared exactly like a charge of the same size.
+            const credit = Number(sourceAmount) < 0, source = BigInt(sourceAmount) * (credit ? -1n : 1n);
+            const signed = amounts => amounts.map(amount => credit ? -Number(amount) : Number(amount));
             const keys = this.rows.map(row => row.lease_id || 'landlord');
             if (!keys.length || new Set(keys).size !== keys.length) return null;
             let weights = this.rows.map(row => {
@@ -396,19 +464,19 @@ export function utilityAllocationEditor(sourceAmount, from, to, leases, submeter
                 return 1n;
             });
             if (this.method === 'manual') {
-                const amounts = this.rows.map(row => scaledDecimal(row.amount, 2));
-                return amounts.some(a => a === null) || amounts.reduce((a, b) => a + b, 0n) !== BigInt(sourceAmount) ? null : amounts.map(Number);
+                const amounts = this.rows.map(row => scaledDecimal(row.amount, 2, credit));
+                return amounts.some(a => a === null || (credit && a > 0n)) || amounts.reduce((a, b) => a + b, 0n) !== BigInt(sourceAmount) ? null : amounts.map(Number);
             }
             if (weights.some(w => w === null || w <= 0n)) return null;
             const total = weights.reduce((a, b) => a + b, 0n);
             if (this.method === 'percentage' && total !== 100000000n) return null;
-            const amounts = weights.map(w => BigInt(sourceAmount) * w / total);
-            const remaining = Number(BigInt(sourceAmount) - amounts.reduce((a, b) => a + b, 0n));
-            const indices = weights.map((w, index) => ({ index, remainder: BigInt(sourceAmount) * w % total, key: keys[index] }));
+            const amounts = weights.map(w => source * w / total);
+            const remaining = Number(source - amounts.reduce((a, b) => a + b, 0n));
+            const indices = weights.map((w, index) => ({ index, remainder: source * w % total, key: keys[index] }));
             indices.sort((a, b) => a.remainder === b.remainder ? (a.key < b.key ? -1 : 1) : (a.remainder > b.remainder ? -1 : 1));
             indices.slice(0, remaining).forEach(item => amounts[item.index]++);
-            return amounts.map(Number);
+            return signed(amounts);
         },
-        money(cents) { return new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(cents / 100); },
+        money: formatMoney,
     };
 }

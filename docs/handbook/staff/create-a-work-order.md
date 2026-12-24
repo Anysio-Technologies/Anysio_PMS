@@ -96,7 +96,9 @@ Bill all the finished jobs of one tenant, or of one owner, on a single invoice:
 1. In the Maintenance list, choose **Completed, not invoiced** in the status filter.
 2. Tick the box in the **Actions** column of each job to bill. Jobs paid by someone else can't be ticked at the same time: one invoice bills one tenant lease, or the owner of one property, unit or room.
 3. A bar appears above the list showing how many jobs are ticked, who pays and the total. It stays at the top of the screen while you scroll. Click **Clear** to start again.
-4. Click **Create Invoice**, check the jobs and amounts, then click **Create invoice**.
+4. Click **Create Invoice**, check the jobs and amounts, enter a **Remark on the invoice (optional)** such as "Deposit refund", then click **Create invoice**. If you leave the remark empty, the invoice prints the job numbers.
+
+Maintenance invoices can have their own format. See [Manage document templates](handbook:staff/manage-agreement-templates).
 
 The invoice has one line for each job, and each job records **Invoice created** under **Dates & Activity**. Creating invoices needs the **Complete** maintenance permission and the **Add Manual Invoice** permission; without them the boxes don't show.
 
@@ -108,7 +110,7 @@ If you billed the owner, a **Maintenance** owner invoice is created for that pro
 
 ### Invoice one job, or change who pays
 
-A completed job with no invoice also shows a **Create Invoice** button on **Maintenance Details** (and a circular-arrow icon in the Actions column of the list). It opens **Who Pays** and **Charge Amount**, starting from what was chosen at completion. Use it to bill just this job, or to fix who pays or the amount (for example when it was left at 0). Click **Create invoice** to bill the tenant or the owner. Outsider jobs and check-out jobs don't have this button.
+A completed job with no invoice also shows a **Create Invoice** button on **Maintenance Details** (and a circular-arrow icon in the Actions column of the list). It opens **Who Pays** and **Charge Amount**, starting from what was chosen at completion. Use it to bill just this job, or to fix who pays or the amount (for example when it was left at 0). You can also enter a **Remark on the invoice (optional)**. Click **Create invoice** to bill the tenant or the owner. Outsider jobs and check-out jobs don't have this button.
 
 ### Fix a wrong charge
 

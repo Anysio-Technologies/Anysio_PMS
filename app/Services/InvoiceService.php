@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
-use App\Models\{Invoice, Lease, FeeType, User, DocumentTemplate, Tenants, Wallet, LeaseCharge, Property, Unit, Room};
+use App\Models\{Invoice, Lease, FeeType, User, DocumentTemplate, Tenants, Wallet, WalletTransaction, Transaction, LeaseCharge, Property, Unit, Room};
 use Carbon\Carbon;
 use Illuminate\Support\Facades\{DB, Log, Auth};
 use Illuminate\Support\HtmlString;
+use App\Support\Money;
 
 class InvoiceService
 {
@@ -24,100 +25,11 @@ class InvoiceService
         private readonly SettingService $settingService,
     ) {}
 
-    public static function statementFilterRules(): array
-    {
-        return [
-            'statement_from' => ['nullable', 'date_format:Y-m-d'],
-            'statement_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:statement_from'],
-            'statement_kind' => ['nullable', 'in:invoice,payment,wallet_credit,wallet_payment,wallet_other'],
-            'statement_invoice' => ['nullable', 'string', 'max:100'],
-            'statement_page' => ['nullable', 'integer', 'min:1'],
-        ];
-    }
-
     public function getIndexInvoices(?string $actualId, ?string $effectiveId, bool $superAdmin, int $page = 1)
     {
         $invoices = Invoice::indexPage($actualId, $effectiveId, $superAdmin, $page);
         $invoices->setCollection($invoices->getCollection()->map(fn ($invoice) => (object) $this->transformInvoice($invoice)));
         return $invoices;
-    }
-
-    public function getStatementSummary(?string $actualId, ?string $effectiveId, bool $superAdmin, ?string $leaseId): array
-    {
-        return Invoice::statementSummary($actualId, $effectiveId, $superAdmin, $leaseId);
-    }
-
-    public function getStatement(?string $actualId, ?string $effectiveId, bool $superAdmin, array $filters = [], ?string $leaseId = null)
-    {
-        $page = Invoice::statementPage($actualId, $effectiveId, $superAdmin, $filters, $leaseId);
-        [$payments, $movements] = Invoice::statementPaymentDetails(
-            $page->getCollection()->where('event_kind', 'payment')->pluck('event_id')->all(),
-            $actualId, $effectiveId, $superAdmin, $leaseId,
-        );
-        [$invoices, $walletUsers] = Invoice::statementDetails(
-            $page->getCollection()->pluck('invoice_id')->filter()->unique()->all(),
-            $page->getCollection()->pluck('wallet_user_id')->filter()->unique()->all(),
-        );
-        $page->setCollection($page->getCollection()->map(function ($event) use ($invoices, $walletUsers, $payments, $movements) {
-            $invoice = $invoices->get($event->invoice_id);
-            $walletEvent = str_starts_with($event->event_kind, 'wallet_');
-            $person = $walletEvent ? $walletUsers->get($event->wallet_user_id) : ($invoice?->lease?->tenant?->user ?? $invoice?->user);
-            $asset = $invoice?->lease?->leasable;
-            $payee = $asset instanceof Room ? $asset->unit?->owner : $asset?->owner;
-            $labels = ['invoice' => 'Invoice issued', 'payment' => 'Invoice payment applied', 'wallet_credit' => 'Wallet credit', 'wallet_payment' => 'Wallet debit', 'wallet_other' => 'Wallet entry'];
-            $displayAmount = $event->amount === null ? null : (int) $event->amount;
-            $payment = $payments->get($event->event_id);
-            $children = $event->event_kind === 'payment' ? $movements->get($event->event_id, collect()) : collect();
-            $verb = match ($event->event_kind) {
-                'invoice' => 'Charged', 'payment' => 'Applied', 'wallet_credit' => 'Wallet credited',
-                'wallet_payment' => $event->source_type === 'invoice_payment' ? 'Wallet used' : 'Wallet debited', default => 'Wallet movement',
-            };
-            $label = $labels[$event->event_kind];
-            if ($event->event_kind === 'payment' && strtolower($event->payment_method ?? '') === 'wallet') $label = 'Wallet payment';
-            if ($event->event_kind === 'wallet_payment' && $event->source_type === 'invoice_payment') $label = 'Wallet payment';
-            return [
-                'id' => $event->event_kind.':'.$event->event_id,
-                'kind' => $event->event_kind,
-                'label' => $label,
-                'lease_id' => $invoice?->lease_id,
-                'lease_label' => $asset?->display_name,
-                'billing_period' => $invoice?->period?->format('M Y'),
-                'due_date' => $invoice?->due_date?->format('d/m/Y'),
-                'invoice_paid' => $invoice?->amount_paid,
-                'invoice_balance' => $invoice?->amount_balance,
-                'status' => $event->event_kind === 'invoice' ? ucfirst($event->source_type ?? 'Not recorded') : 'Recorded',
-                'linked_wallet' => $children->all(),
-                'stored_paid' => $payment?->amount_paid,
-                'stored_excess' => $payment?->amount_excess,
-                'date' => $event->recorded_at ? Carbon::parse($event->recorded_at)->format('d/m/Y') : 'Not recorded',
-                'payment_date' => $event->event_kind === 'payment' && $payment?->payment_date ? Carbon::parse($payment->payment_date)->format('d/m/Y') : null,
-                'recorded_at' => $event->recorded_at ? Carbon::parse($event->recorded_at)->format('d/m/Y H:i:s') : null,
-                'date_only' => (bool) $event->date_only,
-                'party_label' => $walletEvent ? 'Wallet holder' : 'Billed to',
-                'party' => $person?->name ?? 'Not recorded',
-                'payee' => $invoice?->lease ? ($payee?->name ?? 'Not recorded') : null,
-                'issuer' => $invoice?->documentTemplate?->user?->name,
-                'invoice_no' => $event->invoice_no,
-                'receipt_no' => $event->receipt_no,
-                'reference' => $event->reference,
-                'source_type' => $walletEvent
-                    ? ucfirst(str_replace('_', ' ', $event->source_type ?? ''))
-                    : 'Current invoice status: '.($event->source_type ?? 'Not recorded'),
-                'payment_method' => $event->payment_method,
-                'amount_cents' => $event->amount === null ? null : (int) $event->amount,
-                'amount' => $displayAmount === null ? 'Not recorded' : $verb.' RM'.number_format(($walletEvent ? abs($displayAmount) : $displayAmount) / 100, 2),
-                'amount_class' => 'text-slate-800',
-                'description' => filled($event->description) ? $event->description : null,
-                'invoice_remarks' => $event->event_kind !== 'invoice' && filled($invoice?->remarks) ? $invoice->remarks : null,
-                // Fee lines are invoice context, not a guessed allocation of partial payments.
-                'fees' => $invoice?->items->map(fn ($item) => [
-                    'name' => $item->feeType?->name ?? 'Not recorded',
-                    'amount' => $item->amount,
-                    'description' => filled($item->description) ? $item->description : null,
-                ])->all() ?? [],
-            ];
-        }));
-        return $page->appends(array_filter($filters, fn ($v, $k) => $k !== 'statement_page' && $v !== null && $v !== '', ARRAY_FILTER_USE_BOTH));
     }
 
     /**
@@ -146,13 +58,16 @@ class InvoiceService
                 throw new \RuntimeException('Authenticated user required to generate invoices.');
             }
 
-            $template = DocumentTemplate::where('category', 'invoice')
-                ->where('status', 'active')
-                ->where(function($query) use ($currentUser) {
-                    $query->where('user_id', $currentUser->id)
-                        ->orWhereNull('user_id'); 
-                })
-                ->first() ?? DocumentTemplate::where('category', 'invoice')->where('status', 'active')->first();
+            // Maintenance keeps its own format after checkout too, when the type becomes an adjustment.
+            $template = ($data['type'] ?? null) === 'maintenance'
+                ? DocumentTemplate::forMaintenanceInvoice($currentUser->id)
+                : DocumentTemplate::where('category', 'invoice')
+                    ->where('status', 'active')
+                    ->where(function($query) use ($currentUser) {
+                        $query->where('user_id', $currentUser->id)
+                            ->orWhereNull('user_id'); 
+                    })
+                    ->first() ?? DocumentTemplate::where('category', 'invoice')->where('status', 'active')->first();
 
             ['validated_items' => $items, 'total_cents' => $totalCents] = $this->processAndValidateItems($currentUser, $data['items']);
 
@@ -173,6 +88,7 @@ class InvoiceService
                 'amount_balance'       => $totalCents,
                 'status'               => 'unpaid',
                 'remarks'              => $data['remarks'] ?? null,
+                ...(filled($data['prepared_by'] ?? null) ? ['prepared_by' => $data['prepared_by']] : []),
                 ...($adjustment ? ['settlement_refund_id' => $completedRefund->id, 'adjustment_reason' => trim($data['adjustment_reason'])] : []),
             ]);
 
@@ -225,6 +141,29 @@ class InvoiceService
             });
         }
         return $summary;
+    }
+
+    /**
+     * Settles a new invoice with nothing to collect. A total below zero (a water credit) goes to the payer's wallet,
+     * and the invoice is Paid with that credit as its paid amount, so it is never chased, penalised or paid.
+     */
+    public function settleCreditInvoice(Invoice $invoice): bool
+    {
+        if ($invoice->total_amount > 0) return false;
+        return DB::transaction(function () use ($invoice) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            // Settled once only: running this again must not credit the wallet twice.
+            if ($invoice->status === Invoice::STATUS_PAID && $invoice->amount_paid === $invoice->total_amount && $invoice->amount_balance === 0) return true;
+            if ($invoice->total_amount < 0) {
+                $payerId = $invoice->payerUserId();
+                if (!$payerId) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['invoices' => 'The credit on '.$invoice->invoice_no.' has no tenant or owner wallet to go to.']);
+                }
+                $this->walletService->credit($payerId, -$invoice->total_amount, 'invoice_credit', $invoice->id, 'Credit from invoice '.$invoice->invoice_no);
+            }
+            $invoice->update(['amount_paid' => $invoice->total_amount, 'amount_balance' => 0, 'status' => Invoice::STATUS_PAID]);
+            return true;
+        });
     }
 
     public function mergeWalletPaymentSummary(?array $combined, array $summary): array
@@ -333,11 +272,35 @@ class InvoiceService
     }
 
     /**
-     * Soft-cancel an invoice while preserving the audit trail.
+     * Money staff recorded as received for this invoice, in cents: what was applied to it plus any excess
+     * that went to the wallet. Money paid from the wallet is left out, because it was already there.
      */
-    public function voidInvoice(Invoice $invoice, string $reason): void
+    public function recordedReceivedCents(Invoice $invoice): int
     {
-        DB::transaction(function () use ($invoice, $reason) {
+        $userId = $invoice->payerUserId();
+        if ($invoice->isVoid() || $invoice->amount_paid <= 0 || !$userId) return 0;
+
+        // Older wallet rows point to the receipt instead of the invoice.
+        $references = Transaction::withTrashed()->where('invoice_id', $invoice->id)->pluck('id')->push($invoice->id);
+        $movements = WalletTransaction::whereIn('reference_id', $references)
+            ->whereIn('wallet_id', Wallet::where('user_id', $userId)->select('id'))
+            ->whereIn('type', ['overpayment_credit', 'invoice_payment'])
+            ->selectRaw('type, SUM(amount) as total')->groupBy('type')->pluck('total', 'type');
+        // Wallet money used on this invoice can also have covered its late penalty, which is a separate invoice.
+        $fromWallet = min((int) $invoice->amount_paid, -(int) ($movements['invoice_payment'] ?? 0));
+
+        return (int) $invoice->amount_paid - $fromWallet + (int) ($movements['overpayment_credit'] ?? 0);
+    }
+
+    /**
+     * Soft-cancel an invoice while preserving the audit trail.
+     *
+     * @param int|null $receivedCents What was really received, when the payment was recorded wrongly. Only this
+     *                                much of the recorded payment stays in the wallet. Null: the payment was right.
+     */
+    public function voidInvoice(Invoice $invoice, string $reason, ?int $receivedCents = null): void
+    {
+        DB::transaction(function () use ($invoice, $reason, $receivedCents) {
             $refundService = app(RefundService::class);
             $refunds = $refundService->assertInvoiceVoidAllowed($invoice);
             $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
@@ -347,6 +310,8 @@ class InvoiceService
             if (trim($reason) === '') {
                 throw \Illuminate\Validation\ValidationException::withMessages(['reason' => 'Enter a reason for voiding the invoice.']);
             }
+            $neverReceivedCents = $receivedCents === null ? 0 : $this->neverReceivedCents($invoice, $receivedCents);
+
             // 1. If the invoice was paid or partial, refund the actual amount paid into the user's wallet
             $amountPaid = $invoice->amount_paid ?? 0;
             $amountInCents = (int) round($amountPaid); // Ensure you are working with cents consistently
@@ -361,6 +326,20 @@ class InvoiceService
                 }
             }
 
+            if ($neverReceivedCents > 0) {
+                $this->takeBackNeverReceived($invoice, $neverReceivedCents, $receivedCents);
+            }
+
+            // A credit invoice put money into the wallet, so voiding takes it back out.
+            if ($amountInCents < 0 && ($userId = $invoice->payerUserId())) {
+                if ((int) $this->walletService->getBalance($userId) < -$amountInCents) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => 'The RM '.number_format(-$amountInCents / 100, 2)
+                        .' credit from this invoice is no longer in the wallet, so it cannot be voided. Create a manual invoice for the difference instead.']);
+                }
+                $this->walletService->debit($userId, -$amountInCents, 'invoice_credit_reversal', $invoice->id,
+                    "Credit taken back from voided invoice #{$invoice->invoice_no}: {$reason}");
+            }
+
             // 2. Void the invoice
             $remarks = $invoice->remarks ? $invoice->remarks . "\n" : '';
             $remarks .= '[VOIDED ' . now()->format('Y-m-d H:i') . '] ' . $reason;
@@ -371,6 +350,37 @@ class InvoiceService
             ]);
             foreach ($refunds as $refund) $refundService->refreshSettlement($refund);
         }, 3);
+    }
+
+    /** The part of the recorded payment that was never received. */
+    private function neverReceivedCents(Invoice $invoice, int $receivedCents): int
+    {
+        $recordedCents = $this->recordedReceivedCents($invoice);
+        $message = match (true) {
+            $recordedCents <= 0 => 'This invoice has no recorded payment to correct. Untick Wrong payment received and try again.',
+            $receivedCents < 0 => 'The actual amount received cannot be below zero.',
+            $receivedCents >= $recordedCents => 'The actual amount received must be less than the '.Money::rm($recordedCents)
+                .' recorded. If the recorded payment is right, untick Wrong payment received.',
+            default => null,
+        };
+        if ($message) throw \Illuminate\Validation\ValidationException::withMessages(['received_amount' => $message]);
+
+        return $recordedCents - $receivedCents;
+    }
+
+    /** Runs after the recorded payment is back in the wallet, so only money really received stays there. */
+    private function takeBackNeverReceived(Invoice $invoice, int $amountCents, int $receivedCents): void
+    {
+        $userId = $invoice->payerUserId();
+        $balanceCents = (int) Wallet::where('user_id', $userId)->lockForUpdate()->value('balance');
+        if ($balanceCents < $amountCents) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['received_amount' => Money::rm($amountCents - $balanceCents)
+                .' of the money that was never received has already been used from the wallet, so this invoice cannot be voided yet.'
+                .' Check the wallet history to see which invoice it paid, void that invoice first, then try again.']);
+        }
+        $this->walletService->debit($userId, $amountCents, 'wallet_correction', $invoice->id,
+            'Wrong payment on voided invoice '.$invoice->invoice_no.': '.Money::rm($receivedCents + $amountCents)
+                .' recorded, '.Money::rm($receivedCents).' really received');
     }
 
     /**
@@ -425,6 +435,8 @@ class InvoiceService
                 'amount_cents' => $amountCents,
                 'description'  => filled($item['description'] ?? null) ? $item['description'] : '',
                 'maintenance_id' => $item['maintenance_id'] ?? null,
+                'qty' => $item['qty'] ?? null,
+                'unit_price' => $item['unit_price'] ?? null,
             ];
 
             $totalCents += $amountCents;
@@ -605,6 +617,8 @@ class InvoiceService
                 'amount'      => $item['amount_cents'],
                 // A maintenance line keeps its job, so one invoice can bill several jobs.
                 ...(filled($item['maintenance_id'] ?? null) ? ['maintenance_id' => $item['maintenance_id']] : []),
+                // Quantity and price as billed, so later changes to the job never change the invoice.
+                ...(isset($item['qty'], $item['unit_price']) ? ['qty' => $item['qty'], 'unit_price' => $item['unit_price']] : []),
             ]);
         }
     }
@@ -639,8 +653,10 @@ class InvoiceService
         $getEmail = fn($m) => $m?->email ?? 'N/A';
         $getCompanyNo = fn($m) => $m?->company_no ?? $m?->ssm_no ?? 'N/A';
 
-        $invoiceDate = $invoice->created_at ? $invoice->created_at->format('Y-m-d') : 'N/A';
-        $dueDate     = $invoice->due_date ? Carbon::parse($invoice->due_date)->format('Y-m-d') : 'N/A';
+        $isMaintenanceFormat = $invoice->documentTemplate?->category === DocumentTemplate::CATEGORY_MAINTENANCE_INVOICE;
+        $dateFormat  = $isMaintenanceFormat ? 'd/m/Y' : 'Y-m-d';
+        $invoiceDate = $invoice->created_at ? $invoice->created_at->format($dateFormat) : 'N/A';
+        $dueDate     = $invoice->due_date ? Carbon::parse($invoice->due_date)->format($dateFormat) : 'N/A';
 
         $isLeaseInvoice = !empty($invoice->lease_id);
 
@@ -734,9 +750,9 @@ class InvoiceService
             'invoice_duedate' => $dueDate,
             'invoice_status'  => strtoupper($invoice->status),
             'remarks'         => $invoice->remarks ?? '—',
-            'total_amount'    => number_format($invoice->total_amount / 100, 2),
-            'amount_paid'     => number_format($invoice->amount_paid / 100, 2),
-            'amount_balance'  => number_format($invoice->amount_balance / 100, 2),
+            'total_amount'    => Money::amount($invoice->total_amount),
+            'amount_paid'     => Money::amount($invoice->amount_paid),
+            'amount_balance'  => Money::amount($invoice->amount_balance),
 
             'tenant_name'           => $tenantName,
             'user_name'             => $tenantName,
@@ -753,7 +769,53 @@ class InvoiceService
             'owner_email'             => $ownerEmail,
             'company_email'           => $ownerEmail,
             'company_registration_no' => $companyNo, 
-        ] + $this->letterheadVariables($invoice, $manager ?? null, $getPhone, $getEmail);
+        ] + ($isMaintenanceFormat ? $this->maintenanceVariables($invoice) : [])
+            + $this->letterheadVariables($invoice, $manager ?? null, $getPhone, $getEmail);
+    }
+
+    /** Details only the maintenance invoice prints: the place split into road and unit, and who made it. */
+    private function maintenanceVariables(Invoice $invoice): array
+    {
+        $place = $invoice->isOwnerInvoice() ? $invoice->billable : $invoice->lease?->leasable;
+        $isPlace = $place instanceof Property || $place instanceof Unit || $place instanceof Room;
+        $unit = $isPlace ? LeasableDisplayService::baseName($place) : '—';
+        if ($place instanceof Room && $place->unit) {
+            $unit = LeasableDisplayService::baseName($place->unit).', Room '.$unit;
+        }
+
+        return [
+            'road_number' => ($isPlace ? LeasableDisplayService::roadOf($place) : null) ?: '—',
+            'unit_number' => $unit,
+            'prepared_by' => $invoice->prepared_by ?: '—',
+        ];
+    }
+
+    /** The lines a printed invoice or receipt shows. Quantity and price are only known for maintenance jobs. */
+    public function documentItems(Invoice $invoice): \Illuminate\Support\Collection
+    {
+        $invoice->loadMissing('items.feeType');
+        if ($invoice->items->contains(fn ($item) => $item->qty !== null)) {
+            $invoice->loadMissing('items.maintenance');
+        }
+
+        return $invoice->items->map(fn ($item) => [
+            'name' => $item->feeType?->name ?? 'Item',
+            'description' => $item->description,
+            'amount' => Money::amount($item->amount),
+        ] + ($item->qty === null ? [] : [
+            'job' => $this->jobName($item),
+            'qty' => (int) $item->qty,
+            'unit_price' => Money::amount($item->unit_price),
+        ]));
+    }
+
+    /** The job's title. A charge that does not divide evenly is billed as one, so its quantity goes in the name. */
+    private function jobName(\App\Models\InvoiceItem $item): string
+    {
+        $name = $item->maintenance?->title ?? $item->feeType?->name ?? 'Item';
+        $billedAsOne = (int) $item->qty === 1 && preg_match('/ x (\d+)$/', (string) $item->description, $quantity) && (int) $quantity[1] > 1;
+
+        return $billedAsOne ? $name.' x '.$quantity[1] : $name;
     }
 
     /** Company letterhead fields (user_company_*) of the account that issues the invoice. */
@@ -779,6 +841,12 @@ class InvoiceService
             default => null,
         };
 
+        return $this->letterheadFor($issuer, $getPhone($issuer), $getEmail($issuer));
+    }
+
+    /** Company letterhead (user_company_*) of a management account, 'N/A' where nothing is recorded. */
+    public function letterheadFor(?User $issuer, ?string $phone = null, ?string $email = null): array
+    {
         if (!$issuer) {
             return array_fill_keys(self::LETTERHEAD_VARIABLES, 'N/A');
         }
@@ -788,8 +856,8 @@ class InvoiceService
         // No company profile yet: show the account's own name and contact details.
         $fallbacks = [
             'user_company_name' => $issuer->name,
-            'user_company_phone_number' => $getPhone($issuer),
-            'user_company_email' => $getEmail($issuer),
+            'user_company_phone_number' => $phone ?? $issuer->phone,
+            'user_company_email' => $email ?? $issuer->email,
         ];
         foreach ($fallbacks as $variable => $fallback) {
             if (($letterhead[$variable] ?? 'N/A') === 'N/A' && filled($fallback)) {
@@ -817,7 +885,7 @@ class InvoiceService
             return [
                 'name' => $subItem->feeType?->name ?? 'Item',
                 'description' => $subItem->description,
-                'amount' => number_format(($subItem->amount ?? 0) / 100, 2),
+                'amount' => Money::amount($subItem->amount),
                 'category' => $subItem->feeType?->category ?? '—',
             ];
         });
@@ -825,7 +893,7 @@ class InvoiceService
         if ($invoiceItems->isEmpty() && $invoice->description) {
             $invoiceItems->push([
                 'description' => $invoice->feeType?->name ?? 'Invoice Charge',
-                'amount' => number_format(($invoice->total_amount ?? 0) / 100, 2),
+                'amount' => Money::amount($invoice->total_amount),
                 'category' => '—',
             ]);
         }

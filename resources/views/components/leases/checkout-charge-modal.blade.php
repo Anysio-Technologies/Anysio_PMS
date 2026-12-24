@@ -67,7 +67,9 @@
             this.leaseId = detail?.leaseId || '';
             this.removing = detail?.charge || null;
             this.voidReason = '';
-            if (this.removing) this.$dispatch('open-remove-checkout-charge');
+            if (!this.removing) return;
+            this.$dispatch('check-checkout-void-payment', { url: @js(url('admin/invoices')) + '/' + encodeURIComponent(this.removing.id) + '/recorded-payment' });
+            this.$dispatch('open-remove-checkout-charge');
         },
         fail(message, title) {
             this.error = message;
@@ -110,15 +112,15 @@
                 form.dispatchEvent(new CustomEvent('form-loading', { detail: false }));
             }
         },
-        async remove() {
+        async remove(form) {
             if (!this.removing || this.busy) return;
             if (!this.voidReason.trim()) { this.fail('Enter a reason for voiding the invoice.', 'Unable to void invoice'); return; }
             this.busy = true;
             try {
                 // POST + _method so the reason is read as a normal form field.
-                const body = new FormData();
-                body.append('_method', 'DELETE');
-                body.append('reason', this.voidReason.trim());
+                const body = new FormData(form);
+                body.set('_method', 'DELETE');
+                body.set('reason', this.voidReason.trim());
                 this.deductionsChanged(await this.send(this.deductionUrl(this.removing.id), 'POST', body));
                 this.$dispatch('close-remove-checkout-charge');
                 this.removing = null;
@@ -206,7 +208,7 @@
     @if($canAddDeduction || $canVoidInvoices)
     {{-- Same look as the shared Void Invoice box (x-modals.void-invoice-modal), sent in the background. --}}
     <x-modals.confirmation-modal id="remove-checkout-charge" title="Void Invoice" maxWidth="sm:max-w-lg" zIndex="z-[130]">
-        <form x-on:submit.prevent="remove()">
+        <form x-on:submit.prevent="remove($event.target)">
             <div class="p-6 space-y-4">
                 <div class="flex items-center gap-3 text-amber-600 bg-amber-50 p-4 rounded-xl border border-amber-100">
                     <svg class="w-6 h-6 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
@@ -218,6 +220,9 @@
                     <x-form.input-label for="checkout-charge-void-reason" value="Reason for Voiding" :required="true" class="mb-1" />
                     <x-form.textarea id="checkout-charge-void-reason" name="reason" x-model="voidReason" rows="3" required maxlength="1000" class="w-full" />
                 </div>
+                @if($canVoidInvoices)
+                    <x-invoices.wrong-payment-fields event="check-checkout-void-payment" />
+                @endif
             </div>
             <div class="px-6 py-4 bg-gray-50/50 border-t border-gray-100 flex justify-end gap-3">
                 <x-form.secondary-button type="button" x-on:click="$dispatch('close-remove-checkout-charge')">Cancel</x-form.secondary-button>

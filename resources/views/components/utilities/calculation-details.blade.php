@@ -1,7 +1,12 @@
 @props(['snapshot' => [], 'previous' => null, 'current' => null, 'consumption' => null, 'amount' => null, 'amountLabel' => 'Calculated charge', 'inverse' => false])
 @php
     $decimal = fn ($value, $places = 3) => rtrim(rtrim(number_format((float) $value, $places, '.', ','), '0'), '.');
-    $money = fn ($cents) => 'RM '.number_format($cents / 100, 2);
+    $money = fn ($cents) => \App\Support\Money::rm($cents);
+    // Exact block amount before rounding, with a credit in brackets like every other amount.
+    $exact = function ($nano) {
+        $text = rtrim(rtrim(\App\Services\UtilityDecimal::format(abs((int) $nano), 9), '0'), '.');
+        return (int) $nano < 0 ? '('.$text.')' : $text;
+    };
     $method = $snapshot['method'] ?? data_get($snapshot, 'tariff.calculation');
     $event = $snapshot['meter_event'] ?? null;
 @endphp
@@ -24,10 +29,10 @@
         @if(!empty($snapshot['bill_reference']))<p>Bill reference: {{ $snapshot['bill_reference'] }}</p>@endif
     @endif
     @foreach($snapshot['blocks'] ?? [] as $block)
-        <p>{{ $decimal($block['quantity']) }} m³ × RM {{ $decimal($block['rate'], 6) }} = RM {{ isset($block['amount_nano_rm']) ? rtrim(rtrim(\App\Services\UtilityDecimal::format((int) $block['amount_nano_rm'], 9), '0'), '.') : number_format(($block['amount'] ?? 0) / 100, 2) }}</p>
+        <p>{{ $decimal($block['quantity']) }} m³ × RM {{ $decimal($block['rate'], 6) }} = RM {{ isset($block['amount_nano_rm']) ? $exact($block['amount_nano_rm']) : \App\Support\Money::amount($block['amount'] ?? 0) }}</p>
     @endforeach
     @if(data_get($snapshot, 'tariff.minimum_policy', 'none') !== 'none' && (float) ($snapshot['minimum_charge'] ?? 0) > 0)
-        <p>Minimum charge: RM {{ $decimal($snapshot['minimum_charge'], 6) }} ({{ !empty($snapshot['minimum_applied']) ? 'applied' : 'not applied' }})</p>
+        <p>Minimum charge: RM {{ $decimal($snapshot['minimum_charge'], 6) }} ({{ !empty($snapshot['minimum_applied']) ? 'applied' : ((float) $consumption < 0 ? 'not applied to a credit' : 'not applied') }})</p>
     @endif
     @foreach($snapshot['adjustments'] ?? [] as $adjustment)
         <p>{{ $adjustment['reason'] }}: {{ $adjustment['amount'] >= 0 ? '+' : '−' }}{{ $money(abs($adjustment['amount'])) }}</p>

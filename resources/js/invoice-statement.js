@@ -1,130 +1,164 @@
-export function invoiceStatement(endpoint) {
-    // Each opening starts at page one without remembered statement filters.
-    const unfilteredUrl = () => {
-        const url = new URL(endpoint, window.location.origin);
-        for (const key of [...url.searchParams.keys()]) {
-            if (key.startsWith('statement_')) url.searchParams.delete(key);
-        }
-        return url.href;
-    };
-    return {
-        statementLoading: false, error: '', lastUrl: endpoint, request: null, opener: null,
-        skipNextOpen: false,
-        filtersReady: false, recordKind: '',
-        openStatement() {
-            this.opener = document.activeElement;
-            this.recordKind = '';
-            this.$refs.content.innerHTML = '';
-            this.load(unfilteredUrl());
-            const openingRequest = this.request;
-            this.$nextTick(() => {
-                if (this.request === openingRequest) this.$refs.title?.focus();
-            });
-        },
-        closeStatement() {
-            this.request?.abort();
-            this.request = null;
-            this.statementLoading = false;
-            this.filtersReady = false;
-            this.error = '';
-            this.recordKind = '';
-            this.lastUrl = endpoint;
-            this.$refs.content.innerHTML = '';
-            this.opener?.focus();
-            this.opener = null;
-        },
-        closeAndCloseModal() {
-            this.closeStatement();
-            this.$dispatch('close');
-        },
-        openPreloadedStatement(data) {
-            if (!data || typeof data.html !== 'string') return;
+import { documentHtml, printDocument } from './editor/document-layout.js';
+import { statementRows } from './statement-rows.js';
+import { fillTemplateImages, replaceTemplateVariables } from './template-variable-replacement.js';
 
-            this.request?.abort();
-            this.request = null;
-            this.statementLoading = false;
-            this.error = '';
-            this.lastUrl = data.url || endpoint;
-            this.recordKind = '';
-            this.filtersReady = true;
-            this.$refs.content.innerHTML = data.html;
-            this.skipNextOpen = true;
-            window.dispatchEvent(new CustomEvent('open-modal', { detail: 'invoice-statement' }));
-            this.$nextTick(() => this.$refs.title?.focus());
+const FILTERS = ['from', 'to', 'place', 'payer'];
+const noFilters = () => ({ from: '', to: '', place: '', payer: '' });
+const LOAD_ERROR = 'Unable to load statement. Please try again.';
+
+/** The chosen template with the statement's own details and lines in place. */
+export function filledStatement({ html, variables, items }) {
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    fillTemplateImages(parsed, variables);
+    // Fill the details before the lines, so text inside a line is never read as a detail.
+    parsed.documentElement.innerHTML = replaceTemplateVariables(parsed.documentElement.innerHTML, variables);
+    const body = parsed.querySelector('tbody[id^="dynamic-statement-tbody"]');
+    if (body) body.innerHTML = statementRows(items);
+    return parsed.documentElement.innerHTML;
+}
+
+/**
+ * The statement window and its print window. The first opening asks for the usual period and,
+ * when there is a place filter, for the places; every later request sends the chosen filters.
+ */
+export function invoiceStatement(endpoint, documentEndpoint, hasPlaces = false) {
+    let request = null;
+    let opener = null;
+    let filled = '';
+
+    return {
+        statementLoading: false, loaded: false, error: '', html: '', lastUrl: endpoint,
+        places: [], filters: noFilters(), applied: '',
+        // What the two dropdowns show; the shared dropdown keeps its choice in an array.
+        chosen: { place: [], payer: [] },
+        print: { loading: false, template: '', chosen: [], templates: [], paper: '', error: '' },
+
+        openStatement() {
+            opener = document.activeElement;
+            this.reset();
+            this.load(this.firstUrl());
         },
+
+        closeStatement() {
+            this.reset();
+            opener?.focus();
+            opener = null;
+        },
+
+        reset() {
+            request?.abort();
+            request = null;
+            Object.assign(this, { statementLoading: false, loaded: false, error: '', html: '', lastUrl: endpoint, filters: noFilters(), chosen: { place: [], payer: [] } });
+            this.applied = this.key();
+        },
+
+        firstUrl: () => endpoint + (hasPlaces ? '?statement_places=1' : ''),
+
+        key() {
+            return JSON.stringify(FILTERS.map(name => this.filters[name] || ''));
+        },
+
+        query() {
+            return new URLSearchParams(FILTERS.map(name => [`statement_${name}`, this.filters[name] || '']));
+        },
+
+        /** Runs whenever a filter changes; nothing happens when it already shows that choice. */
+        applyFilters() {
+            if (!this.loaded || this.key() === this.applied) return;
+            this.applied = this.key();
+            return this.load(`${endpoint}?${this.query()}`);
+        },
+
+        clearFilters() {
+            return this.load(this.firstUrl());
+        },
+
         async load(url) {
             if (this.statementLoading && this.lastUrl === url) return;
-            this.request?.abort();
-            const request = new AbortController();
-            this.request = request;
+            request?.abort();
+            const current = request = new AbortController();
             this.lastUrl = url;
             this.statementLoading = true;
             this.error = '';
             try {
-                const response = await fetch(url, {
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    credentials: 'same-origin', signal: request.signal,
-                });
-                const data = await response.json();
-                if (!response.ok) {
-                    throw new Error(response.status === 422
-                        ? Object.values(data.errors || {}).flat().join(' ') || 'Please check the filters.'
-                        : 'Unable to load statement. Please try again.');
+                const data = await this.fetchJson(url, current.signal);
+                if (typeof data.html !== 'string') throw new Error(LOAD_ERROR);
+                if (request !== current) return;
+                this.html = data.html;
+                if (data.places) this.places = data.places;
+                if (url === this.firstUrl()) {
+                    this.filters = { ...noFilters(), from: data.from, to: data.to };
+                    this.chosen = { place: [], payer: [] };
                 }
-                if (typeof data.html !== 'string') throw new Error('Unable to load statement. Please try again.');
-                if (this.request === request) {
-                    this.$refs.content.innerHTML = data.html;
-                    // Mount once per opening. The shared form owns Enter; autofocus is disabled.
-                    // Later responses replace only results, preserving the filter controls.
-                    this.filtersReady = true;
-                }
+                this.applied = this.key();
+                this.loaded = true;
             } catch (error) {
-                if (this.request === request && error.name !== 'AbortError') {
-                    this.error = error.message || 'Unable to load statement. Please try again.';
-                }
+                if (request === current && error.name !== 'AbortError') this.error = error.message || LOAD_ERROR;
             } finally {
-                if (this.request === request) this.statementLoading = false;
+                if (request === current) this.statementLoading = false;
             }
         },
-        submit(event) {
-            if (!(event.target instanceof HTMLFormElement)) return;
-            const url = new URL(endpoint, window.location.origin);
-            const fields = new FormData(event.target);
-            const params = new URLSearchParams();
-            for (const [key, value] of fields) {
-                if (['statement_from', 'statement_to', 'statement_kind', 'statement_invoice'].includes(key)) params.set(key, value);
-            }
-            url.search = params.toString();
-            this.load(url.href);
+
+        async fetchJson(url, signal) {
+            const response = await fetch(url, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin', signal,
+            });
+            const data = await response.json().catch(() => ({}));
+            if (response.ok) return data;
+            const known = Object.values(data.errors || {}).flat().join(' ') || (response.status < 500 && data.message);
+            throw new Error(known || LOAD_ERROR);
         },
-        clearFilters(form) {
-            form?.reset();
-            form?.querySelectorAll('input').forEach(input => input._flatpickr?.clear());
-            this.recordKind = '';
-            this.load(endpoint);
-        },
+
+        /** Page links inside the results stay in the window. */
         navigate(event) {
-            const row = event.target.closest('[data-statement-event]');
-            if (row && this.$refs.content.contains(row)) {
-                const arrow = event.target.closest('[data-statement-toggle]');
-                // Preserve text selection, native links and other controls. Keyboard activation
-                // of the arrow remains available even if a selection exists elsewhere.
-                if (event.detail !== 0 && window.getSelection()?.toString()) return;
-                if (!arrow && event.target.closest('a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [contenteditable]:not([contenteditable="false"])')) return;
-                const toggle = arrow || row.querySelector('[data-statement-toggle]');
-                const details = toggle && document.getElementById(toggle.getAttribute('aria-controls'));
-                if (details && this.$refs.content.contains(details)) {
-                    details.hidden = !details.hidden;
-                    toggle.setAttribute('aria-expanded', String(!details.hidden));
-                }
-                return;
-            }
-            const link = event.target.closest('a');
-            if (!link || !this.$refs.content.contains(link) || !link.closest('[data-statement-pagination]')) return;
+            const link = event.target.closest('[data-statement-pagination] a');
+            if (!link) return;
             event.preventDefault();
             const url = new URL(link.href);
             const base = new URL(endpoint, window.location.origin);
-            if (url.origin === base.origin && url.pathname === base.pathname) this.load(url.href);
+            if (url.origin === base.origin && url.pathname === base.pathname) return this.load(url.href);
+        },
+
+        get canPrint() {
+            return this.loaded && !this.statementLoading && !this.error && (!hasPlaces || !!this.filters.place);
+        },
+
+        openPrint() {
+            if (!this.canPrint) return;
+            this.print = { loading: false, template: '', chosen: [], templates: [], paper: '', error: '' };
+            this.$dispatch('open-modal', 'invoice-statement-print');
+            return this.loadDocument();
+        },
+
+        closePrint() {
+            this.$dispatch('close-modal', 'invoice-statement-print');
+            // The statement window is still open behind it, so the page must stay still.
+            this.$nextTick(() => document.body.classList.add('overflow-y-hidden'));
+        },
+
+        chooseTemplate(id) {
+            if (id && id !== this.print.template) return this.loadDocument(id);
+        },
+
+        async loadDocument(template = '') {
+            this.print.loading = true;
+            this.print.error = '';
+            try {
+                const query = this.query();
+                if (template) query.set('template', template);
+                const data = await this.fetchJson(`${documentEndpoint}?${query}`);
+                filled = filledStatement(data);
+                Object.assign(this.print, { templates: data.templates, template: data.template, chosen: [data.template], paper: documentHtml(filled, { paged: true }) });
+            } catch (error) {
+                this.print.error = error.message || LOAD_ERROR;
+            } finally {
+                this.print.loading = false;
+            }
+        },
+
+        printStatement() {
+            if (this.print.paper) printDocument(filled, 'Statement of Account');
         },
     };
 }

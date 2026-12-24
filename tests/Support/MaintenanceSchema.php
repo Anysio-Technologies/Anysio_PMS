@@ -88,5 +88,6 @@ final class MaintenanceSchema
         (require database_path('migrations/2026_12_09_000002_add_outsider_customer_to_maintenance.php'))->up();
         (require database_path('migrations/2026_12_10_000001_add_maintenance_charges.php'))->up();
         (require database_path('migrations/2026_12_17_000001_link_maintenance_to_invoice_items.php'))->up();
+        (require database_path('migrations/2026_12_23_000001_add_maintenance_invoice_details.php'))->up();
     }
 }

@@ -44,7 +44,7 @@ Either way the tenant is invoiced at once and the amount is taken from the depos
 ### Damage found at check-out
 
 1. Click **+ Add Charge** and choose **Maintenance**.
-2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price. Enter the **Problem description** and, if you like, the **Exact location**.
+2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price. Enter the **Problem description** and, if you like, the **Exact location** and a **Remark on the invoice**.
 3. Click **Add and Charge Tenant**.
 
 The work order is created for the lease's room, unit or property, and its total is invoiced to the tenant at once. The job and its invoice are listed under **Maintenance Jobs**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. Click its number to open it. Assign, add photos and complete the job later in **Maintenance**. You don't need to wait for the repair before paying out the refund. See [Create a work order](handbook:staff/create-a-work-order).
@@ -59,7 +59,7 @@ Charging the tenant needs the **Add Manual Invoice** permission. Without it, ent
 
 An invoice is created for the tenant at once and listed under **Deductions**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. The invoice also shows on the lease's invoices, so it is part of your income records.
 
-To void any invoice in the settlement (an unpaid invoice, a maintenance job's invoice or a deduction), click the **x** beside it, enter the **Reason for Voiding** and click **Confirm Void**. The invoice is voided and no longer taken from the deposit; anything already paid on it goes back to the tenant's wallet. Voiding a deduction needs the deduction permissions or **Void Invoice**; voiding any other invoice needs **Void Invoice**. The **x** only shows while the refund is a draft.
+To void any invoice in the settlement (an unpaid invoice, a maintenance job's invoice or a deduction), click the **x** beside it, enter the **Reason for Voiding** and click **Confirm Void**. The invoice is voided and no longer taken from the deposit; anything already paid on it goes back to the tenant's wallet. If the payment was recorded wrongly, tick **Wrong payment received** and enter the **Actual Amount Received** (see [Void an invoice](handbook:staff/void-an-invoice)). Voiding a deduction needs the deduction permissions or **Void Invoice**; voiding any other invoice needs **Void Invoice**. The **x** only shows while the refund is a draft.
 
 Adding or removing deductions needs both the **Add Deduction Item** and **Add Manual Invoice** permissions.
 

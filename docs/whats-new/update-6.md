@@ -76,3 +76,30 @@ Changes made after Update 5. Not on the server yet.
 - **Details:** A charge can now have a different price for some properties, for example a management fee of RM 50.00 per unit but RM 45.50 in two of your properties. Click **Add Property Price** in the charge and choose one or more properties. **Day** is now **Generate On**, which also has **Last day**, and the new **Invoice For** sets whether the invoice is for the **Same month** or the **Next month**. A line under each charge shows the next date and month. Each fee type is now billed once a month for a place, so changing the day does not bill the same month twice. Also fixed: two charges for the same kind of place, such as a management fee and a sinking fund for units, can now be saved together.
 - **Before picture:** images/update-6/owner-auto-invoices-before.png
 - **After picture:** images/update-6/owner-auto-invoices-after.png
+
+### 9. Lower water readings are billed as a credit
+- **Category:** Water & Utilities
+- **Type:** Improved
+- **Page or module:** Utilities (Water Reading Entry, Preview Invoices) and Invoices
+- **Show to:** Management User
+- **Details:** When the new reading is lower than the last one, Anysio now works out the usage as a minus and bills it as a credit, instead of leaving the amount empty. For example, 100 then 90 is -10 m³, and at RM 1.10 the invoice shows **RM (11.00)**. Brackets mean money back to the payer. The credit goes into the tenant's or owner's wallet and the invoice is marked **PAID**. The tariff's minimum charge is not applied to a credit. Until you save it, the reading shows **Lower than last** so you can check it, and **Preview Invoices** lists the credits before you generate. If a meter was replaced or went past its highest number, record a meter event instead.
+- **Before picture:** images/update-6/water-credit-before.png
+- **After picture:** images/update-6/water-credit-after.png
+
+### 10. Agreement schedule shows the unit or room number
+- **Category:** Lease
+- **Type:** Fixed
+- **Page or module:** Leases (tenancy agreement)
+- **Show to:** Management User
+- **Details:** In the tenancy agreement, **Demised Premises** in the Schedule showed only the address. It now starts with the unit or room number, the same as the first page, for example **23-1-1, Jalan Niaga 7, Taman Niaga, 31900 Kampar, Perak**.
+- **Before picture:** images/update-6/agreement-demised-premises-before.png
+- **After picture:** images/update-6/agreement-demised-premises-after.png
+
+### 11. Water readings: whoever saves first is kept
+- **Category:** Water & Utilities
+- **Type:** Fixed
+- **Page or module:** Utilities (Water Reading Entry)
+- **Show to:** Management User
+- **Details:** When two people or two browser tabs entered the same meter, saving failed with "Reload before saving", came back after every reload, and stopped all the other readings too. Now the reading saved first is kept, the old typed one is cleared, and your other readings are saved. If the number you typed was different, **Readings not saved** at the top shows both numbers, so you can correct the saved reading and save again. If a meter's previous reading or tariff changed but nothing is saved for it yet, your reading stays in the list to check and save again.
+- **Before picture:** images/update-6/first-saved-reading-before.png
+- **After picture:** images/update-6/first-saved-reading-after.png

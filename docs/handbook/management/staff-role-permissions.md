@@ -16,7 +16,7 @@ Every switch in a staff role, and what changes when it is **ON** or **OFF**. Ste
 - **tab** opens a module. When **tab** is OFF, the module disappears from the menu and its page shows "You have no permission", so the other switches of that module have little effect.
 - When a switch is OFF, its button or field is hidden or read-only, and the server also refuses the action if someone tries it another way.
 - Switches marked ↳ are steps inside a larger action, such as approving a refund inside checkout. Turn the larger action ON too, or the staff member can't reach them.
-- After signing in, a staff member lands on the first page their role allows: Dashboard, Owners, Tenants, Properties, Leases, Invoices, Utilities, Staff, Service Requests, Agreement Templates or Settings, in that order. A role with none of these has no page to land on.
+- After signing in, a staff member lands on the first page their role allows: Dashboard, Owners, Tenants, Properties, Leases, Invoices, Utilities, Staff, Service Requests, Templates or Settings, in that order. A role with none of these has no page to land on.
 - Staff only ever see records of your own account.
 
 ## Profile menu
@@ -90,7 +90,7 @@ The **Invoices** card on property, unit and room pages also needs Invoice **tab*
 | show | A lease page opens, with its invoices and statement, and leases elsewhere are links | Lease links are plain text and the page is blocked |
 | lease controller | **Create Lease** shows and saving works. **Renewing also needs this**, because a renewal saves as a new lease | No Create Lease, and renewals can't be saved |
 | renew lease | **Renew Lease** shows on a lease. Also needs **lease controller** | The button is hidden |
-| agreement template | **Agreement Templates** (document templates list) opens | The list is hidden and blocked |
+| agreement template | **Templates** shows in the top menu and opens the document templates list, even without the Leases **tab** permission | The menu item is hidden and the list is blocked |
 | upload stamping | Upload the LHDN stamping certificate, and **VIEW STAMPING** shows on the Leases list and lease page | Upload is hidden and blocked, and the column is hidden |
 | view agreement | **View Agreement** and **View Refund Statement** show | The buttons are hidden |
 | check out lease | **Check Out** shows on the Dashboard, the Leases list and the lease page, and opens the refund settlement | Check Out is hidden |
@@ -113,7 +113,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 
 | Permission | When ON | When OFF |
 |---|---|---|
-| tab | **Billing → Invoices**, the account statement and the Invoices card on property pages | All three are hidden and blocked |
+| tab | **Billing → Invoices**, the invoice statement and the Invoices card on property pages | All three are hidden and blocked |
 | view invoice | Invoice documents open, also from water readings | The document link is hidden and blocked |
 | view receipt | Receipts open | The receipt link is hidden and blocked |
 | view payment proof | Payment slips tenants uploaded open | The slip link is hidden and blocked |
@@ -157,9 +157,9 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 |---|---|---|
 | create | **Create New Template**, also in the profile menu | Hidden and refused |
 | preview | Click a template to preview it | Preview is blocked |
-| print | The **Print** buttons, also in agreement and invoice previews | Print buttons are hidden |
+| print | The **Print** buttons, also in agreement and invoice previews and the invoice statement | Print buttons are hidden |
 | edit | Save a new version of a template | Hidden and refused |
-| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement template | Both switches are hidden and refused |
+| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement or statement template. With **view invoice**, also **Invoice Format** in the invoice preview | All are hidden and refused |
 
 ## Service request
 

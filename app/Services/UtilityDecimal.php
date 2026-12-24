@@ -47,8 +47,10 @@ final class UtilityDecimal
 
     public static function cents(int $nanoRm): int
     {
+        // A credit rounds the same way as a charge: -0.5 sen becomes -1 sen.
+        if ($nanoRm < 0) return -self::cents(-$nanoRm);
         $cents = intdiv($nanoRm, 10000000) + (($nanoRm % 10000000) >= 5000000 ? 1 : 0);
-        if ($nanoRm < 0 || $cents > 2147483647) {
+        if ($cents > 2147483647) {
             throw ValidationException::withMessages(['calculation' => 'Charge exceeds the supported amount.']);
         }
         return $cents;

@@ -13,7 +13,7 @@ class WalletHistoryService
     public const PER_PAGE = 20;
 
     /** Wallet types whose reference_id points to an invoice (or, historically, a receipt). */
-    private const INVOICE_TYPES = ['invoice_payment', 'overpayment_credit', 'refund'];
+    private const INVOICE_TYPES = ['invoice_payment', 'overpayment_credit', 'refund', 'invoice_credit', 'invoice_credit_reversal'];
 
     public function forUser(string $userId, int $perPage = self::PER_PAGE): array
     {
@@ -73,6 +73,8 @@ class WalletHistoryService
             'invoice_payment' => ['Invoice payment', 'Paid '.$invoice.' from the wallet'],
             'overpayment_credit' => ['Overpayment', 'Excess payment on '.$invoice.' kept in the wallet'],
             'refund' => ['Voided invoice refund', 'Amount paid on voided '.$invoice.' returned to the wallet'],
+            'invoice_credit' => ['Invoice credit', 'Credit from '.$invoice.' added to the wallet'],
+            'invoice_credit_reversal' => ['Invoice credit reversed', 'Credit from voided '.$invoice.' taken back'],
             'checkout_refund' => ['Checkout refund', 'Wallet balance paid out in the checkout settlement'],
             default => [Str::headline((string) $row->type), $row->remarks ?: '—'],
         };

@@ -46,17 +46,7 @@
                     @foreach($invoices as $invoice)
 
                         @php
-                            $invoiceItems = $invoice->items->map(function ($item) {
-                                return [
-                                    'name' => $item->feeType?->name ?? 'Item',
-                                    'description' => $item->description,
-
-                                    'amount' => number_format(
-                                        ($item->amount ?? 0) / 100,
-                                        2
-                                    ),
-                                ];
-                            });
+                            $invoiceItems = app(\App\Services\InvoiceService::class)->documentItems($invoice);
 
                             $invoiceVariables = app(\App\Services\InvoiceService::class)
                                 ->getInvoiceVariables($invoice);
@@ -125,7 +115,7 @@
                                         </span>
 
                                         <span class="text-sm font-bold text-slate-900">
-                                            RM {{ number_format(($invoice->total_amount ?? 0) / 100, 2) }}
+                                            {{ \App\Support\Money::rm($invoice->total_amount) }}
                                         </span>
                                     </div>
 
@@ -136,7 +126,7 @@
                                         </span>
 
                                         <span class="text-sm font-semibold text-emerald-600">
-                                            RM {{ number_format(($invoice->amount_paid ?? 0) / 100, 2) }}
+                                            {{ \App\Support\Money::rm($invoice->amount_paid) }}
                                         </span>
                                     </div>
 
@@ -147,7 +137,7 @@
                                         </span>
 
                                         <span class="text-sm font-bold text-red-600">
-                                            RM {{ number_format(($invoice->amount_balance ?? 0) / 100, 2) }}
+                                            {{ \App\Support\Money::rm($invoice->amount_balance) }}
                                         </span>
                                     </div>
 
@@ -377,10 +367,7 @@
                                                     'name' => $item->feeType?->name ?? 'Item',
                                                     'description' => $item->description,
 
-                                                    'amount' => number_format(
-                                                        ($item->amount ?? 0) / 100,
-                                                        2
-                                                    ),
+                                                    'amount' => \App\Support\Money::amount($item->amount),
                                                 ];
                                             });
 
@@ -551,21 +538,21 @@
                                                 <div class="text-sm font-semibold text-slate-900">
 
                                                     Total:
-                                                    RM {{ number_format(($invoice->total_amount ?? 0) / 100, 2) }}
+                                                    {{ \App\Support\Money::rm($invoice->total_amount) }}
 
                                                 </div>
 
                                                 <div class="text-xs font-semibold text-emerald-600 mt-1">
 
                                                     Paid:
-                                                    RM {{ number_format(($invoice->amount_paid ?? 0) / 100, 2) }}
+                                                    {{ \App\Support\Money::rm($invoice->amount_paid) }}
 
                                                 </div>
 
                                                 <div class="text-xs font-semibold text-red-600 mt-1">
 
                                                     Balance:
-                                                    RM {{ number_format(($invoice->amount_balance ?? 0) / 100, 2) }}
+                                                    {{ \App\Support\Money::rm($invoice->amount_balance) }}
 
                                                 </div>
 

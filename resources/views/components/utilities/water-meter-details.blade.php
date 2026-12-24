@@ -22,7 +22,7 @@
                 @if($record?->curr_reading_date)<span class="mt-1 block text-xs text-slate-500">{{ $record->curr_reading_date->format('d/m/Y') }}</span>@endif
             </div>
             <div class="tabular-nums">
-                <span class="text-slate-500">Charge:</span> <span class="font-semibold text-indigo-600">{{ $calculated ? 'RM '.number_format($record->amount / 100, 2) : 'Not calculated' }}</span>
+                <span class="text-slate-500">Charge:</span> <span class="font-semibold text-indigo-600">{{ $calculated ? \App\Support\Money::rm($record->amount) : 'Not calculated' }}</span>
                 @if($record?->period)<span class="mt-1 block text-xs text-slate-500">Period: {{ $record->period->format('d/m/Y') }}</span>@endif
             </div>
         </dd>

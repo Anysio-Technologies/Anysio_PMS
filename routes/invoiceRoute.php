@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/invoices/statement', [InvoiceController::class, 'statement'])->name('invoices.statement');
 Route::get('/leases/{lease}/invoice-statement', [InvoiceController::class, 'statement'])->name('leases.invoice-statement');
+Route::get('/invoices/statement/document', [InvoiceController::class, 'statementDocument'])->name('invoices.statement.document');
+Route::get('/leases/{lease}/invoice-statement/document', [InvoiceController::class, 'statementDocument'])->name('leases.invoice-statement.document');
 Route::get('/invoices/rows', [InvoiceController::class, 'indexRows'])->name('invoices.rows');
 Route::resource('invoices', InvoiceController::class);
 Route::get('/leases/{lease}/invoice-rows', [InvoiceController::class, 'leaseRows'])->name('invoices.lease-rows');
@@ -14,10 +16,12 @@ Route::get('/owners/{owner}/invoice-rows', [InvoiceController::class, 'ownerRows
 Route::get('/tenants/{tenant}/invoice-rows', [InvoiceController::class, 'tenantRows'])->name('invoices.tenant-rows');
 Route::get('/invoices/{invoice}/document-data', [InvoiceController::class, 'documentData'])->name('invoices.document-data');
 Route::get('/invoices/{invoice}/receipts/{transaction}/document-data', [InvoiceController::class, 'receiptData'])->name('invoices.receipt-data');
+Route::patch('/invoices/{invoice}/format', [InvoiceController::class, 'changeFormat'])->name('invoices.format');
 Route::post('/invoices/{invoice}/payment', [InvoiceController::class, 'recordPayment'])->name('invoices.payment');
 Route::post('/leases/{lease}/invoices/manual', [InvoiceController::class, 'storeManualInvoice'])->name('invoices.store-manual');
 Route::post('/leases/{lease}/charges/{chargeId}/regenerate-invoice', [InvoiceController::class, 'regenerateChargeInvoice'])->name('invoices.regenerate-charge');
 Route::post('/leases/{lease}/invoices/generate', [InvoiceController::class, 'generateInvoice'])->name('invoices.generate');
 Route::post('/invoices/{invoice}/reject-payment', [InvoiceController::class, 'rejectPayment'])->name('invoices.reject-payment');
+Route::get('/invoices/{invoice}/recorded-payment', [InvoiceController::class, 'recordedPayment'])->name('invoices.recorded-payment');
 Route::patch('/invoices/{invoice}/void', [InvoiceController::class, 'void'])->name('invoices.void');
 Route::post('/invoices/generate-auto-invoice/{lease}', [InvoiceController::class, 'generateAutoInvoice'])->name('invoices.generate-auto-invoice');

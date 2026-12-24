@@ -56,9 +56,20 @@ If some meters have no date for their previous reading, open **Missing previous 
 
 Your typing is kept in this browser tab as a draft, even after a refresh. The bar at the bottom shows how many **readings not saved yet** and **Kept in this tab until you save**. Nothing is saved for others until you click **Save Readings**. **Discard draft** goes back to the saved values.
 
+## If someone else saved the same meter first
+
+The reading saved first is kept, and your old typed one for that meter is cleared. Your other readings are still saved. If your number was different, **Readings not saved** at the top of the page shows both numbers. Click the meter's name there to open it. If yours is the right one, type it again and click **Save Readings**.
+
+- If the meter is already invoiced, shared between tenants or has a later reading, it can't be changed on this page.
+- If its previous reading, meter event or tariff changed but nothing is saved for this month yet, your reading stays in the list. Check it, then save again.
+
 ## When a reading looks wrong
 
-A reading lower than the previous one shows **Check reading** and can still be saved. Anysio leaves its usage and amount empty until the reading is corrected, or a meter replacement, reset or rollover is recorded. These readings are skipped when invoices are made.
+A reading lower than the previous one shows **Lower than last** until you save it, in case it was typed wrong. Its usage is below zero and it is billed as a credit. For example, 100 last month and 90 this month is -10 m³. At RM 1.10 per m³ the invoice shows **RM (11.00)**: an amount in brackets is money back to the payer.
+
+- The credit uses the same rates as normal usage. The tariff's minimum charge is not applied to it. A fixed monthly charge, if the tariff has one, is still added.
+- If the meter was replaced, reset or went past its highest number (for example 995 to 005), don't bill it as a credit. Record a meter event first and choose it under **Meter event** in the meter's details, so the real usage is billed.
+- Lower readings saved before this change have no amount yet. A yellow box at the top offers to **Recalculate** them. Check them first.
 
 ## Fill readings from meter photos (Smart Scan)
 
@@ -91,6 +102,6 @@ If you record fewer digits than the meter shows, set the **Meter Reading Format*
 - **Whole digits to keep**: **All digits**, or only the last few, counted from the right. For example, **Last 3 digits** turns 1234 into 234.
 - **Decimal places**: **None** to 3. Extra decimals are cut, not rounded.
 
-Type a number in **Try it: number on the meter** to see what will be filled in, then click **Save Reading Format**. With **Last 3 digits** and **None**, a photo showing 1234.902 fills in 234. The details still show the full number under **Read:**, and the photo is kept as before. Readings you type are not changed. A digit that could not be read only matters when it is one of the digits kept.
+Type a number in **Try it: number on the meter** to see what will be filled in, then click **Save Reading Format**. With **Last 3 digits** and **None**, a photo showing 1234.902 fills in 234. When you keep only some digits, the reading starts again from zero after the highest number (999 to 000). That looks like a lower reading, so record a rollover meter event for that month instead of billing a credit. The details still show the full number under **Read:**, and the photo is kept as before. Readings you type are not changed. A digit that could not be read only matters when it is one of the digits kept.
 
 Photos from the drop box or a row's camera button are not saved until you click **Save Readings** (Walk Round saves each reading as it goes). A photo that was read but not saved yet comes back in its row when you open the page again. The photo is kept with the saved reading: click **Meter photo** in the meter's details to see it. Photos open in a window on the same page; close it to go back to the readings. A meter with no number gets the number read from a photo taken in its own row when you save.

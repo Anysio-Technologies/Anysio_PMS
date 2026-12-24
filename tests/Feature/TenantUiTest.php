@@ -89,7 +89,9 @@ class TenantUiTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-10-20 12:00:00', 'Asia/Kuala_Lumpur'));
         $invoice = new Invoice(['invoice_no' => 'INV-TEST', 'status' => 'partial', 'due_date' => '2026-10-19', 'amount_balance' => 500, 'amount_paid' => 500, 'total_amount' => 1000]);
         $invoice->setRelation('items', collect()); $invoice->setRelation('transactions', collect()); $invoice->setRelation('documentTemplate', null);
-        $this->mock(InvoiceService::class)->shouldReceive('getInvoiceVariables')->twice()->with($invoice)->andReturn([]);
+        $service = $this->mock(InvoiceService::class);
+        $service->shouldReceive('getInvoiceVariables')->twice()->with($invoice)->andReturn([]);
+        $service->shouldReceive('documentItems')->once()->with($invoice)->andReturn(collect());
         $html = $this->content('tenantSide.tenants.invoices.index', ['invoices' => new LengthAwarePaginator([$invoice], 1, 10)]);
         $this->assertSame(2, substr_count($html, '>Partially Paid</span>'));
         $this->assertSame(2, substr_count($html, '>Overdue</span>'));

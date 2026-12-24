@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateWaterReading, utilityReadings, utilityAllocationEditor } from '../../resources/js/utility-readings.js';
+import { formatMoney } from '../../resources/js/utility-decimal.js';
 
 const meter = (overrides = {}) => ({ id: 'meter-a', previous: '10.125', previousDate: '2026-11-01',
     current: '', rate: '', revision: 'revision-a', locked: false, status: 'Not entered', ...overrides });
@@ -84,8 +85,11 @@ test('water calculations round once per meter and match server fixed-point arith
     assert.deepEqual(calculateWaterReading(meter({ current: '12.470', rate: '2.50' })), { usage: '2.345', amount: 586, error: '' });
     assert.deepEqual(calculateWaterReading(meter({ previous: '0', current: '0.001', rate: '5' })), { usage: '0.001', amount: 1, error: '' });
     assert.deepEqual(calculateWaterReading(meter({ current: '10.125', rate: '0' })), { usage: '0.000', amount: 0, error: '' });
-    assert.equal(calculateWaterReading(meter({ current: '9', rate: '2' })).amount, null);
-    assert.match(calculateWaterReading(meter({ current: '9', rate: '2' })).error, /can be saved.*needs review/);
+    assert.deepEqual(calculateWaterReading(meter({ previous: '100', current: '90', rate: '1.1' })), { usage: '-10.000', amount: -1100, error: '' });
+    const minimum = { calculation: 'blocks', minimum_policy: 'monthly', minimum_charge: '7.50', tiers: [{ limit: '20', rate: '0.75' }, { limit: null, rate: '1.08' }] };
+    assert.equal(calculateWaterReading(meter({ previous: '100', current: '70', rate: '', tariff: minimum })).amount, -2580);
+    assert.equal(formatMoney(-1100).replace(/\s/g, ' '), 'RM (11.00)');
+    assert.deepEqual(utilityAllocationEditor(-100, '2026-11-01', '2026-11-30', [], {}, [{ lease_id: 'c' }, { lease_id: 'a' }, { lease_id: 'b' }]).result, [-33, -34, -33]);
     assert.equal(calculateWaterReading(meter({ current: '12.470' })).usage, '2.345');
     assert.equal(calculateWaterReading(meter()).usage, null);
     assert.match(calculateWaterReading(meter({ current: '999999999999.999', rate: '999999999.999999' })).error, /limit/);
@@ -120,11 +124,11 @@ test('single save skips blank rows and includes legacy drafts without a confirma
     assert.equal(JSON.parse(state.payload).length, 1);
 });
 
-test('validation redirects restore edits without replacing the submitted stale revision', () => {
+test('validation redirects restore edits with the newest revision when nothing is saved for the meter yet', () => {
     const state = entry([meter()], [{ id: 'meter-a', previous: '10.125', previousDate: '2026-11-01',
         current: '11.000', rate: '2', revision: 'stale-revision' }]);
     assert.equal(state.rows[0].current, '11.000');
-    assert.equal(JSON.parse(state.payload)[0].revision, 'stale-revision');
+    assert.equal(JSON.parse(state.payload)[0].revision, 'revision-a');
     state.rows[0].previousDate = '2026-11-14';
     assert.match(state.error(state.rows[0]), /date/);
 });
@@ -273,7 +277,7 @@ test('field recording surfaces physical reading errors without requiring staff t
     const state = entry([]);
     const row = meter({ current: '12', tariff: { billable: false, review_reason: 'Unverified tariff' } });
     assert.equal(state.entryError(row), '');
-    row.current = '9'; assert.match(state.entryError(row), /previous/);
+    row.current = '9'; assert.equal(state.entryError(row), ''); // billed as a credit
     row.current = '12'; state.manageMeters = true;
     assert.equal(state.entryError(row), 'Unverified tariff');
 });
@@ -355,17 +359,52 @@ test('successful saves remove acknowledged draft values but preserve newer local
     const next = draftEntry(storage); next.rows[0].current = '13'; next.persistDraft();
     const changedDuringSave = draftEntry(storage, { savedDraft: saved, rows: serverRows });
     assert.equal(changedDuringSave.rows[0].current, '13');
-    assert.equal(changedDuringSave.rows[0].revision, 'revision-a');
+    assert.equal(changedDuringSave.rows[0].revision, 'revision-new');
 });
 
-test('restored drafts retain stale revisions and server validation input takes priority', () => {
+test('restored drafts take the newest revision and server validation input takes priority', () => {
     const storage = draftStorage(); const first = draftEntry(storage);
     first.rows[0].current = '12'; first.persistDraft();
     const refreshed = draftEntry(storage, { rows: [meter({ revision: 'changed-by-other-staff' })] });
-    assert.equal(refreshed.rows[0].revision, 'revision-a');
+    assert.equal(refreshed.rows[0].revision, 'changed-by-other-staff');
+    assert.equal(refreshed.rows[0].current, '12');
     const validation = draftEntry(storage, { oldRows: [{ id: 'meter-a', current: '9', revision: 'submitted-revision' }] });
     assert.equal(validation.rows[0].current, '9');
-    assert.equal(validation.rows[0].revision, 'submitted-revision');
+    assert.equal(validation.rows[0].revision, 'revision-a');
+});
+
+test('whoever saves a meter first is kept, and the other meters in the draft can still be saved', () => {
+    const storage = draftStorage(), rows = [meter(), meter({ id: 'meter-b' }), meter({ id: 'meter-c' })];
+    const first = draftEntry(storage, { rows });
+    first.rows[0].current = '12'; first.rows[1].current = '20'; first.rows[2].current = '30'; first.persistDraft();
+    // Someone else saves a different reading for A and the same one for B.
+    const saved = { status: 'Saved', hasReading: true, revision: 'revision-new' };
+    const server = [meter({ current: '15.000', ...saved }), meter({ id: 'meter-b', current: '20.000', ...saved }), meter({ id: 'meter-c' })];
+    const refreshed = draftEntry(storage, { rows: server });
+    assert.deepEqual(refreshed.rows.map(row => row.current), ['15.000', '20.000', '30']);
+    assert.deepEqual(JSON.parse(refreshed.payload).map(row => row.id), ['meter-c']);
+    assert.deepEqual(refreshed.notices.map(notice => [notice.id, notice.saved, notice.typed]), [['meter-a', '15.000', '12']]);
+    assert.match(refreshed.noticeText(refreshed.notices[0]), /15\.000 was saved first and is kept\. You typed 12/);
+    // The old draft is gone, and the saved reading can be corrected from here.
+    const again = draftEntry(storage, { rows: server });
+    assert.equal(again.notices.length, 0);
+    again.rows[0].current = '16';
+    assert.equal(JSON.parse(again.payload)[0].revision, 'revision-new');
+});
+
+test('a draft keeps its reading and takes the new previous reading when nothing is saved for the month', () => {
+    const storage = draftStorage(), first = draftEntry(storage);
+    first.rows[0].current = '12'; first.persistDraft();
+    const row = draftEntry(storage, { rows: [meter({ previous: '11.000', previousLocked: true, revision: 'revision-new' })] }).rows[0];
+    assert.deepEqual([row.current, row.previous, row.revision], ['12', '11.000', 'revision-new']);
+});
+
+test('a draft of a meter that was invoiced meanwhile is dropped with a notice', () => {
+    const storage = draftStorage(), first = draftEntry(storage);
+    first.rows[0].current = '12'; first.persistDraft();
+    const state = draftEntry(storage, { rows: [meter({ current: '11', locked: true, invoiced: true, hasReading: true, revision: 'revision-new' })] });
+    assert.equal(state.rows[0].current, '11');
+    assert.match(state.noticeText(state.notices[0]), /invoiced/);
 });
 
 test('a date-only edit is retained and unavailable storage is reported to the unload fallback', () => {
@@ -420,6 +459,10 @@ test('status tabs count meters, keep their list while a reading is typed, and th
         meter({ id: 'u3', propertyId: 'a', current: '60', scan: { check: { kind: 'high', message: 'Check the photo.' } }, location: 'A-3' })];
     const state = utilityReadings({ readingDate: '2026-11-14', rows, hierarchy });
     state.init();
+    assert.equal(state.rowStatus(state.rowsById.r2), 'saved'); // a credit needs a second look only until it is saved
+    state.rowsById.r2.current = '8';
+    assert.equal(state.rowBadge(state.rowsById.r2).label, 'Lower than last');
+    assert.match(state.statusMessage(state.rowsById.r2), /Usage is -2\.\d{3} m³/);
     assert.equal(state.rowStatus(state.rowsById.r1), 'todo');
     assert.equal(state.rowStatus(state.rowsById.r2), 'check'); // lower than the previous reading
     assert.equal(state.rowStatus(state.rowsById.u2), 'saved');

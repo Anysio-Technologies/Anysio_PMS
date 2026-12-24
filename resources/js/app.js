@@ -9,7 +9,9 @@ import { enableBulkGridNavigation } from './bulk-grid-navigation';
 enableBulkGridNavigation();
 import { replaceTemplateVariables, fillTemplateImages } from './template-variable-replacement';
 window.replaceDocumentTemplateVariables = replaceTemplateVariables;
+window.maintenanceInvoiceRows = maintenanceInvoiceRows;
 window.fillDocumentTemplateImages = fillTemplateImages;
+import { maintenanceInvoiceRows } from './maintenance-invoice-rows';
 import './lease-invoice-documents';
 import Alpine from 'alpinejs';
 // Date fields call these globals when Alpine starts, so they must be set before Alpine.start().
@@ -23,6 +25,14 @@ import { receiptPreviewHistoryDirective } from './receipt-preview-history';
 Alpine.directive('receipt-preview-history', receiptPreviewHistoryDirective);
 import { smartReceipt } from './smart-receipt';
 Alpine.data('smartReceipt', smartReceipt);
+// Document previews need only the page layout. The template editor itself (over 400 KB) is loaded by
+// ./document-editor/page when it opens; never import ./document-editor/editor here, or every page downloads it.
+// Previews call this as soon as Alpine starts, so it must be set before Alpine.start().
+import { documentHtml, printDocument, resizeDocumentPaper } from './editor/document-layout';
+window.documentLayout = { documentHtml, printDocument, resizeDocumentPaper };
+import { documentEditor, clearTemplateDrafts } from './document-editor/page';
+Alpine.data('documentEditor', documentEditor);
+window.clearTemplateDrafts = clearTemplateDrafts;
 import { notificationDropdown } from './notification-dropdown';
 Alpine.data('notificationDropdown', notificationDropdown);
 import { passkeyLogin, passkeyManager, passkeySetupPrompt } from './passkeys';
@@ -39,6 +49,7 @@ import collapse from '@alpinejs/collapse';
 import { invoiceStatement } from './invoice-statement';
 import { invoiceTable } from './invoice-table';
 import { agreementBreakdown } from './agreement-breakdown';
+import { invoiceFormat } from './invoice-format';
 import { utilityReadings, utilityAllocationEditor } from './utility-readings';
 import { utilityTariffSettings, utilityTariffManager } from './utility-tariff-settings';
 import { feeTypeSettings } from './fee-type-settings';
@@ -60,6 +71,7 @@ Alpine.data('utilityTariffSettings', utilityTariffSettings);
 Alpine.data('utilityTariffManager', utilityTariffManager);
 Alpine.data('feeTypeSettings', feeTypeSettings);
 window.agreementBreakdown = agreementBreakdown;
+window.invoiceFormat = invoiceFormat;
 window.Alpine = Alpine;
 Alpine.data('serviceRequestNavigation', serviceRequestNavigation);
 import { handbookSearch, handbookPanel, handbookEditor, enableHandbookImageZoom } from './handbook';
@@ -70,10 +82,6 @@ enableHandbookImageZoom();
 Alpine.start();
 
 import { initAjaxSearch } from './ajax-search';
-// Document previews need only the page layout. The template editor itself (GrapesJS, over 1 MB) is loaded by
-// <x-ui.editor>; never import ./editor/init here, or every page downloads it.
-import { documentHtml, printDocument, resizeDocumentPaper } from './editor/document-layout';
-window.documentLayout = { documentHtml, printDocument, resizeDocumentPaper };
 
 document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.querySelector('#table-search-input');

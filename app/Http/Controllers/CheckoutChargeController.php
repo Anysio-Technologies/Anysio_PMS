@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\FeeTypeCategory;
+use App\Http\Requests\Invoice\VoidInvoiceRequest;
 use App\Models\{Invoice, Lease};
 use App\Services\{CheckoutChargeService, LeaseManagementResolver};
 use Illuminate\Http\{JsonResponse, Request};
@@ -35,11 +36,14 @@ class CheckoutChargeController extends Controller
     /** Voids any invoice of this lease shown in the Check Out window. */
     public function destroy(Request $request, Lease $lease, Invoice $invoice): JsonResponse
     {
-        // A deduction is voided with the deduction permissions; any other invoice needs Void Invoice, as on the invoice list.
-        $this->authorizeLease($lease, $invoice->type === Invoice::TYPE_CHECKOUT ? null : 'invoice.void');
-        $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']],
-            ['reason.required' => 'Enter a reason for voiding the invoice.'])['reason'];
-        $this->charges->remove($lease, $invoice, $reason);
+        // A deduction is voided with the deduction permissions; any other invoice, or correcting a wrong payment,
+        // needs Void Invoice, as on the invoice list.
+        $wrongPayment = $request->boolean('wrong_payment');
+        $this->authorizeLease($lease, $invoice->type === Invoice::TYPE_CHECKOUT && !$wrongPayment ? null : 'invoice.void');
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']] + VoidInvoiceRequest::wrongPaymentRules(),
+            ['reason.required' => 'Enter a reason for voiding the invoice.'] + VoidInvoiceRequest::wrongPaymentMessages());
+        $this->charges->remove($lease, $invoice, $data['reason'],
+            $wrongPayment ? (int) round((float) $data['received_amount'] * 100) : null);
 
         return response()->json([
             'message' => "Invoice {$invoice->invoice_no} voided.",

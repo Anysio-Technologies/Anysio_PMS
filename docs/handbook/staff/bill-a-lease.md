@@ -39,4 +39,4 @@ If a lease charge has no valid invoice, for example because it was voided, a sma
 
 ## View the statement
 
-Click **View Statement** to see every invoice, payment and wallet movement of this lease, newest first, with the outstanding balance and the tenant's wallet balance. You can filter by date and type.
+Click **View Statement** to see every charge and payment of this lease, oldest first, with **Debit**, **Credit** and the running **Balance**. Choose **From** and **To** to see one period. Click **PRINT** to choose a **Template** and print it. See [Find and check invoices](handbook:staff/find-an-invoice) for how the amounts are counted.

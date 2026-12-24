@@ -1174,10 +1174,127 @@ class LatePenaltyPaymentTest extends TestCase
         $this->assertSame(0, DB::table('transactions')->count());
     }
 
+    /** Records RM 288 although only RM 17 was received, on an invoice of the given total. */
+    private function recordWrongPayment(int $totalCents, array $data = []): Invoice
+    {
+        $this->setting([], false);
+        DB::table('invoices')->where('id', 'original')->update(['total_amount' => $totalCents, 'amount_balance' => $totalCents]);
+        Model::withoutEvents(fn () => app(InvoiceService::class)->recordPayment(Invoice::findOrFail('original'),
+            $data + ['amount_paid' => 288, 'payment_method' => 'cash', 'payment_date' => '2026-10-30']));
+        return Invoice::findOrFail('original');
+    }
+
+    private function walletBalance(): int
+    {
+        return (int) DB::table('wallets')->where('user_id', 'tenant')->value('balance');
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([1700])]
+    #[\PHPUnit\Framework\Attributes\TestWith([28800])]
+    #[\PHPUnit\Framework\Attributes\TestWith([50000])]
+    public function test_voiding_a_wrong_payment_keeps_only_the_money_really_received_in_the_wallet(int $totalCents): void
+    {
+        $invoice = $this->recordWrongPayment($totalCents);
+        $this->assertSame(28800, app(InvoiceService::class)->recordedReceivedCents($invoice));
+
+        Model::withoutEvents(fn () => app(InvoiceService::class)->voidInvoice($invoice, 'Wrong amount', 1700));
+
+        $this->assertSame('void', $invoice->fresh()->status);
+        $this->assertSame(1700, $this->walletBalance());
+        $this->assertSame(1700, (int) DB::table('wallet_transactions')->sum('amount'));
+        $correction = DB::table('wallet_transactions')->where('type', 'wallet_correction')->sole();
+        $this->assertSame(-27100, (int) $correction->amount);
+        $this->assertStringContainsString('RM 288.00 recorded, RM 17.00 really received', $correction->remarks);
+    }
+
+    public function test_voiding_a_payment_that_was_right_still_returns_all_of_it(): void
+    {
+        $invoice = $this->recordWrongPayment(28800);
+        Model::withoutEvents(fn () => app(InvoiceService::class)->voidInvoice($invoice, 'Wrong period'));
+        $this->assertSame(28800, $this->walletBalance());
+        $this->assertSame(0, DB::table('wallet_transactions')->where('type', 'wallet_correction')->count());
+    }
+
+    public function test_wallet_money_used_on_the_invoice_comes_back_when_nothing_else_was_received(): void
+    {
+        DB::table('wallets')->insert(['id' => 'wallet', 'user_id' => 'tenant', 'balance' => 5000]);
+        $invoice = $this->recordWrongPayment(33800, ['use_wallet' => true]);
+        $this->assertSame(0, $this->walletBalance());
+        $this->assertSame(28800, app(InvoiceService::class)->recordedReceivedCents($invoice));
+        Model::withoutEvents(fn () => app(InvoiceService::class)->voidInvoice($invoice, 'Wrong amount', 0));
+        $this->assertSame(5000, $this->walletBalance());
+    }
+
+    public function test_wrong_payment_cannot_be_voided_after_the_money_was_spent_or_with_a_wrong_amount(): void
+    {
+        $invoice = $this->recordWrongPayment(1700);
+        foreach ([28800, 30000] as $received) {
+            try {
+                Model::withoutEvents(fn () => app(InvoiceService::class)->voidInvoice($invoice, 'Wrong amount', $received));
+                $this->fail('The amount received must be below the recorded amount.');
+            } catch (ValidationException $e) {
+                $this->assertStringContainsString('less than the RM 288.00', $e->errors()['received_amount'][0]);
+            }
+        }
+        DB::table('wallets')->where('user_id', 'tenant')->update(['balance' => 10000]); // RM 171 was spent.
+        try {
+            Model::withoutEvents(fn () => app(InvoiceService::class)->voidInvoice($invoice, 'Wrong amount', 1700));
+            $this->fail('Spent money cannot be taken back.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('RM 154.00', $e->errors()['received_amount'][0]);
+        }
+        $this->assertSame('paid', $invoice->fresh()->status);
+        $this->assertSame(10000, $this->walletBalance());
+        $this->assertSame(0, DB::table('wallet_transactions')->whereIn('type', ['refund', 'wallet_correction'])->count());
+    }
+
+    public function test_void_request_needs_the_amount_only_when_wrong_payment_is_ticked(): void
+    {
+        $check = fn (array $input) => \Illuminate\Support\Facades\Validator::make($input + ['reason' => 'Wrong'],
+            (new \App\Http\Requests\Invoice\VoidInvoiceRequest)->rules(), \App\Http\Requests\Invoice\VoidInvoiceRequest::wrongPaymentMessages());
+        $this->assertTrue($check([])->passes());
+        $this->assertTrue($check(['wrong_payment' => '1', 'received_amount' => '0'])->passes());
+        $this->assertStringContainsString('Enter 0 if nothing', $check(['wrong_payment' => '1'])->errors()->first('received_amount'));
+        foreach (['-1', '17.005', 'abc'] as $amount) {
+            $this->assertTrue($check(['wrong_payment' => '1', 'received_amount' => $amount])->fails());
+        }
+        $request = \App\Http\Requests\Invoice\VoidInvoiceRequest::create('/void', 'PATCH', ['wrong_payment' => '1', 'received_amount' => '17.10']);
+        $this->assertSame(1710, $request->receivedCents());
+        $this->assertNull(\App\Http\Requests\Invoice\VoidInvoiceRequest::create('/void', 'PATCH', ['received_amount' => '17'])->receivedCents());
+    }
+
+    public function test_another_accounts_invoice_cannot_be_checked_or_voided(): void
+    {
+        foreach (['tenants', 'owners'] as $table) {
+            Schema::table($table, function (Blueprint $t) use ($table) {
+                $t->string('created_by')->nullable();
+                if ($table === 'owners') $t->string('owner_id')->nullable();
+            });
+        }
+        Schema::create('units', function (Blueprint $t) { $t->string('id')->primary(); $t->string('owner_id')->nullable(); });
+        Schema::create('rooms', function (Blueprint $t) { $t->string('id')->primary(); $t->string('unit_id')->nullable(); });
+        \Illuminate\Support\Facades\Gate::shouldReceive('denies')->andReturnUsing(fn ($ability) => $ability !== 'invoice.void');
+        \Illuminate\Support\Facades\Gate::shouldReceive('allows')->andReturn(false);
+        DB::table('users')->insert(['id' => 'other', 'role' => 'ownerAdmin', 'name' => 'Other', 'email' => 'other@test.test']);
+        $this->actingAs(User::find('other'));
+        $controller = app(\App\Http\Controllers\InvoiceController::class);
+        $request = \App\Http\Requests\Invoice\VoidInvoiceRequest::create('/void', 'PATCH', ['reason' => 'Not mine']);
+        foreach ([fn ($invoice) => $controller->recordedPayment($invoice), fn ($invoice) => $controller->void($request, $invoice)] as $action) {
+            try {
+                $action(Invoice::findOrFail('original'));
+                $this->fail('Another account must not reach this invoice.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                $this->assertSame(403, $e->getStatusCode());
+            }
+        }
+        $this->assertSame('unpaid', Invoice::findOrFail('original')->status);
+    }
+
     public function test_void_controller_returns_stage_error_in_session(): void
     {
         $this->refundFixture('approved');
         \Illuminate\Support\Facades\Gate::shouldReceive('denies')->with('super-admin')->andReturn(false);
+        \Illuminate\Support\Facades\Gate::shouldReceive('allows')->with('super-admin')->andReturn(true);
         $request = \Mockery::mock(\App\Http\Requests\Invoice\VoidInvoiceRequest::class)->makePartial();
         $request->initialize();
         $request->shouldReceive('validated')->with('reason')->andReturn('Correction');

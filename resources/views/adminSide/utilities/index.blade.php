@@ -111,7 +111,7 @@
                                     <td class="px-6 py-4 text-sm tabular-nums">{{ $previousReading !== null ? number_format((float) $previousReading, 3) : '—' }}</td>
                                     <td class="px-6 py-4 text-sm tabular-nums">{{ $record?->curr_reading !== null ? number_format((float) $record->curr_reading, 3) : '—' }}</td>
                                     <td class="px-6 py-4 text-sm tabular-nums">{{ $record?->prev_reading !== null && $record?->curr_reading !== null ? number_format((float) ($record->consumption ?? ($record->curr_reading - $record->prev_reading)), 3) : '—' }}</td>
-                                    <td class="px-6 py-4 text-sm font-semibold text-indigo-600">{{ $record?->amount !== null ? 'RM '.number_format($record->amount / 100, 2) : '—' }}<x-utilities.invoice-status :record="$record" :show-charge-details="false" /></td>
+                                    <td class="px-6 py-4 text-sm font-semibold text-indigo-600">{{ $record?->amount !== null ? \App\Support\Money::rm($record->amount) : '—' }}<x-utilities.invoice-status :record="$record" :show-charge-details="false" /></td>
                                     <td class="px-6 py-4 text-xs whitespace-nowrap"><div>{{ $record?->created_at?->format('d/m/Y H:i') ?? '—' }}</div><div class="mt-1 text-gray-400">{{ $record?->updated_at?->format('d/m/Y H:i') ?? '—' }}</div></td>
                                     <td class="px-6 py-4">
                                         <div class="flex flex-wrap items-center gap-2">

@@ -52,7 +52,7 @@ Your package limits the number of active leases.
 
 ## Documents
 
-Agreements, invoices, receipts and refund statements come from document templates. Editing a template creates a new version; existing leases keep theirs. See [Manage document templates](handbook:staff/manage-agreement-templates).
+Agreements, invoices, receipts, statements and refund statements come from document templates. Editing a template creates a new version; existing leases keep theirs. See [Manage document templates](handbook:staff/manage-agreement-templates).
 
 ## Permissions
 

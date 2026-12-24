@@ -14,8 +14,20 @@ export function formatDecimal(value, places) {
     return `${sign}${value / scale}.${String(value % scale).padStart(places, '0')}`;
 }
 
+/** RM text for an amount in sen; a credit is shown in brackets, like App\Support\Money: -1100 => "RM (11.00)". */
+export function formatMoney(cents) {
+    const text = new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' }).format(Math.abs(cents) / 100);
+    return cents < 0 ? text.replace(/[\d,.]+/, number => `(${number})`) : text;
+}
+
+const roundedCents = nano => nano < 0n ? -((-nano + 5000000n) / 10000000n) : (nano + 5000000n) / 10000000n;
+
 export function tariffCalculation(profile, usage, billAmount = null) {
-    const used = usage === null || usage === '' ? null : scaledDecimal(usage, 3);
+    // Negative usage is priced like the same positive usage, then turned into a credit (same rule as UtilityCalculationService).
+    const signedUsage = usage === null || usage === '' ? null : scaledDecimal(usage, 3, true);
+    const usageBilled = !['fixed', 'actual_bill'].includes(profile.calculation);
+    const credit = usageBilled && signedUsage !== null && signedUsage < 0n, sign = credit ? -1n : 1n;
+    const used = signedUsage === null ? null : signedUsage * (signedUsage < 0n ? -1n : 1n);
     const method = profile.calculation;
     let total = 0n;
     const blocks = [];
@@ -36,7 +48,7 @@ export function tariffCalculation(profile, usage, billAmount = null) {
             if (quantity < 0n) quantity = 0n;
             const raw = quantity * rate;
             total += raw;
-            if (quantity > 0n) blocks.push({ quantity: formatDecimal(quantity, 3), rate: formatDecimal(rate, 6), amount: Number((raw + 5000000n) / 10000000n) });
+            if (quantity > 0n) blocks.push({ quantity: formatDecimal(sign * quantity, 3), rate: formatDecimal(rate, 6), amount: Number(roundedCents(sign * raw)) });
             if (method !== 'blocks' && (upper === null || used <= upper)) break;
             if (upper !== null) lower = upper;
         }
@@ -45,17 +57,19 @@ export function tariffCalculation(profile, usage, billAmount = null) {
             if (rate === null) return null;
             total += used * rate;
         }
+        total *= sign;
         const waiver = profile.fixed_waiver_up_to === null || profile.fixed_waiver_up_to === '' || profile.fixed_waiver_up_to === undefined ? null : scaledDecimal(profile.fixed_waiver_up_to, 3);
         const fixed = scaledDecimal(profile.fixed_charge ?? '0', 6);
         if (fixed === null) return null;
-        if (waiver === null || used > waiver) total += fixed * 1000n;
+        if (waiver === null || signedUsage > waiver) total += fixed * 1000n;
     }
     const minimum = scaledDecimal(profile.minimum_charge ?? '0', 6);
     if (minimum === null) return null;
     const policy = profile.minimum_policy ?? (['blocks', 'whole_usage'].includes(method) ? 'monthly' : 'none');
-    const minimumApplied = (policy === 'monthly' || (policy === 'positive_usage' && used !== null && used > 0n)) && total < minimum * 1000n;
+    // The minimum charge would wipe out a credit, so it is not applied to negative usage.
+    const minimumApplied = !credit && (policy === 'monthly' || (policy === 'positive_usage' && used !== null && used > 0n)) && total < minimum * 1000n;
     if (minimumApplied) total = minimum * 1000n;
-    const amount = (total + 5000000n) / 10000000n;
-    if (amount > 2147483647n) return null;
+    const amount = roundedCents(total);
+    if (amount > 2147483647n || amount < -2147483647n) return null;
     return { amount: Number(amount), blocks, minimumApplied, usage };
 }

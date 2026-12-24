@@ -173,3 +173,29 @@ test('Remove Photo clears the photo and its reading, keeps a typed one, and one 
     assert.equal(await state.removePhoto(m1), true);
     assert.deepEqual([m1.current, m1.savedScan, JSON.parse(calls.at(-1).body).saved], ['110.000', null, true]);
 });
+
+test('a meter someone saved first keeps that reading; one that only changed keeps the photo reading to check', async () => {
+    const scan = id => ({ status: 200, body: { id: 'scan-' + id, serviceId: id, black: '0105', red: '250', value: '105.250', serial: '', photoUrl: '/p', cutUrl: '/c' } });
+    const left = (id, reason, savedReading) => ({ count: 0, leftOut: [{ id, label: id, reason, saved: savedReading, typed: '105.250', same: false }] });
+    const { state } = walkPage([meter('m1'), meter('m2')], [
+        scan('m1'), { status: 200, body: { ...left('m1', 'saved', '104.000'), rows: [meter('m1', { current: '104.000', status: 'Saved', hasReading: true, revision: 'r-new' })] } },
+    ]);
+    state.chooseWalkBuilding('a');
+    await state.startWalk();
+    await state.walkPhoto(photo('m1.webp'));
+    for (let i = 0; i < 10 && state.walkStateOf(state.rowsById.m1) !== 'check'; i++) await settle();
+    assert.deepEqual([state.rowsById.m1.current, state.rowsById.m1.revision, state.isDirty(state.rowsById.m1)], ['104.000', 'r-new', false]);
+    assert.match(state.walkMessage(state.rowsById.m1), /104\.000 was saved first/);
+    // Discarding goes back to the reading received here, not to the one the page opened with.
+    state.discardDraft();
+    assert.deepEqual([state.rowsById.m1.current, state.rowsById.m1.revision], ['104.000', 'r-new']);
+
+    const other = walkPage([meter('m1'), meter('m2')], [
+        scan('m1'), { status: 200, body: { ...left('m1', 'changed', ''), rows: [meter('m1', { revision: 'r-new' })] } },
+    ]).state;
+    other.chooseWalkBuilding('a');
+    await other.startWalk();
+    await other.walkPhoto(photo('m1.webp'));
+    for (let i = 0; i < 10 && other.walkStateOf(other.rowsById.m1) !== 'check'; i++) await settle();
+    assert.deepEqual([other.rowsById.m1.current, other.rowsById.m1.scanId, other.rowsById.m1.revision], ['105.250', 'scan-m1', 'r-new']);
+});

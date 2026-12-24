@@ -32,6 +32,7 @@ const pagedPreviewCss = `
         }
         .doc-sheet:last-child { margin-bottom: 0; }
     }
+    li.doc-continued::marker { content: "" !important; }
     @media print {
         .doc-sheet { break-after: page; page-break-after: always; }
         .doc-sheet:last-child { break-after: auto; page-break-after: auto; }
@@ -63,10 +64,19 @@ export function splitIntoSheets(body) {
             }
         }
         const range = doc.createRange();
+        // The rest of a cut item belongs to the number or bullet already shown before the break.
+        const continued = [];
+        for (let node = pageBreak.parentElement; node && node !== body; node = node.parentElement) {
+            if (node.tagName !== 'LI') continue;
+            range.setStart(node, 0);
+            range.setEndBefore(pageBreak);
+            if (hasVisibleContent(range.cloneContents())) continued.push(node);
+        }
         range.setStart(body, 0);
         range.setEndBefore(pageBreak);
         const part = range.extractContents();
         pageBreak.remove();
+        continued.forEach(item => item.classList.add('doc-continued'));
         listStarts.forEach(([list, start]) => {
             // An item cut by the break leaves an empty copy behind; drop it.
             const first = list.firstElementChild;

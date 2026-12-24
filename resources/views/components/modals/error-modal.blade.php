@@ -3,6 +3,8 @@
     Show any front-end error with:  window.showErrorModal('What went wrong and what to do.', 'Optional title')
     Never use alert() for errors.
 --}}
+{{-- x-data starts Alpine here: the layout has none around this, and without it the popup never opens. --}}
+<div x-data>
 <x-modals.confirmation-modal id="app-error" title="Something went wrong" maxWidth="sm:max-w-md" zIndex="z-[10100]">
     <div x-data="{ heading: '', message: '' }"
          @open-app-error.window="heading = $event.detail?.title || ''; message = $event.detail?.message || 'Please try again.'"
@@ -25,6 +27,7 @@
         </div>
     </div>
 </x-modals.confirmation-modal>
+</div>
 
 @once
     <script>

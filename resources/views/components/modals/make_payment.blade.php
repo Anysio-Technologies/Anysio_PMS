@@ -161,7 +161,7 @@
                                                 invNo: @js($invoice->invoice_no),
                                                 content: @js($invoiceContent),
                                                 vars: @js($invoiceVariables),
-                                                items: @js($invoice->items)
+                                                items: @js(app(\App\Services\InvoiceService::class)->documentItems($invoice))
                                             }">
                                                 <x-buttons.preview-doc
                                                     type="invoice"
