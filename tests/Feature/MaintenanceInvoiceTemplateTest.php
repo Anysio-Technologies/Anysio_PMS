@@ -163,22 +163,17 @@ class MaintenanceInvoiceTemplateTest extends TestCase
         $this->assertSame($normal->id, $format['options'][0]['value'], 'The format in use comes first.');
         $this->assertEqualsCanonicalizing([$normal->id, $system->id, $maintenance->id], array_column($format['options'], 'value'));
 
-        // Looking at another format saves nothing.
-        $preview = $this->getJson($url.'?format='.$maintenance->id)->assertOk()->json();
-        $this->assertSame('<p>maintenance_invoice</p>', $preview['content']);
-        $this->assertSame('61-1-8', $preview['variables']['unit_number']);
-        $this->assertSame([$normal->id, $maintenance->id], [$preview['format']['saved'], $preview['format']['selected']]);
-        $this->assertSame($normal->id, $invoice->fresh()->document_template_id);
-
         $before = \Illuminate\Support\Arr::except($invoice->fresh()->getAttributes(), ['document_template_id', 'updated_at']);
         $items = $invoice->items()->get()->toArray();
         $this->patchJson(route('admin.invoices.format', $invoice), ['format' => $maintenance->id])->assertOk();
         $this->assertSame($maintenance->id, $invoice->fresh()->document_template_id);
         $this->assertSame($before, \Illuminate\Support\Arr::except($invoice->fresh()->getAttributes(), ['document_template_id', 'updated_at']));
         $this->assertSame($items, $invoice->items()->get()->toArray());
+        $changed = $this->getJson($url)->assertOk()->json();
+        $this->assertSame(['<p>maintenance_invoice</p>', '61-1-8', $maintenance->id],
+            [$changed['content'], $changed['variables']['unit_number'], $changed['format']['current']]);
 
         $this->patchJson(route('admin.invoices.format', $invoice), ['format' => $foreign->id])->assertStatus(422);
-        $this->getJson($url.'?format='.$foreign->id)->assertStatus(422);
         $this->assertSame($maintenance->id, $invoice->fresh()->document_template_id);
     }
 
@@ -217,7 +212,7 @@ class MaintenanceInvoiceTemplateTest extends TestCase
         app()->forgetInstance(\App\Services\AccountPermissionService::class);
         $this->actingAs($this->agent->fresh())->patchJson($change, ['format' => $maintenance->id])->assertForbidden()->assertJson(['message' => 'You have no permission.']);
         $url = route('admin.invoices.document-data', $invoice);
-        $this->getJson($url.'?format='.$maintenance->id)->assertOk()->assertJson(['format' => null, 'content' => '<p>invoice</p>']);
+        $this->getJson($url)->assertOk()->assertJson(['format' => null, 'content' => '<p>invoice</p>']);
         $this->assertSame($normal->id, $invoice->fresh()->document_template_id);
     }
 }

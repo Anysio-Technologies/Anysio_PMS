@@ -11,16 +11,10 @@ class InvoiceFormatService
 {
     public function __construct(private LeaseManagementResolver $managers) {}
 
-    /** The template with this id when the invoice may use it. */
-    public function find(Invoice $invoice, string $templateId): DocumentTemplate
-    {
-        return $this->available($invoice)->firstWhere('id', $templateId)
-            ?? throw ValidationException::withMessages(['format' => 'This format can\'t be used for this invoice. Refresh the page and try again.']);
-    }
-
     public function change(Invoice $invoice, string $templateId): DocumentTemplate
     {
-        $template = $this->find($invoice, $templateId);
+        $template = $this->available($invoice)->firstWhere('id', $templateId)
+            ?? throw ValidationException::withMessages(['format' => 'This format can\'t be used for this invoice. Refresh the page and try again.']);
         $invoice->update(['document_template_id' => $template->id]);
 
         return $template;

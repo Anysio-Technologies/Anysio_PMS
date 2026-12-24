@@ -2,14 +2,13 @@ let previewSequence = 0;
 
 window.addEventListener('lease-document-preview-closed', () => { previewSequence++; });
 
-/** Opens a document in the shared preview. `format` previews an invoice with another template, without saving it. */
-window.openLeaseInvoiceDocument = async function (url, title, format = null) {
+window.openLeaseInvoiceDocument = async function (url, title) {
     if (!url) return;
     const sequence = ++previewSequence;
     const requestId = `invoice-document-${sequence}`;
     window.dispatchEvent(new CustomEvent('open-lease-preview-loading', { detail: { requestId, title, url } }));
     try {
-        const response = await fetch(format ? `${url}?format=${encodeURIComponent(format)}` : url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
         if (!response.ok) throw new Error('Document unavailable');
         const data = await response.json();
         if (sequence !== previewSequence) return;

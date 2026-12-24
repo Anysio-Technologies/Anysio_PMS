@@ -48,8 +48,7 @@ Under an invoice, **Related charges** lists the penalty or processing fee invoic
 An invoice keeps the template it was created with. To print it with another one:
 
 1. Click the invoice number under **Documents** to open the invoice.
-2. Under **Invoice Format**, choose another template. The invoice shows in that format, but nothing is saved yet.
-3. Click **Save Format**.
+2. In **Invoice Format**, choose another template. It is saved right away, and the invoice shows in the new format. To go back, choose the old one again.
 
 Only the format changes. The invoice number, amounts, items, dates, status and receipts stay the same. The tenant or owner also sees the new format.
 

@@ -162,26 +162,19 @@ class InvoiceController extends Controller
             $tenant->getKey(), Auth::id(), $manager?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
     }
 
-    /** The invoice as a document. Staff who can change its format may preview another one with ?format=. */
+    /** The invoice as a document, with the formats to choose from for staff who can change it. */
     public function documentData(Invoice $invoice)
     {
-        $request = request();
-        $formats = app(InvoiceFormatService::class);
         abort_unless(Gate::allows('super-admin') || Gate::allows('invoice.view invoice'), 403);
         $this->assertInvoiceVisible($invoice);
         $invoice->loadMissing('documentTemplate', 'items.feeType');
         abort_unless($invoice->documentTemplate, 404);
-        $options = $this->canChangeFormat() ? $formats->options($invoice) : [];
-        $savedFormat = $invoice->document_template_id;
-        if ($options && $request->filled('format')) {
-            $request->validate(['format' => ['string', 'max:40']]);
-            $invoice->setRelation('documentTemplate', $formats->find($invoice, $request->input('format'))->fresh());
-        }
+        $formats = $this->canChangeFormat() ? app(InvoiceFormatService::class)->options($invoice) : [];
         return response()->json(['type' => 'invoice', 'title' => 'Invoice: '.$invoice->invoice_no,
             'content' => $invoice->documentTemplate->html_template,
             'variables' => $this->invoiceService->getInvoiceVariables($invoice),
             'items' => $this->invoiceService->documentItems($invoice),
-            'format' => $options ? ['options' => $options, 'saved' => $savedFormat, 'selected' => $invoice->documentTemplate->id,
+            'format' => $formats ? ['options' => $formats, 'current' => $invoice->document_template_id,
                 'url' => route('admin.invoices.format', $invoice)] : null]);
     }
 
