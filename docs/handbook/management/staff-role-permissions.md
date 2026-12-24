@@ -159,7 +159,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | preview | Click a template to preview it | Preview is blocked |
 | print | The **Print** buttons, also in agreement and invoice previews | Print buttons are hidden |
 | edit | Save a new version of a template | Hidden and refused |
-| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement template | Both switches are hidden and refused |
+| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement template. With **view invoice**, also **Invoice Format** in the invoice preview | All are hidden and refused |
 
 ## Service request
 

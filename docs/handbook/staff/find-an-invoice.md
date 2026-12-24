@@ -43,6 +43,19 @@ Under an invoice, **Related charges** lists the penalty or processing fee invoic
 | **PAID** | Fully paid |
 | **VOID** | Cancelled. Kept for the record, crossed out |
 
+## Change the format of an invoice
+
+An invoice keeps the template it was created with. To print it with another one:
+
+1. Click the invoice number under **Documents** to open the invoice.
+2. In **Invoice Format**, choose another template. It is saved right away, and the invoice shows in the new format. To go back, choose the old one again.
+
+Only the format changes. The invoice number, amounts, items, dates, status and receipts stay the same. The tenant or owner also sees the new format.
+
+- The list has the newest version of each of your invoice templates, and the format in use now. A **Maintenance Invoice** template shows only for maintenance invoices.
+- If you see only one format, create another template first. See [Manage document templates](handbook:staff/manage-agreement-templates).
+- You need the **view invoice** and **set active document** switches in your role.
+
 ## View the statement
 
 Click **View Statement** at the top to see all invoices, payments and wallet movements, newest first. It shows the **Outstanding invoice balance** and the **Tenant Wallet balance**. Filter by date or type, or search an invoice number. Click a row for details.

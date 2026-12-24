@@ -35,3 +35,12 @@ Changes made after Update 7. Not on the server yet.
 - **Details:** **Templates** has a new kind of document, **Maintenance Invoice**. Its **Standard layout** shows your logo and company details, the **Jalan** and **Unit**, a numbered table with quantity and unit price, a **Remark** box and **Prepared By**. Once you save one, every new maintenance invoice uses it. Until then, maintenance invoices keep using your normal invoice template. You can also type a **Remark on the invoice** when you create a maintenance invoice.
 - **Before picture:** images/update-8/maintenance-invoice-before.png
 - **After picture:** images/update-8/maintenance-invoice-after.png
+
+### 4. Change the format of an invoice you already created
+- **Category:** Invoice
+- **Type:** New
+- **Page or module:** Invoice preview (Invoices, leases, tenants, owners, properties and Maintenance)
+- **Show to:** Management User
+- **Details:** Open an invoice and choose another template under **Invoice Format**. The change is saved right away and the invoice shows in the new format. Only the format changes: the amounts, items, dates and status stay the same. You can choose from your own invoice templates, and a **Maintenance Invoice** template for maintenance invoices.
+- **Before picture:** images/update-8/change-invoice-format-before.png
+- **After picture:** images/update-8/change-invoice-format-after.png
