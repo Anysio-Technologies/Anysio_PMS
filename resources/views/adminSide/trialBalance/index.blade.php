@@ -49,7 +49,7 @@
                     @endcan
                     <div class="w-full sm:w-48">
                         <x-form.input-label for="trial-balance-date" value="Date" class="mb-1" />
-                        <x-form.date-input id="trial-balance-date" name="date" :value="$day->toDateString()" maxDate="today" />
+                        <x-form.date-input id="trial-balance-date" name="date" :value="$day->toDateString()" :maxDate="today()->toDateString()" />
                     </div>
                     @if($manager)
                         <div class="w-full sm:w-64">
