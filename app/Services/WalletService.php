@@ -67,14 +67,15 @@ class WalletService
         return Wallet::firstOrCreate(['user_id' => $userId], ['balance' => 0]);
     }
 
-    public function credit(string $userId, int $amountCents, string $type, string $refId, string $remarks = ''): WalletTransaction
+    /** @param array{payment_method?: ?string, payment_date?: ?string} $payment The receipt this movement is part of, for the Trial Balance. */
+    public function credit(string $userId, int $amountCents, string $type, string $refId, string $remarks = '', array $payment = []): WalletTransaction
     {
-        return DB::transaction(function () use ($userId, $amountCents, $type, $refId, $remarks) {
+        return DB::transaction(function () use ($userId, $amountCents, $type, $refId, $remarks, $payment) {
             $this->getOrCreateWallet($userId);
             $wallet = Wallet::where('user_id', $userId)->lockForUpdate()->firstOrFail();
             $wallet->increment('balance', $amountCents);
 
-            return WalletTransaction::create([
+            return WalletTransaction::create($payment + [
                 'wallet_id'    => $wallet->id,
                 'amount'       => $amountCents,  // positive
                 'type'         => $type,
@@ -84,9 +85,10 @@ class WalletService
         });
     }
 
-    public function debit(string $userId, int $amountCents, string $type, string $refId, string $remarks = '', bool $automatic = false): WalletTransaction
+    /** @param array{payment_method?: ?string, payment_date?: ?string} $payment See credit(). */
+    public function debit(string $userId, int $amountCents, string $type, string $refId, string $remarks = '', bool $automatic = false, array $payment = []): WalletTransaction
     {
-        return DB::transaction(function () use ($userId, $amountCents, $type, $refId, $remarks, $automatic) {
+        return DB::transaction(function () use ($userId, $amountCents, $type, $refId, $remarks, $automatic, $payment) {
             $this->getOrCreateWallet($userId);
             $wallet = Wallet::where('user_id', $userId)->lockForUpdate()->firstOrFail();
             if ($wallet->reserved_refund_id && (!$automatic || $amountCents > $this->automaticSpendableBalance($wallet))) {
@@ -96,7 +98,7 @@ class WalletService
 
             $wallet->decrement('balance', $amountCents);
 
-            return WalletTransaction::create([
+            return WalletTransaction::create($payment + [
                 'wallet_id'    => $wallet->id,
                 'amount'       => -$amountCents, // negative = debit
                 'type'         => $type,

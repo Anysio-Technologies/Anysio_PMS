@@ -113,6 +113,7 @@ class Invoice extends Model
         'prepared_by',
         'settlement_refund_id',
         'adjustment_reason',
+        'voided_at',
     ];
 
     // -------------------------------------------------------------------------
@@ -122,6 +123,7 @@ class Invoice extends Model
     protected $casts = [
         'period'         => 'date',
         'due_date'       => 'date',
+        'voided_at'      => 'datetime',
         'total_amount'   => 'integer',
         'amount_paid'    => 'integer',
         'amount_balance' => 'integer',

@@ -151,6 +151,15 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | tariff tab | The tariff link, and tariffs show in **Settings → Utility** | Tariffs are hidden |
 | edit tariffs | Create, change, enable, disable and assign tariffs | Tariffs are view only (unless Settings **edit utility meter prices** is ON) |
 
+## Trial Balance
+
+| Permission | When ON | When OFF |
+|---|---|---|
+| tab | **Billing → Trial Balance** opens, with the transactions behind each account. Every other Trial Balance switch needs it | Trial Balance is hidden and blocked |
+| print | **Print** shows | The button is hidden |
+| mark day as checked | Enter the cash and bank money received and **Mark Day as Checked** | The form is hidden and refused. They still see who checked the day |
+| manage accounts | **Accounts**: change account numbers and where each fee goes | Hidden and refused |
+
 ## Document template
 
 | Permission | When ON | When OFF |

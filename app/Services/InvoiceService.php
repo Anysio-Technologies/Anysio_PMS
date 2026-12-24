@@ -347,6 +347,7 @@ class InvoiceService
             $invoice->update([
                 'status'  => 'void',
                 'remarks' => $remarks,
+                'voided_at' => now(),
             ]);
             foreach ($refunds as $refund) $refundService->refreshSettlement($refund);
         }, 3);
@@ -378,9 +379,11 @@ class InvoiceService
                 .' of the money that was never received has already been used from the wallet, so this invoice cannot be voided yet.'
                 .' Check the wallet history to see which invoice it paid, void that invoice first, then try again.']);
         }
+        // The money was never received, so it comes off the account it was recorded in.
+        $method = $invoice->transactions()->whereRaw("LOWER(payment_method) <> 'wallet'")->latest()->value('payment_method');
         $this->walletService->debit($userId, $amountCents, 'wallet_correction', $invoice->id,
             'Wrong payment on voided invoice '.$invoice->invoice_no.': '.Money::rm($receivedCents + $amountCents)
-                .' recorded, '.Money::rm($receivedCents).' really received');
+                .' recorded, '.Money::rm($receivedCents).' really received', payment: ['payment_method' => $method]);
     }
 
     /**

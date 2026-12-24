@@ -37,7 +37,7 @@ class UtilitySetupTest extends TestCase
             'tenants' => ['user_id', 'created_by'],
             'leases' => ['tenant_id', 'leasable_type', 'leasable_id', 'status', 'start_date', 'end_date', 'cancelled_at', 'checked_out_at', 'agreement_ended_at', 'parent_lease_id'],
             'invoice_items' => ['invoice_id', 'fee_type_id', 'lease_charge_id', 'description', 'amount'],
-            'invoices' => ['context', 'billable_type', 'billable_id', 'lease_id', 'user_id', 'invoice_no', 'document_template_id', 'type', 'period', 'due_date', 'total_amount', 'amount_paid', 'amount_balance', 'status', 'remarks', 'deleted_at', 'parent_id', 'settlement_refund_id', 'adjustment_reason', 'billed_to'],
+            'invoices' => ['context', 'billable_type', 'billable_id', 'lease_id', 'user_id', 'invoice_no', 'document_template_id', 'type', 'period', 'due_date', 'total_amount', 'amount_paid', 'amount_balance', 'status', 'remarks', 'deleted_at', 'parent_id', 'settlement_refund_id', 'adjustment_reason', 'billed_to', 'voided_at'],
             'document_templates' => ['user_id', 'category', 'status'],
             'document_sequences' => ['user_id', 'category', 'sequence'],
             'fee_types' => ['user_id', 'category', 'name', 'original_price', 'sell_price', 'is_system', 'is_active'],
@@ -825,7 +825,7 @@ class UtilitySetupTest extends TestCase
     {
         (require database_path('migrations/2026_01_03_145020_create_transactions_table.php'))->up();
         (require database_path('migrations/2026_01_03_145021_create_wallets_table.php'))->up();
-        (require database_path('migrations/2026_01_03_145022_create_wallet_transactions_table.php'))->up();
+        $this->createWalletTransactions();
         Schema::table('wallets', fn (Blueprint $table) => $table->string('reserved_refund_id')->nullable());
     }
 
@@ -1292,7 +1292,7 @@ class UtilitySetupTest extends TestCase
         ]));
         (require database_path('migrations/2026_01_03_145020_create_transactions_table.php'))->up();
         (require database_path('migrations/2026_01_03_145021_create_wallets_table.php'))->up();
-        (require database_path('migrations/2026_01_03_145022_create_wallet_transactions_table.php'))->up();
+        $this->createWalletTransactions();
         Schema::table('wallets', fn (Blueprint $table) => $table->string('reserved_refund_id')->nullable());
         $this->insert('document_templates', 'water-receipt', ['user_id' => $this->ids['a'], 'category' => 'receipt', 'status' => 'active']);
         $this->insert('wallets', 'water-wallet', ['user_id' => $this->ids['water-user'], 'balance' => 1000]);
@@ -1977,7 +1977,7 @@ class UtilitySetupTest extends TestCase
         $this->invoiceableWaterReading();
         Gate::define('utilities.correct invoices', fn () => true);
         (require database_path('migrations/2026_01_03_145021_create_wallets_table.php'))->up();
-        (require database_path('migrations/2026_01_03_145022_create_wallet_transactions_table.php'))->up();
+        $this->createWalletTransactions();
         $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
         Model::withoutEvents(fn () => app(UtilityInvoiceService::class)->generate(auth()->user(), '2026-11', $preview['digest']));
         $original = Invoice::sole(); $reading = $this->service('ra')->records()->sole();
@@ -2771,5 +2771,13 @@ class UtilitySetupTest extends TestCase
         $this->initialize('b');
         $this->assertNull($this->update($this->service('rb'), ['billing_method' => 'metered', 'meter_number' => null])->meter_number);
     }
-}
 
+    private function createWalletTransactions(): void
+    {
+        (require database_path('migrations/2026_01_03_145022_create_wallet_transactions_table.php'))->up();
+        Schema::table('wallet_transactions', function ($table) {
+            $table->string('payment_method')->nullable();
+            $table->date('payment_date')->nullable();
+        });
+    }
+}

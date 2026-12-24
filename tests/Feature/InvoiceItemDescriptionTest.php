@@ -22,11 +22,11 @@ class InvoiceItemDescriptionTest extends TestCase
             'tenants' => ['user_id', 'created_by'],
             'properties' => ['owner_id'], 'units' => ['owner_id', 'property_id'], 'rooms' => ['unit_id'],
             'leases' => ['tenant_id', 'leasable_type', 'leasable_id'],
-            'invoices' => ['lease_id', 'user_id', 'context', 'billable_type', 'billable_id', 'invoice_no', 'document_template_id', 'status', 'remarks'],
+            'invoices' => ['lease_id', 'user_id', 'context', 'billable_type', 'billable_id', 'invoice_no', 'document_template_id', 'status', 'remarks', 'voided_at'],
             'invoice_items' => ['invoice_id', 'fee_type_id', 'lease_charge_id', 'description'], 'fee_types' => ['name'],
             'document_templates' => ['user_id'],
             'transactions' => ['invoice_id', 'receipt_no', 'payment_method', 'transaction_ref', 'payment_date', 'remarks'],
-            'wallets' => ['user_id'], 'wallet_transactions' => ['wallet_id', 'reference_id', 'type', 'remarks'],
+            'wallets' => ['user_id'], 'wallet_transactions' => ['wallet_id', 'reference_id', 'type', 'remarks', 'payment_method', 'payment_date'],
             // New invoices take their payment terms from the account that manages the lease (owner -> agent).
             'owners' => ['user_id', 'agent_id'],
         ] as $table => $columns) {
