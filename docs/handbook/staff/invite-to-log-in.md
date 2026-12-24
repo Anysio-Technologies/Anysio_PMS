@@ -28,6 +28,8 @@ Tenants, and owners with an agent, cannot sign up on the **Register** page with 
 3. In the window that opens, click **Send on WhatsApp** to send the link to the phone number in their details, or click **Copy link** and send it another way.
 4. Click **X** to close the window.
 
+If there is no phone number, or PMS can't tell its country code, WhatsApp asks you to choose the contact. The window shows the number that needs checking. Save Malaysian numbers with the first 0, such as 0123456789, and other numbers with their country code, such as 6591234567.
+
 The person opens the link, enters their email and clicks **Send me the email**. They then get an email to set their password, and their email is saved in their details.
 
 Send the link only to that person: whoever opens it first chooses the email for this record. The link works once and expires after 7 days. Clicking **Share invite link** again makes a new link and cancels the old one, so do this if you sent it to the wrong person or it expired.

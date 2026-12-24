@@ -39,6 +39,32 @@ class AccountInviteLinkService
         return route('invite.show', $token);
     }
 
+    /**
+     * The phone number wa.me needs, with its country code. Records usually hold digits only, so the country has to be
+     * told from the number itself. Null when it can't: WhatsApp then asks for the contact. Never guess, because
+     * whoever opens the invite link first chooses the email for this person's login.
+     */
+    public function whatsappNumber(?string $phone): ?string
+    {
+        $phone = trim((string) $phone);
+        $digits = preg_replace('/\D/', '', $phone);
+        $international = str_starts_with($phone, '+') || str_starts_with($digits, '00');
+        if (str_starts_with($digits, '00')) $digits = substr($digits, 2);
+
+        return match (true) {
+            strlen($digits) < 9 => null,
+            $international => $digits,
+            // Malaysian as the forms ask for it: 0123456789.
+            str_starts_with($digits, '0') => '6'.$digits,
+            // Malaysian mobile without the 0: 12 345 6789, or 11 1234 5678. No complete foreign number has this shape,
+            // as the only country code that starts with 1 is followed by 10 digits.
+            (bool) preg_match('/^(1[02-46-9]\d{7}|1[15]\d{8})$/', $digits) => '60'.$digits,
+            // Too long to be Malaysian without its country code, or clearly Malaysia, Singapore or Brunei.
+            strlen($digits) > 10, (bool) preg_match('/^(60\d{8}|65[3689]\d{7}|673\d{7})$/', $digits) => $digits,
+            default => null,
+        };
+    }
+
     public function find(string $token): ?User
     {
         return $this->query($token)?->first();

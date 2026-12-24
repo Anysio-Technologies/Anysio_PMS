@@ -373,6 +373,43 @@ class HubIntegrationTest extends TestCase
         $this->assertSame('tenant@mail.test', $tenant->fresh()->email);
     }
 
+    public function test_an_invite_link_opens_whatsapp_with_the_right_country_code_or_asks_for_the_contact(): void
+    {
+        $links = app(\App\Services\AccountInviteLinkService::class);
+        foreach ([
+            // Malaysian, with and without the first 0.
+            '012-345 6789' => '60123456789', '0123456789' => '60123456789', '123456789' => '60123456789', '1112345678' => '601112345678', '0312345678' => '60312345678',
+            // Already with a country code: unchanged.
+            '60123456789' => '60123456789', '+60 12-345 6789' => '60123456789', '6591234567' => '6591234567', '+65 9123 4567' => '6591234567',
+            '006591234567' => '6591234567', '6732345678' => '6732345678', '6281234567890' => '6281234567890', '14155550123' => '14155550123', '+4712345678' => '4712345678',
+            // Not clear, or not a phone number: never guessed.
+            '312345678' => null, '9876543210' => null, '1234567890' => null, '91234567' => null, '12345' => null, '' => null,
+        ] as $phone => $expected) {
+            $this->assertSame($expected, $links->whatsappNumber((string) $phone), (string) $phone);
+        }
+        $this->assertNull($links->whatsappNumber(null));
+
+        $this->fakeInvite();
+        $this->createClaimTables();
+        $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin');
+        $agent->forceFill(['account_permissions' => ['tenant.edit', 'owner.edit']])->save();
+        $this->user('01TENANT', 'tenant_1@anysio.local', 'tenant');
+        $this->user('01OWNER', 'owner_1@anysio.local', 'owner');
+        DB::table('tenants')->insert(['id' => '01J00000000000000000000001', 'user_id' => '01TENANT', 'created_by' => '01AGENT', 'phone' => '123456789']);
+        DB::table('owners')->insert(['id' => '01J00000000000000000000003', 'user_id' => '01OWNER', 'agent_id' => '01AGENT', 'phone' => '9876543210']);
+
+        $window = function (string $path) use ($agent) {
+            $invite = $this->actingAs($agent)->post($path)->assertSessionHas('invite_link')->getSession()->get('invite_link');
+            session(['invite_link' => $invite]);
+
+            return \Illuminate\Support\Facades\Blade::render('<x-account.invite-link-button action="/x" :user="null" />');
+        };
+        $this->assertStringContainsString('https://wa.me/60123456789?text=', $window('/tenants/01J00000000000000000000001/invite-link'));
+        $html = $window('/owners/01J00000000000000000000003/invite-link');
+        $this->assertStringContainsString('https://wa.me/?text=', $html);
+        $this->assertStringContainsString('The phone number on this record, 9876543210, has no clear country code', $html);
+    }
+
     public function test_an_invite_link_expires_and_a_new_one_cancels_the_old_one(): void
     {
         $this->fakeInvite();
