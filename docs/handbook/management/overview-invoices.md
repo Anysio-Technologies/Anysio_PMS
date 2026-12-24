@@ -67,7 +67,7 @@ Every invoice gets its due date from one setting: **Settings → Invoice → Due
 
 The setting of the account that manages the lease or place is used. Anysio subscription invoices do not use this setting.
 
-The look of invoices and receipts comes from document templates. See [Manage document templates](handbook:staff/manage-agreement-templates).
+The look of invoices, receipts and statements comes from document templates. See [Manage document templates](handbook:staff/manage-agreement-templates).
 
 ## Permissions
 

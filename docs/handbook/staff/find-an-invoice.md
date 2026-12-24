@@ -58,7 +58,28 @@ Only the format changes. The invoice number, amounts, items, dates, status and r
 
 ## View the statement
 
-Click **View Statement** at the top to see all invoices, payments and wallet movements, newest first. It shows the **Outstanding invoice balance** and the **Tenant Wallet balance**. Filter by date or type, or search an invoice number. Click a row for details.
+Click **View Statement** at the top. The **Invoice Statement** window lists every charge and payment, oldest first, with **Debit**, **Credit** and the running **Balance**.
+
+- **Property / Unit / Room**: choose one to see only its account. The list has every place with invoices. A property or unit does not include its units or rooms, because each one has its own account.
+- **Billed To**: **Everyone**, only the **Owner**, or only the **Tenant**. Choose **Owner** when the unit is rented out and the statement is for the owner, so the tenant's rent is not on it.
+- **From** and **To**: the period. It starts on 1 January of this year. **Balance B/F** is what was still unpaid before the From date. Empty the **From** date to see everything from the beginning.
+- **Clear** goes back to all places and the usual period.
+
+How the amounts are counted:
+
+- An invoice with several charges shows one line for each charge, on the date the invoice was created.
+- A payment shows on its payment date with its receipt number. Only the part used for the invoice is counted. Any extra is in the wallet, shown as **Wallet balance**.
+- A credit invoice shows a second line, **Credit moved to the wallet**.
+- Voided invoices and their payments are left out.
+
+### Print a statement
+
+1. Choose a property, unit or room, and **Billed To** if you need it.
+2. Click **PRINT**. The statement opens in the same preview window as an invoice or a receipt.
+3. Choose the **Template** at the top. Every active statement template is listed. **Standard Statement** is ready to use.
+4. Click **Print**, or **Close** to go back to the statement.
+
+To add your bank details, a note or a different title, edit **Standard Statement** in **Templates**. See [Manage document templates](handbook:staff/manage-agreement-templates).
 
 A lease has its own statement on the lease page. See [Invoices on a lease](handbook:staff/bill-a-lease).
 

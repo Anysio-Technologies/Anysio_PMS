@@ -113,6 +113,7 @@
                     </div>
 
                     <x-invoices.format-picker />
+                    <x-invoices.statement-template-picker />
 
                     {{-- 内容区 --}}
                     <div :aria-busy="previewLoading" style="max-height: 65vh; overflow: auto; padding: 24px; background: #e5e7eb;">

@@ -11,7 +11,8 @@
                     class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 shadow-sm transition-all">View Statement</button>
             </div>
 
-            <x-invoice-statement-modal :endpoint="route('admin.invoices.statement')" />
+            <x-invoice-statement-modal :endpoint="route('admin.invoices.statement')"
+                :document-endpoint="route('admin.invoices.statement.document')" :places="true" />
 
             <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-100">
                 <div class="p-5 border-b border-gray-100 bg-white">

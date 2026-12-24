@@ -24,6 +24,7 @@ class AccountDefaultsService
                 'invoice' => ['Default Invoice Template', 'Default invoice template for lease billing.'],
                 'receipt' => ['Standard Receipt Template', 'Default receipt template for payments.'],
                 'refund' => ['Standard Refund Template', 'Default refund statement template.'],
+                DocumentTemplate::CATEGORY_STATEMENT => ['Standard Statement', 'Default statement of account.'],
             ] as $category => [$title, $details]) {
                 // Preserve edited or intentionally deactivated templates on repeated setup.
                 if (DocumentTemplate::where('user_id', $user->id)->where('category', $category)->exists()) {

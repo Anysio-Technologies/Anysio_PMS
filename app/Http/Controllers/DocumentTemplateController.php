@@ -148,6 +148,7 @@ class DocumentTemplateController extends Controller
             DocumentTemplate::CATEGORY_MAINTENANCE_INVOICE => 'Maintenance Invoice',
             'receipt' => 'Receipt',
             'refund' => 'Refund',
+            DocumentTemplate::CATEGORY_STATEMENT => 'Statement',
         ];
     }
 
@@ -292,7 +293,7 @@ class DocumentTemplateController extends Controller
             return redirect()->back()->with('error', $e->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Template set as inactive. It is no longer offered for new leases.');
+        return redirect()->back()->with('success', 'Template set as inactive. It is no longer offered when you choose a template.');
     }
 
     /** Same account rule as the templates list: own templates and managed owners' templates. */

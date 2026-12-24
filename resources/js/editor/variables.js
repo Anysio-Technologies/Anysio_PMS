@@ -69,6 +69,21 @@ export const variableGroups = [
         ['total_deductions', 'Total Deductions', '150.00'],
         ['nett_refund_amount', 'Nett Refund', '1,850.00'],
     ] },
+    { label: 'Statement Details', for: ['statement'], items: [
+        ['statement_date', 'Generated On', '31/01/2027'],
+        ['statement_from', 'From Date', '01/01/2027'],
+        ['statement_to', 'To Date', '31/01/2027'],
+        ['property_unit_details', 'Unit', '23-1-1'],
+        ['account_name', 'Name', 'Sample Owner'],
+        ['account_phone', 'Contact Number', '019-876 5432'],
+        ['account_email', 'Email', 'owner@example.com'],
+        ['account_address', 'Mailing Address', '23-1-1, Jalan Niaga 7, Taman Niaga, 31900 Kampar, Perak'],
+        ['balance_brought_forward', 'Balance Brought Forward', '45.50'],
+        ['total_debit', 'Total Debit', '56.50'],
+        ['total_credit', 'Total Credit', '45.50'],
+        ['balance_due', 'Balance Due', '56.50'],
+        ['wallet_balance', 'Wallet Balance', '0.00'],
+    ] },
     { label: 'Tenant Info', items: party('tenant', 'Tenant', {
         name: 'Sample Tenant', ic: '900101-08-1234', address: '8, Jalan Contoh, 30000 Ipoh, Perak',
         email: 'tenant@example.com', phone: '012-345 6789', company: 'Sample Tenant Sdn. Bhd.',
@@ -122,18 +137,18 @@ export function variableLabel(name, category = 'agreement') {
     return known?.[1] || String(name).replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
 }
 
-// Invoices and receipts know the customer, the biller and the company letterhead, not the lease terms.
+// Invoices, receipts and statements know the customer, the biller and the company letterhead, not the lease terms.
 const BILLING_VARIABLES = /^((tenant|owner)_(name|email|phone)|user_(company_(logo|name|address|phone_number|email)|old_ssm_number|new_ssm_number))$/;
 const LEGAL_DOCUMENTS = ['tos', 'privacy'];
 
 /** The details a document can print, without the ones the account turned off. */
 export function availableGroups(category, hidden = []) {
     if (LEGAL_DOCUMENTS.includes(category)) return [];
-    const billing = ['invoice', 'maintenance_invoice', 'receipt'].includes(category);
+    const allowed = ['invoice', 'maintenance_invoice', 'receipt', 'statement'].includes(category) ? BILLING_VARIABLES : null;
     return variableGroups
         .filter(group => !group.for || group.for.includes(category))
         .map(group => ({ ...group, items: group.items.filter(([name]) =>
-            !hidden.includes(name) && (group.for || !billing || BILLING_VARIABLES.test(name))) }))
+            !hidden.includes(name) && (group.for || !allowed || allowed.test(name))) }))
         .filter(group => group.items.length);
 }
 

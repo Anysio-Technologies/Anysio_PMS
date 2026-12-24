@@ -63,7 +63,7 @@ export function savedBody(html) {
 }
 
 /** The table body Anysio fills with items, or null. Copies made in the old editor have a number behind the name. */
-export const itemsBodyId = id => /^dynamic-(?:invoice|maintenance_invoice|receipt|refund)-tbody/.exec(id || '')?.[0] || null;
+export const itemsBodyId = id => /^dynamic-(?:invoice|maintenance_invoice|receipt|refund|statement)-tbody/.exec(id || '')?.[0] || null;
 
 /** Give the items row its own table body, which is what gets replaced by the real items. */
 function separateItems(table) {
