@@ -90,7 +90,8 @@ class PaymentProcessor
                     'invoice_payment',
                     $invoice->id,
                     "Wallet payment applied to invoice {$invoice->invoice_no} and penalties",
-                    automatic: $automatic
+                    automatic: $automatic,
+                    payment: ['payment_method' => $data['payment_method'], 'payment_date' => $data['payment_date']]
                 );
             }
         }
@@ -343,7 +344,8 @@ class PaymentProcessor
                 $excessCents,
                 'overpayment_credit',
                 $invoice->id,
-                "Excess from invoice {$invoice->invoice_no}"
+                "Excess from invoice {$invoice->invoice_no}",
+                ['payment_method' => $data['payment_method'], 'payment_date' => $data['payment_date']]
             );
             $overpaymentCents = $excessCents;
         }

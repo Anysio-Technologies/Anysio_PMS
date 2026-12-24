@@ -18,6 +18,8 @@ class WalletTransaction extends Model
         'type',
         'reference_id',
         'remarks',
+        'payment_method',
+        'payment_date',
     ];
 
     /**

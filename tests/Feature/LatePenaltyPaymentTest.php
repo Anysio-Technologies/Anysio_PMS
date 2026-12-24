@@ -24,13 +24,13 @@ class LatePenaltyPaymentTest extends TestCase
             'users' => ['name', 'role', 'email'], 'tenants' => ['user_id'],
             'owners' => ['user_id', 'agent_id'], 'properties' => ['owner_id', 'created_by'],
             'leases' => ['tenant_id', 'leasable_type', 'leasable_id', 'parent_lease_id'],
-            'invoices' => ['parent_id', 'lease_id', 'user_id', 'context', 'type', 'billable_type', 'billable_id', 'invoice_no', 'document_template_id', 'period', 'due_date', 'status', 'remarks'],
+            'invoices' => ['parent_id', 'lease_id', 'user_id', 'context', 'type', 'billable_type', 'billable_id', 'invoice_no', 'document_template_id', 'period', 'due_date', 'status', 'remarks', 'voided_at'],
             'invoice_items' => ['invoice_id', 'fee_type_id', 'lease_charge_id', 'description'],
             'fee_types' => ['user_id', 'name', 'category'],
             'document_templates' => ['user_id', 'category', 'status'],
             'document_sequences' => ['user_id', 'category', 'sequence'],
             'transactions' => ['invoice_id', 'payment_method', 'transaction_ref', 'receipt_no', 'document_template_id', 'payment_date', 'approved_by'],
-            'wallets' => ['user_id'], 'wallet_transactions' => ['wallet_id', 'type', 'reference_id', 'remarks'],
+            'wallets' => ['user_id'], 'wallet_transactions' => ['wallet_id', 'type', 'reference_id', 'remarks', 'payment_method', 'payment_date'],
         ] as $table => $columns) {
             Schema::create($table, function (Blueprint $t) use ($table, $columns) {
                 $t->string('id')->primary(); $t->timestamps();

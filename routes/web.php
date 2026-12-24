@@ -77,6 +77,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         require __DIR__.'/notificationRoute.php';
         require __DIR__.'/invoiceRoute.php';
         require __DIR__.'/utilityRoute.php';
+        require __DIR__.'/trialBalanceRoute.php';
         require __DIR__.'/paymentRoute.php';
         require __DIR__.'/feeTypeRoute.php';
         require __DIR__.'/settingRoute.php';
