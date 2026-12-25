@@ -159,6 +159,24 @@ class HubIntegrationTest extends TestCase
         $this->assertSame(['New Name', 'new@mail.test', 'inactive'], [$user->name, $user->email, $user->status]);
     }
 
+    public function test_a_webhook_that_failed_is_applied_when_the_hub_retries_it(): void
+    {
+        $user = $this->user('01TENANT', 'tenant@mail.test', 'tenant', hubId: '01TENANT');
+        $body = json_encode(['id' => 'evt-retry', 'event' => 'user.updated', 'data' => [
+            'id' => '01TENANT', 'name' => 'New Name', 'email' => 'tenant@mail.test', 'email_verified_at' => null, 'status' => 'active',
+        ]]);
+
+        User::saving(function () {
+            static $calls = 0;
+            if ($calls++ === 0) throw new \RuntimeException('Database is busy');
+        });
+
+        $this->postWebhook($body)->assertServerError();
+        $this->assertNotSame('New Name', $user->fresh()->name);
+        $this->postWebhook($body)->assertOk()->assertJsonPath('message', 'OK');
+        $this->assertSame('New Name', $user->fresh()->name);
+    }
+
     public function test_old_webhooks_are_refused(): void
     {
         $body = json_encode(['id' => 'evt-2', 'event' => 'user.updated', 'data' => []]);

@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\{ProfileController, SystemUpdateController, TenantsController, TicketController, UserController};
+use App\Http\Controllers\{ProfileController, SystemUpdateController, TenantsController, TicketController};
 use Illuminate\Support\Facades\{Artisan, Route, File, Log, Gate, Auth};
 use Illuminate\Http\Request;
 use Spatie\Permission\PermissionRegistrar;
@@ -14,10 +14,6 @@ Route::middleware(['auth', 'verified', 'throttle:webpush-manage'])->prefix('push
     Route::post('/', [\App\Http\Controllers\PushSubscriptionController::class, 'store'])->name('store');
     Route::delete('/', [\App\Http\Controllers\PushSubscriptionController::class, 'destroy'])->name('destroy');
     Route::post('/test', [\App\Http\Controllers\PushSubscriptionController::class, 'test'])->middleware('throttle:webpush-test')->name('test');
-});
-
-Route::middleware(['auth', 'can:super-admin'])->group(function () {
-    Route::post('/user/verify-password', [UserController::class, 'verifyPassword'])->name('user.verify-password');
 });
 
 // "Share invite link": the person opens it without an account, so it sits outside the auth group.

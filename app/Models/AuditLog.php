@@ -10,6 +10,9 @@ class AuditLog extends Model
 {
     use HasUlids; // 自动生成 ULID
 
+    /** Shown in place of a password, token or other secret. */
+    public const MASK = '[hidden]';
+
     protected $fillable = [
         'user_id', 'event', 'auditable_type', 
         'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'
