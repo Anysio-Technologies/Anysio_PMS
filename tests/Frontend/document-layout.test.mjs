@@ -3,11 +3,23 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { documentBaseCss, documentHtml, printDocument, applyDocumentImageFallbacks } from '../../resources/js/editor/document-layout.js';
 
+test('a document marked landscape prints on a sideways page', () => {
+    globalThis.DOMParser = class {
+        parseFromString() {
+            return { querySelector: selector => (selector === '[data-paper="landscape"]' ? {} : null), querySelectorAll: () => [], body: { innerHTML: '<div data-paper="landscape"></div>' } };
+        }
+    };
+    const html = documentHtml('template');
+    assert(html.includes('<html data-paper="landscape">'));
+    assert.match(html, /@page[^}]*A4 landscape/);
+});
+
 test('shared preview and print preserve template styles and wait for assets', async () => {
     let removed = false;
     globalThis.DOMParser = class {
         parseFromString() {
             return {
+                querySelector: () => null,
                 querySelectorAll: () => [{ textContent: '#address { font-size:18pt; }', remove() { removed = true; } }],
                 body: { get innerHTML() { return removed ? '<p id="address">Address</p>' : '<style>duplicate</style>'; } }
             };

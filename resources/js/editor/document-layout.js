@@ -32,6 +32,7 @@ const pagedPreviewCss = `
         }
         .doc-sheet:last-child { margin-bottom: 0; }
     }
+    @media screen { html[data-paper="landscape"] .doc-sheet { width: 297mm; min-height: 210mm; padding: 12mm; } }
     li.doc-continued::marker { content: "" !important; }
     @media print {
         .doc-sheet { break-after: page; page-break-after: always; }
@@ -107,11 +108,13 @@ export function documentHtml(content, { paged = false } = {}) {
     const styles = Array.from(parsed.querySelectorAll('style'));
     const css = styles.map(style => style.textContent || '').join('\n');
     styles.forEach(style => style.remove());
+    // A wide document (a report with many columns) marks itself with data-paper="landscape".
+    const paper = parsed.querySelector('[data-paper="landscape"]') ? 'landscape' : 'portrait';
     if (paged) splitIntoSheets(parsed.body);
-    return `<!DOCTYPE html><html><head><title>Document Preview</title>
+    return `<!DOCTYPE html><html data-paper="${paper}"><head><title>Document Preview</title>
         <style>${documentBaseCss}</style><style>${css}</style>
         <style>
-            @page { size: A4 portrait; margin: 20mm; }
+            @page { size: A4 ${paper}; margin: ${paper === 'landscape' ? 12 : 20}mm; }
             @media screen { html { overflow: hidden !important; } }
             @media print {
                 html, body { width: auto !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }
@@ -153,6 +156,8 @@ export function resizeDocumentPaper(frame) {
     const body = frame.contentDocument?.body;
     if (!body) return;
     applyDocumentImageFallbacks(frame.contentDocument);
+    const wide = frame.contentDocument.documentElement.dataset.paper === 'landscape';
+    frame.style.width = frame.style.minWidth = wide ? '297mm' : '210mm';
     const resize = () => {
         frame.style.height = `${Math.ceil(Math.max(body.getBoundingClientRect().height, body.scrollHeight))}px`;
     };

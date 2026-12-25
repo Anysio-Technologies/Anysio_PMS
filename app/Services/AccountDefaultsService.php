@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Models\DocumentTemplate;
 use App\Models\FeeType;
 use App\Models\User;
+use App\Services\Reports\DefaultReports;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 
 class AccountDefaultsService
 {
+    public function __construct(private readonly DefaultReports $defaultReports) {}
+
     public function initialize(User $user): void
     {
         if (! in_array($user->role, [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true)) {
@@ -25,6 +28,7 @@ class AccountDefaultsService
                 'receipt' => ['Standard Receipt Template', 'Default receipt template for payments.'],
                 'refund' => ['Standard Refund Template', 'Default refund statement template.'],
                 DocumentTemplate::CATEGORY_STATEMENT => ['Standard Statement', 'Default statement of account.'],
+                DocumentTemplate::CATEGORY_REPORT => ['Standard Report', 'Default layout for printed reports.'],
             ] as $category => [$title, $details]) {
                 // Preserve edited or intentionally deactivated templates on repeated setup.
                 if (DocumentTemplate::where('user_id', $user->id)->where('category', $category)->exists()) {
@@ -44,6 +48,7 @@ class AccountDefaultsService
                 ]);
             }
 
+            $this->defaultReports->giveTo($user->id);
             $this->ensureSystemFeeTypes();
         });
     }

@@ -160,15 +160,27 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | mark day as checked | Enter the cash and bank money received and **Mark Day as Checked** | The form is hidden and refused. They still see who checked the day |
 | manage accounts | **Accounts**: change account numbers and where each fee goes | Hidden and refused |
 
+## Reports
+
+| Permission | When ON | When OFF |
+|---|---|---|
+| tab | **Reports** shows in the top menu and opens. Every other Reports switch needs it | Reports is hidden and blocked |
+| create | **Create Report** | Hidden and refused |
+| edit | Edit the reports they made | Hidden and refused |
+| delete | Delete the reports they made | Hidden and refused |
+| share | Choose **Everyone in my company with report access** for a report | Their reports stay **Only me** |
+
+A report never shows more than the role allows. Reports about invoices and payments need Invoice **tab**, leases need Leases **tab**, properties and units need Property **tab**, and maintenance needs Maintenance **tab** and **view**. The **IC number** column needs Tenant **view IC**. Printing needs Document template **print**.
+
 ## Document template
 
 | Permission | When ON | When OFF |
 |---|---|---|
 | create | **Create New Template**, also in the profile menu | Hidden and refused |
 | preview | Click a template to preview it | Preview is blocked |
-| print | The **Print** buttons, also in agreement and invoice previews and the invoice statement | Print buttons are hidden |
+| print | The **Print** buttons, also in agreement and invoice previews, the invoice statement and reports | Print buttons are hidden |
 | edit | Save a new version of a template | Hidden and refused |
-| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement or statement template. With **view invoice**, also **Invoice Format** in the invoice preview | All are hidden and refused |
+| set active document | **Set as Active** on a template version, and **Set as Inactive** on an agreement, statement or report template. With **view invoice**, also **Invoice Format** in the invoice preview | All are hidden and refused |
 
 ## Service request
 

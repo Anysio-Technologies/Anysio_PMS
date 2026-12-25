@@ -5,11 +5,32 @@ namespace App\Services;
 use App\Models\DocumentTemplate;
 use App\Models\User;
 use App\Support\AgreementWords;
+use App\Traits\RoleBasedDataTrait;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB; 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class DocumentTemplateService
 {
+    use RoleBasedDataTrait;
+
+    /**
+     * Active templates of a kind that the signed-in person can print with, their own account's first.
+     *
+     * @return Collection<int, DocumentTemplate>
+     */
+    public function printable(string $category, ?User $issuer): Collection
+    {
+        $viewer = get_effective_user();
+        $query = DocumentTemplate::query()->where('category', $category)->where('status', 'active');
+        Gate::allows('super-admin')
+            ? $query->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $issuer?->id))
+            : $this->applyOwnershipFilter($query, $viewer, 'user_id');
+
+        return $query->orderBy('title')->get()->sortBy(fn ($template) => $template->user_id === $viewer?->id ? 0 : 1)->values();
+    }
+
     /**
      * Return the variables supported by document templates.
      *

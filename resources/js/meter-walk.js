@@ -1,3 +1,4 @@
+import { moveTo, startDrag } from './drag-order.js';
 // Smart Scan Walk Round: walk a building meter by meter, take one photo each and go straight on to the next meter.
 // Photos are kept on the phone (IndexedDB) until the server has them, read in the background two at a time, and each
 // reading that passes the checks is saved at once, so nothing is lost when the page, the phone or the signal goes.
@@ -28,21 +29,6 @@ export function moveItem(list, index, delta) {
     const copy = list.slice();
     [copy[index], copy[target]] = [copy[target], copy[index]];
     return copy;
-}
-
-/** The list with one item taken out of one place and put in another (a drag). */
-export function moveTo(list, from, to) {
-    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
-    const copy = list.slice();
-    copy.splice(to, 0, ...copy.splice(from, 1));
-    return copy;
-}
-
-/** Where a dragged meter lands: the number of other meters whose middle is above the finger. */
-export function dropIndex(middles, y) {
-    let index = 0;
-    while (index < middles.length && y > middles[index]) index++;
-    return index;
 }
 
 /** No signal, a busy server or Smart Scan briefly unavailable: try again later. Other refusals will not change. */
@@ -229,38 +215,19 @@ export function meterWalk(options = {}) {
          */
         startWalkDrag(event, id) {
             if (event.button > 0 || this.walkDragId) return;
-            event.preventDefault();
             const list = event.currentTarget.closest('ol');
             const scroller = list?.closest('main');
             if (!list || !scroller) return;
             this.walkDragId = id;
-            let pointerY = event.clientY;
-            let frame = 0;
-            const reorder = () => {
-                const others = [...list.querySelectorAll('[data-walk-meter]')].filter(item => item.dataset.walkMeter !== id);
-                const to = dropIndex(others.map(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2; }), pointerY);
-                const moved = moveTo(this.walkOrder, this.walkOrder.indexOf(id), to);
-                if (moved !== this.walkOrder) { this.walkOrder = moved; this.walkOrderChanged = true; }
-            };
-            const edgeScroll = () => {
-                const box = scroller.getBoundingClientRect();
-                const edge = 64;
-                const speed = pointerY < box.top + edge ? -(box.top + edge - pointerY) / 4 : (pointerY > box.bottom - edge ? (pointerY - box.bottom + edge) / 4 : 0);
-                if (speed) { scroller.scrollTop += speed; reorder(); }
-                frame = requestAnimationFrame(edgeScroll);
-            };
-            const move = moveEvent => { pointerY = moveEvent.clientY; reorder(); };
-            const end = () => {
-                cancelAnimationFrame(frame);
-                window.removeEventListener('pointermove', move);
-                window.removeEventListener('pointerup', end);
-                window.removeEventListener('pointercancel', end);
-                this.walkDragId = '';
-            };
-            window.addEventListener('pointermove', move);
-            window.addEventListener('pointerup', end);
-            window.addEventListener('pointercancel', end);
-            frame = requestAnimationFrame(edgeScroll);
+            startDrag({
+                event, scroller,
+                others: () => [...list.querySelectorAll('[data-walk-meter]')].filter(item => item.dataset.walkMeter !== id),
+                onMove: to => {
+                    const moved = moveTo(this.walkOrder, this.walkOrder.indexOf(id), to);
+                    if (moved !== this.walkOrder) { this.walkOrder = moved; this.walkOrderChanged = true; }
+                },
+                onEnd: () => { this.walkDragId = ''; },
+            });
         },
         async startWalk() {
             if (!this.walkOrder.length) return;

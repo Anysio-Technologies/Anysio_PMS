@@ -5,9 +5,11 @@ namespace Tests\Feature\Auth;
 use App\Models\DocumentTemplate;
 use App\Models\FeeType;
 use App\Models\RefCodePackage;
+use App\Models\Report;
 use App\Models\User;
 use App\Services\AccountDefaultsService;
 use App\Services\AccountPermissionService;
+use App\Services\Reports\DefaultReports;
 use Database\Seeders\FeeTypeSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Schema\Blueprint;
@@ -36,6 +38,7 @@ class RegistrationDefaultsTest extends TestCase
             '2026_02_23_134219_add_soft_deletes_to_user_management_table.php',
             '2026_01_03_144458_create_fee_type_table.php',
             '2026_11_07_000001_add_account_permissions_to_users_table.php',
+            '2026_12_25_000002_create_reports_table.php',
         ] as $migration) {
             (require database_path('migrations/'.$migration))->up();
         }
@@ -171,14 +174,15 @@ class RegistrationDefaultsTest extends TestCase
         }
         $this->assertFalse(Gate::forUser($user)->allows('super-admin'));
         $templates = DocumentTemplate::where('user_id', $user->id)->get()->keyBy('category');
-        $this->assertCount(4, $templates);
-        foreach (['invoice', 'receipt', 'refund', 'statement'] as $category) {
+        $this->assertCount(5, $templates);
+        foreach (['invoice', 'receipt', 'refund', 'statement', 'report'] as $category) {
             $this->assertSame('active', $templates[$category]->status);
             $this->assertSame($user->id, $templates[$category]->created_by);
             $this->assertFalse((bool) $templates[$category]->is_system_default);
             $this->assertSame(File::get(resource_path("document-templates/defaults/{$category}.html")), $templates[$category]->html_template);
         }
         $this->assertDatabaseMissing('document_templates', ['user_id' => $user->id, 'category' => 'agreement']);
+        $this->assertSame(array_keys(DefaultReports::all()), Report::where('user_id', $user->id)->where('is_shared', true)->orderBy('id')->pluck('default_key')->all());
         $this->assertDatabaseHas('user_management', ['user_id' => $user->id, 'subscription_status' => 'active']);
         $this->assertSame(10, FeeType::where('is_system', true)->where('is_active', true)->count());
     }
@@ -197,8 +201,8 @@ class RegistrationDefaultsTest extends TestCase
         $otherUser = User::factory()->create(['role' => 'ownerAdmin']);
         $service->initialize($otherUser);
 
-        $this->assertSame(4, DocumentTemplate::where('user_id', $user->id)->count());
-        $this->assertSame(4, DocumentTemplate::where('user_id', $otherUser->id)->count());
+        $this->assertSame(5, DocumentTemplate::where('user_id', $user->id)->count());
+        $this->assertSame(5, DocumentTemplate::where('user_id', $otherUser->id)->count());
         $this->assertSame('<p>My invoice</p>', $template->fresh()->html_template);
         $this->assertSame('inactive', $template->fresh()->status);
         $this->assertSame(10, FeeType::count());
@@ -220,6 +224,22 @@ class RegistrationDefaultsTest extends TestCase
         $this->assertSame(['<p>Mine</p>', 'inactive', 'Standard Statement'], [$statement->fresh()->html_template, $statement->fresh()->status, $statement->title]);
         $this->assertSame([1, 1, 0], array_map(fn ($user) => DocumentTemplate::where('user_id', $user->id)->count(), [$agent, $owner, $tenant]));
         $this->assertStringContainsString('dynamic-statement-tbody', DocumentTemplate::where('user_id', $owner->id)->value('html_template'));
+    }
+
+    public function test_existing_accounts_get_the_default_reports_and_an_editable_standard_report_once(): void
+    {
+        $agent = User::factory()->create(['role' => 'agentAdmin']);
+        $tenant = User::factory()->create(['role' => 'tenant']);
+        $migration = require database_path('migrations/2026_12_25_000003_give_accounts_default_reports.php');
+        $migration->up();
+        $template = DocumentTemplate::where('user_id', $agent->id)->where('category', 'report')->sole();
+        $template->update(['html_template' => '<p>Mine</p>']);
+        Report::where('user_id', $agent->id)->where('default_key', 'vacant_units')->sole()->delete();
+        $migration->up();
+
+        $this->assertSame(['Standard Report', '<p>Mine</p>'], [$template->title, $template->fresh()->html_template]);
+        $this->assertSame([5, 0], array_map(fn ($user) => Report::where('user_id', $user->id)->count(), [$agent, $tenant]));
+        $this->assertSame(1, DocumentTemplate::count());
     }
 
     public function test_registration_preserves_existing_account_permission_restrictions(): void

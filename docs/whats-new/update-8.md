@@ -1,9 +1,9 @@
-# Update 8: Unit statement, Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
+# Update 8: Reports, unit statement, Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
 
 Changes made after Update 7. Not on the server yet.
 
-**Title:** Unit statement, Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
-**Summary:** The invoice statement now shows the account of each unit with a running balance, and you can print it with your own template. A new Trial Balance page shows the money of each day, account by account, so you can check it. Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard. Reminders after sign-in open one at a time and wait in the new Reminders button.
+**Title:** Reports, unit statement, Trial Balance, maintenance invoice format, renewed agreement deposits and the Lease Activity chart
+**Summary:** The new Reports page has ready-made reports with charts, and you can make your own. The invoice statement now shows the account of each unit with a running balance, and you can print it with your own template. A new Trial Balance page shows the money of each day, account by account, so you can check it. Maintenance invoices can have their own format. The agreement of a renewed lease now shows the deposit already collected on the earlier terms, and the Lease Activity chart shows again on the dashboard. Reminders after sign-in open one at a time and wait in the new Reminders button.
 
 **Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
 
@@ -98,3 +98,12 @@ Changes made after Update 7. Not on the server yet.
 - **Details:** The Maintenance page has a new **Select Management User** box. Choose an agent or owner admin to see their maintenance jobs, search them, open **Maintenance Details** and see their **Maintenance History**. Another account's jobs are view only: creating, assigning, completing and invoicing stay with that account. Choose **My own account** to go back.
 - **Before picture:** images/update-8/maintenance-management-user-before.png
 - **After picture:** images/update-8/maintenance-management-user-after.png
+
+### 11. Reports you can make yourself, with charts
+- **Category:** Reports
+- **Type:** New
+- **Page or module:** Reports
+- **Show to:** Management User
+- **Details:** **Reports** in the top menu starts with six ready-made reports: **Monthly Rental Report**, **Payments Received**, **Outstanding Balances**, **Leases Ending Soon**, **Vacant Units** and **Maintenance Cost**. Click a report to see its list on the left and its charts on the right, and change the date. Click **Create Report** to make your own: choose the data, the filters and the columns, drag the columns into order, and add up to 6 charts from 17 kinds. The preview follows every change, and nothing is saved until you click **Save**. **Print** makes a PDF with the new **Standard Report** template, which you can change under **Templates**. Staff see **Reports** when it is turned on in their role, and only the details their role allows.
+- **Before picture:** images/update-8/reports-before.png
+- **After picture:** images/update-8/reports-after.png

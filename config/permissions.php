@@ -14,6 +14,7 @@ return [
         'fee types'         => ['view', 'create', 'edit', 'change status', 'delete', 'rent', 'deposit', 'utility', 'service', 'penalty', 'management', 'invoice', 'item'],
         'utilities'         => ['tab', 'enter readings', 'manage meters', 'reading history', 'generate invoices', 'manage charges', 'correct invoices', 'tariff tab', 'edit tariffs', 'import water history'],
         'trial balance'     => ['tab', 'print', 'mark day as checked', 'manage accounts'],
+        'reports'           => ['tab', 'create', 'edit', 'delete', 'share'],
         'document template' => ['create', 'preview', 'print', 'edit', 'set active document'],
         'service request'   => ['tab', 'reply'],
         'maintenance'       => ['tab', 'view', 'create', 'edit', 'assign', 'complete'],
