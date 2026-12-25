@@ -1,0 +1,40 @@
+<style data-editor="word">
+.agreement-doc { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 1.6; color: #000; overflow-wrap: break-word; }
+.agreement-doc p { margin: 0 0 3mm 0; }
+.agreement-doc h1, .agreement-doc h2, .agreement-doc h3 { font-family: inherit; font-weight: bold; line-height: 1.4; }
+.agreement-doc h1 { font-size: 16pt; margin: 0 0 6mm 0; }
+.agreement-doc h2 { font-size: 13pt; margin: 6mm 0 3mm 0; }
+.agreement-doc h3 { font-size: 12pt; margin: 4mm 0 2mm 0; }
+.agreement-doc strong { font-weight: bold; }
+.agreement-doc sup, .agreement-doc sub { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; }
+.agreement-doc sup { top: -0.5em; }
+.agreement-doc sub { bottom: -0.25em; }
+.agreement-doc ul, .agreement-doc ol { margin: 0 0 3mm 0; padding-left: 10mm; }
+.agreement-doc ul { list-style: disc; }
+.agreement-doc ol { list-style: decimal; }
+.agreement-doc li { margin: 0; }
+.agreement-doc li > p { margin-bottom: 2mm; }
+.agreement-doc li::marker { font-weight: normal; }
+.agreement-doc ol[data-marker="decimal"] { list-style-type: decimal; }
+.agreement-doc ol[data-marker="section"] > li::marker { content: counters(list-item, ".") "  "; }
+.agreement-doc ol[data-marker="lower-alpha"] { list-style-type: lower-alpha; }
+.agreement-doc ol[data-marker="lower-alpha-paren"] > li::marker { content: "(" counter(list-item, lower-alpha) ") "; }
+.agreement-doc ol[data-marker="upper-alpha"] { list-style-type: upper-alpha; }
+.agreement-doc ol[data-marker="lower-roman"] { list-style-type: lower-roman; }
+.agreement-doc ol[data-marker="lower-roman-paren"] > li::marker { content: "(" counter(list-item, lower-roman) ") "; }
+.agreement-doc ol[data-marker="upper-roman"] { list-style-type: upper-roman; }
+.agreement-doc ol[data-marker="none"] { list-style-type: none; }
+.agreement-doc table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0 0 4mm 0; }
+.agreement-doc tr { break-inside: avoid; }
+.agreement-doc td, .agreement-doc th { border: 1px solid #000; padding: 2mm; vertical-align: top; text-align: left; font-weight: inherit; overflow-wrap: break-word; }
+.agreement-doc th { font-weight: bold; }
+.agreement-doc td > :last-child, .agreement-doc th > :last-child { margin-bottom: 0; }
+.agreement-doc table[data-borderless] td, .agreement-doc table[data-borderless] th { border: 0; }
+.agreement-doc table[data-borderless] p { margin: 0 0 1.5mm; }
+.agreement-doc img { display: block; max-width: 100%; height: auto; margin: 0 0 3mm 0; }
+.agreement-doc img[data-align="center"] { margin-left: auto; margin-right: auto; }
+.agreement-doc img[data-align="right"] { margin-left: auto; }
+.agreement-doc hr { border: 0; border-top: 1px solid #000; margin: 4mm 0; }
+.agreement-doc span[data-variable] { white-space: pre-line; }
+</style>
+<div class="agreement-doc"><table data-look="margin-top: 0px; margin-bottom: 12px" data-borderless="" style="margin-top: 0px; margin-bottom: 12px;"><colgroup><col style="width: 29.7%;"><col style="width: 70.3%;"></colgroup><tbody><tr><td data-look="padding-left: 0px; vertical-align: top" colwidth="190" style="padding-left: 0px; vertical-align: top;"><img src="/image/anysio_logo.png" alt="User Company Logo" data-variable="user_company_logo" data-align="left" style="width: 130px;"></td><td data-look="vertical-align: top" colwidth="450" style="vertical-align: top;"><p data-look="margin-top: 0px; margin-bottom: 0px; line-height: 1.3" style="margin-top: 0px; margin-bottom: 0px; line-height: 1.3;"><span style="font-family: Arial, sans-serif; font-size: 10pt;"><strong><span class="gjs-variable-tag" contenteditable="false" data-variable="user_company_name">{{ user_company_name }}</span></strong> (<span class="gjs-variable-tag" contenteditable="false" data-variable="user_old_ssm_number">{{ user_old_ssm_number }}</span>)</span></p><p data-look="margin-top: 0px; margin-bottom: 0px; line-height: 1.3" style="margin-top: 0px; margin-bottom: 0px; line-height: 1.3;"><span style="font-family: Arial, sans-serif; font-size: 10pt;"><span class="gjs-variable-tag" contenteditable="false" data-variable="user_company_address">{{ user_company_address }}</span></span></p><p data-look="margin-top: 0px; margin-bottom: 0px; line-height: 1.3" style="margin-top: 0px; margin-bottom: 0px; line-height: 1.3;"><span style="font-family: Arial, sans-serif; font-size: 10pt;">TEL: <span class="gjs-variable-tag" contenteditable="false" data-variable="user_company_phone_number">{{ user_company_phone_number }}</span></span></p><p data-look="margin-top: 0px; margin-bottom: 0px; line-height: 1.3" style="margin-top: 0px; margin-bottom: 0px; line-height: 1.3;"><span style="font-family: Arial, sans-serif; font-size: 10pt;">EMAIL: <span class="gjs-variable-tag" contenteditable="false" data-variable="user_company_email">{{ user_company_email }}</span></span></p></td></tr></tbody></table><p data-look="margin-top: 8px; margin-bottom: 4px" style="margin-top: 8px; margin-bottom: 4px;"><span style="font-family: Arial, sans-serif; font-size: 14pt;"><strong><span class="gjs-variable-tag" contenteditable="false" data-variable="report_name">{{ report_name }}</span></strong></span></p><p data-look="margin-top: 0px; margin-bottom: 12px; line-height: 1.3" style="margin-top: 0px; margin-bottom: 12px; line-height: 1.3;"><span style="font-family: Arial, sans-serif; font-size: 9pt;"><span class="gjs-variable-tag" contenteditable="false" data-variable="report_filters">{{ report_filters }}</span></span></p><table data-look="margin-top: 0px; margin-bottom: 12px" style="margin-top: 0px; margin-bottom: 12px;"><colgroup><col style="width: 100%;"></colgroup><tbody id="dynamic-report-tbody" data-look="font-family: Arial, sans-serif; font-size: 8pt" style="font-family: Arial, sans-serif; font-size: 8pt;"><tr><td data-look="padding-top: 5px; padding-right: 6px; padding-bottom: 5px; padding-left: 6px" colwidth="640" style="padding: 5px 6px;"><p data-look="margin-top: 0px; margin-bottom: 0px; line-height: 1.3" style="text-align: center; margin-top: 0px; margin-bottom: 0px; line-height: 1.3;"><span style="font-family: Arial, sans-serif; font-size: 9pt;">The charts and the list of the report print here, with subtotals and the total</span></p></td></tr></tbody></table><p data-look="margin-top: 0px; margin-bottom: 0px; line-height: 1.3" style="margin-top: 0px; margin-bottom: 0px; line-height: 1.3;"><span style="font-family: Arial, sans-serif; font-size: 9pt;">Printed by <span class="gjs-variable-tag" contenteditable="false" data-variable="printed_by">{{ printed_by }}</span> on <span class="gjs-variable-tag" contenteditable="false" data-variable="print_date">{{ print_date }}</span></span></p></div>

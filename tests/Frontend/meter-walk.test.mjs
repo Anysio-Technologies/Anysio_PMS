@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { walkOrder, moveItem, moveTo, dropIndex, retryable, validReading } from '../../resources/js/meter-walk.js';
+import { dropIndex, moveTo } from '../../resources/js/drag-order.js';
+import { walkOrder, moveItem, retryable, validReading } from '../../resources/js/meter-walk.js';
 
 const memoryStorage = () => {
     const items = new Map();

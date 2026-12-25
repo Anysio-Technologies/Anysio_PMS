@@ -149,6 +149,7 @@ class DocumentTemplateController extends Controller
             'receipt' => 'Receipt',
             'refund' => 'Refund',
             DocumentTemplate::CATEGORY_STATEMENT => 'Statement',
+            DocumentTemplate::CATEGORY_REPORT => 'Report',
         ];
     }
 

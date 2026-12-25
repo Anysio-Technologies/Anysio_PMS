@@ -277,6 +277,14 @@ class LeasableDisplayService
         return $this->viewerConfig;
     }
 
+    /** The place name setting of one management account, for pages and reports about that account. */
+    public function settingsOf(User $manager): array
+    {
+        $this->loadConfigs([$manager->id]);
+
+        return $this->configs[$manager->id];
+    }
+
     private function configFor(Property|Unit|Room $place): array
     {
         if (($viewer = $this->viewerConfig()) !== null) {

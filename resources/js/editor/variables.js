@@ -84,6 +84,13 @@ export const variableGroups = [
         ['balance_due', 'Balance Due', '56.50'],
         ['wallet_balance', 'Wallet Balance', '0.00'],
     ] },
+    { label: 'Report Details', for: ['report'], items: [
+        ['report_name', 'Report Name', 'Monthly Rental Report'],
+        ['report_filters', 'Date and Filters Used', 'Billing month: 01/01/2027 to 31/01/2027. Invoice type: Rent'],
+        ['report_count', 'Number of Records', '12 invoices'],
+        ['printed_by', 'Printed By', 'Sample Agent'],
+        ['print_date', 'Print Date', '31/01/2027'],
+    ] },
     { label: 'Tenant Info', items: party('tenant', 'Tenant', {
         name: 'Sample Tenant', ic: '900101-08-1234', address: '8, Jalan Contoh, 30000 Ipoh, Perak',
         email: 'tenant@example.com', phone: '012-345 6789', company: 'Sample Tenant Sdn. Bhd.',
@@ -137,6 +144,8 @@ export function variableLabel(name, category = 'agreement') {
     return known?.[1] || String(name).replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
 }
 
+// A report is about many people, so it only knows the company letterhead.
+const COMPANY_VARIABLES = /^user_(company_(logo|name|address|phone_number|email)|old_ssm_number|new_ssm_number)$/;
 // Invoices, receipts and statements know the customer, the biller and the company letterhead, not the lease terms.
 const BILLING_VARIABLES = /^((tenant|owner)_(name|email|phone)|user_(company_(logo|name|address|phone_number|email)|old_ssm_number|new_ssm_number))$/;
 const LEGAL_DOCUMENTS = ['tos', 'privacy'];
@@ -144,7 +153,7 @@ const LEGAL_DOCUMENTS = ['tos', 'privacy'];
 /** The details a document can print, without the ones the account turned off. */
 export function availableGroups(category, hidden = []) {
     if (LEGAL_DOCUMENTS.includes(category)) return [];
-    const allowed = ['invoice', 'maintenance_invoice', 'receipt', 'statement'].includes(category) ? BILLING_VARIABLES : null;
+    const allowed = ['invoice', 'maintenance_invoice', 'receipt', 'statement'].includes(category) ? BILLING_VARIABLES : category === 'report' ? COMPANY_VARIABLES : null;
     return variableGroups
         .filter(group => !group.for || group.for.includes(category))
         .map(group => ({ ...group, items: group.items.filter(([name]) =>

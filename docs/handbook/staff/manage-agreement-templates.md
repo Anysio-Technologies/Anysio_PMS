@@ -5,14 +5,14 @@ title: Manage document templates
 area: Leases
 sort_order: 330
 status: published
-summary: Create and update the documents used for agreements, invoices, maintenance invoices, receipts, refunds and statements.
+summary: Create and update the documents used for agreements, invoices, maintenance invoices, receipts, refunds, statements and reports.
 sections:
   - open-the-templates: admin.document-templates.index, admin.document-templates.show
   - write-a-template: admin.document-templates.create
   - change-a-template: admin.document-templates.edit
 ---
 
-Templates are the documents Anysio fills in for you: the tenancy **Agreement** chosen on a lease, and the **Invoice**, **Maintenance Invoice**, **Receipt**, **Refund** and **Statement** documents.
+Templates are the documents Anysio fills in for you: the tenancy **Agreement** chosen on a lease, and the **Invoice**, **Maintenance Invoice**, **Receipt**, **Refund**, **Statement** and **Report** documents.
 
 ## Open the templates
 
@@ -26,20 +26,20 @@ Use the tabs to show **All Templates** or one category. Each template shows its 
 
 ## Write a template
 
-Agreements, invoices, maintenance invoices, receipts, refunds and statements are all written in the same editor.
+Agreements, invoices, maintenance invoices, receipts, refunds, statements and reports are all written in the same editor.
 
 1. Click **Create New Template**. The start window opens.
-2. Choose the kind of document at the top: **Agreement**, **Invoice**, **Maintenance Invoice**, **Receipt**, **Refund** or **Statement**.
+2. Choose the kind of document at the top: **Agreement**, **Invoice**, **Maintenance Invoice**, **Receipt**, **Refund**, **Statement** or **Report**.
 3. Choose how to start:
    - **Simple outline** (agreement): the parties, tenancy details and signatures are in place, and you write the terms.
-   - **Standard layout** (invoice, maintenance invoice, receipt, refund and statement): the Anysio design with its items and totals.
+   - **Standard layout** (invoice, maintenance invoice, receipt, refund, statement and report): the Anysio design with its items and totals.
    - **Blank page**: type the document, or copy it in Word and paste it here.
    - **Copy one of your templates**: start from a template you already have.
 4. Enter the **Template Title** and choose the **Owner** if asked.
 5. Type on the page as you do in Word. The bar above the page has text styles, text colour, lists, tables and page breaks.
-6. To add a detail that Anysio fills in, click where it should go, then click it in the list on the right: **Lease Details**, **Invoice Details**, **Maintenance Invoice Details**, **Receipt Details**, **Refund Details** or **Statement Details**. Use the search box to find one, for example "rent".
+6. To add a detail that Anysio fills in, click where it should go, then click it in the list on the right: **Lease Details**, **Invoice Details**, **Maintenance Invoice Details**, **Receipt Details**, **Refund Details**, **Statement Details** or **Report Details**. Use the search box to find one, for example "rent".
 7. Click **Preview** to see the A4 pages filled with sample details and your own company details.
-8. Click **Save Agreement**, **Save Invoice**, **Save Maintenance Invoice**, **Save Receipt**, **Save Refund** or **Save Statement**.
+8. Click **Save Agreement**, **Save Invoice**, **Save Maintenance Invoice**, **Save Receipt**, **Save Refund**, **Save Statement** or **Save Report**.
 
 Anysio numbers the version for you. If you close the page before saving, your text is kept on that computer and offered the next time you open the page.
 
@@ -57,7 +57,7 @@ Anysio numbers the version for you. If you close the page before saving, your te
 - **Signatures** adds signing spaces for the owner and the tenant (agreement and refund).
 - **Page Break** starts a new page.
 
-## Items of an invoice, receipt, refund or statement
+## Items of an invoice, receipt, refund, statement or report
 
 The **Standard layout** has a table with a marked row. Anysio replaces that row with the real charges, one line for each. Keep the row in the template: without it, the template can't be saved, because the charges would not print.
 
@@ -102,12 +102,27 @@ The marked row prints the balance brought forward, every charge and payment, and
 
 If the unit has no owner, the people billed are named. If you set every statement template as inactive, Anysio prints with its original layout.
 
+## Report
+
+A report template is used when you click **PRINT** on a report. Your account already has one, **Standard Report**, with your letterhead, the report name and its filters. Edit it to change the letterhead or add your own text.
+
+The marked row prints the charts and the list, with subtotals and the total. The columns come from the report, so the template has none of its own.
+
+| Detail | Prints |
+|---|---|
+| Report Name | The name of the report, for example Monthly Rental Report |
+| Date and Filters Used | The date and the filters of the report |
+| Number of Records | How many records are in it, for example 12 invoices |
+| Printed By and Print Date | The person who printed it, and the day |
+
+A report with more than 7 columns prints on a sideways page by itself. See [View and print a report](handbook:staff/view-a-report).
+
 ## Which templates are active
 
 A new template is saved as active.
 
 - **Agreement**: you can keep many agreement templates active at the same time, for example a room tenancy and a shop lot tenancy. Every active agreement is offered when you create a lease, so staff choose the right one there. Saving a new agreement never switches off the others.
-- **Statement**: you can also keep many active. Each one is offered when you print a statement.
+- **Statement** and **Report**: you can also keep many active. Each one is offered when you print a statement or a report.
 - **Invoice**, **Maintenance Invoice**, **Receipt** and **Refund**: Anysio uses the active one automatically, so each owner has one active template per category. If one is already active, Anysio asks first: **Confirm & Deactivate** makes the new one active and the old one inactive.
 
 ## Agreement variables
@@ -162,11 +177,11 @@ The platform admin's (admin@anysio.com) active **Invoice** and **Receipt** templ
 
 Open the preview and tick **Set as Active** to make that version the one used for new documents. Only one version of the same template is active; the template's other versions become inactive.
 
-For an **Invoice**, **Maintenance Invoice**, **Receipt** or **Refund** template, this also makes the owner's other template of that category inactive. Agreement and statement templates stay as they are.
+For an **Invoice**, **Maintenance Invoice**, **Receipt** or **Refund** template, this also makes the owner's other template of that category inactive. Agreement, statement and report templates stay as they are.
 
-## Stop offering an agreement or statement template
+## Stop offering an agreement, statement or report template
 
 1. Open the preview of the active template.
 2. Tick **Set as Inactive**.
 
-The template is no longer offered when you create a lease or print a statement. Leases that already use it keep it. Tick **Set as Active** to offer it again. Invoice, maintenance invoice, receipt and refund templates have no **Set as Inactive**, because one must always be active: set another one as active instead.
+The template is no longer offered when you create a lease, or print a statement or report. Leases that already use it keep it. Tick **Set as Active** to offer it again. Invoice, maintenance invoice, receipt and refund templates have no **Set as Inactive**, because one must always be active: set another one as active instead.

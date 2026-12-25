@@ -4,14 +4,13 @@ namespace App\Services;
 
 use App\Models\{DocumentTemplate, Invoice, Lease, Property, Room, Unit, User, Wallet};
 use App\Support\Money;
-use App\Traits\RoleBasedDataTrait;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\{DB, Gate};
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -25,8 +24,6 @@ use Illuminate\Validation\Rule;
  */
 class InvoiceStatementService
 {
-    use RoleBasedDataTrait;
-
     public const PER_PAGE = 50;
 
     /** The layout that comes with Anysio, for an account that has not made its own. */
@@ -36,6 +33,7 @@ class InvoiceStatementService
         private readonly LeaseManagementResolver $managers,
         private readonly OwnerBillingService $ownerBilling,
         private readonly InvoiceService $invoices,
+        private readonly DocumentTemplateService $templates,
     ) {}
 
     public static function filterRules(): array
@@ -284,27 +282,11 @@ class InvoiceStatementService
         ];
     }
 
-    /**
-     * Statement templates the viewer can print with, their own account's first.
-     *
-     * @return Collection<int, DocumentTemplate>
-     */
-    private function templates(?User $issuer): Collection
-    {
-        $viewer = get_effective_user();
-        $query = DocumentTemplate::query()->where('category', DocumentTemplate::CATEGORY_STATEMENT)->where('status', 'active');
-        Gate::allows('super-admin')
-            ? $query->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $issuer?->id))
-            : $this->applyOwnershipFilter($query, $viewer, 'user_id');
-
-        return $query->orderBy('title')->get()->sortBy(fn ($template) => $template->user_id === $viewer?->id ? 0 : 1)->values();
-    }
-
     /** Everything the browser needs to fill in and print one statement with the chosen template. */
     public function document(array $statement, array $account, ?string $templateId = null): array
     {
         $issuer = $account['issuer'] ?? get_effective_user();
-        $templates = $this->templates($issuer);
+        $templates = $this->templates->printable(DocumentTemplate::CATEGORY_STATEMENT, $issuer);
         $chosen = $templateId === null ? $templates->first() : $templates->firstWhere('id', $templateId);
         // The built-in layout only steps in when the account has no active statement template.
         $isStandard = $templates->isEmpty() && in_array($templateId, [null, self::STANDARD_TEMPLATE], true);

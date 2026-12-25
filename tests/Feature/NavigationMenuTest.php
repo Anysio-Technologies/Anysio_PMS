@@ -16,18 +16,18 @@ class NavigationMenuTest extends TestCase
     {
         return [
             'manager' => [
-                ['dashboard.tab', 'property.tab', 'tenant.tab', 'owner.tab', 'staff.tab', 'leases.tab', 'leases.agreement template', 'invoice.tab', 'utilities.tab', 'trial balance.tab', 'service-request-tickets', 'maintenance.tab', 'maintenance.view', 'read-handbook'],
-                ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Templates', 'Invoices', 'Utilities', 'Trial Balance', 'Service Requests', 'Maintenance', 'Handbook'],
+                ['dashboard.tab', 'property.tab', 'tenant.tab', 'owner.tab', 'staff.tab', 'leases.tab', 'leases.agreement template', 'invoice.tab', 'utilities.tab', 'trial balance.tab', 'reports.tab', 'service-request-tickets', 'maintenance.tab', 'maintenance.view', 'read-handbook'],
+                ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Templates', 'Invoices', 'Utilities', 'Trial Balance', 'Reports', 'Service Requests', 'Maintenance', 'Handbook'],
                 ['People', 'Billing', 'Operations'],
             ],
-            'platform admin' => [['super-admin', 'read-handbook'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Templates', 'Invoices', 'Utilities', 'Trial Balance', 'Audit Log', 'Handbook Chapters', 'Release Notes', 'Handbook'], ['People', 'Billing', 'Administration']],
+            'platform admin' => [['super-admin', 'read-handbook'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Templates', 'Invoices', 'Utilities', 'Trial Balance', 'Reports', 'Audit Log', 'Handbook Chapters', 'Release Notes', 'Handbook'], ['People', 'Billing', 'Administration']],
             'restricted staff' => [['staff.tab', 'utilities.tab', 'read-handbook'], ['Staff', 'Utilities', 'Handbook'], ['People', 'Billing']],
             'templates without leases' => [['leases.agreement template', 'read-handbook'], ['Templates', 'Handbook'], []],
             'maintenance without view' => [['maintenance.tab', 'read-handbook'], ['Handbook'], []],
             'maintenance only' => [['maintenance.tab', 'maintenance.view', 'read-handbook'], ['Maintenance', 'Handbook'], ['Operations']],
             // Portals get the handbook too; which books they read is decided by HandbookService::booksFor.
-            'tenant' => [['is-tenant', 'utilities.tab', 'trial balance.tab', 'read-handbook'], ['Dashboard', 'Help & Support', 'Handbook'], []],
-            'owner' => [['is-owner', 'owner-portal', 'utilities.tab', 'trial balance.tab', 'read-handbook'], ['Dashboard', 'My Properties', 'My Invoices', 'Handbook'], []],
+            'tenant' => [['is-tenant', 'utilities.tab', 'trial balance.tab', 'reports.tab', 'read-handbook'], ['Dashboard', 'Help & Support', 'Handbook'], []],
+            'owner' => [['is-owner', 'owner-portal', 'utilities.tab', 'trial balance.tab', 'reports.tab', 'read-handbook'], ['Dashboard', 'My Properties', 'My Invoices', 'Handbook'], []],
             'agent who also owns' => [['dashboard.tab', 'owner-portal', 'read-handbook'], ['Dashboard', 'Owner Dashboard', 'My Properties', 'My Invoices', 'Handbook'], []],
             'no access' => [[], [], []],
         ];

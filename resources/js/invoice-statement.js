@@ -151,8 +151,10 @@ export function statementTemplatePicker() {
         /** Another document is opening. The list stays while the same statement reloads with another template. */
         opening(requestId = null) {
             if (requestId && requestId === this.requestId) return;
-            const isStatement = String(requestId ?? '').startsWith('statement-document-');
-            Object.assign(this, { requestId, ...(isStatement ? {} : { templates: [], chosen: [], current: '', reload: null }) });
+            // A statement or a report reloading with another template keeps its list.
+            const sameKind = /^(statement|report)-document-/.exec(requestId ?? '')?.[1];
+            const keep = sameKind && String(this.requestId ?? '').startsWith(`${sameKind}-`);
+            Object.assign(this, { requestId, ...(keep ? {} : { templates: [], chosen: [], current: '', reload: null }) });
         },
 
         loaded({ requestId, templates, current, choose }) {

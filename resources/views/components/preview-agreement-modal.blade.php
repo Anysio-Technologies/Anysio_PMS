@@ -20,6 +20,7 @@
         previewRendering: false,
         previewError: '',
         previewRequestId: null,
+        previewWide: false,
         shakeModal: false,
         refreshPaper() {
             this.previewRendering = true;
@@ -61,6 +62,7 @@
         if ($event.detail.requestId && $event.detail.requestId !== previewRequestId) return;
         resetBreakdown($event.detail);
         previewError = '';
+        previewWide = !!$event.detail.wide;
         openPreview = true;
         $nextTick(() => {
             if (!openPreview || ($event.detail.requestId && $event.detail.requestId !== previewRequestId)) return;
@@ -94,7 +96,7 @@
                      x-transition:enter="transition ease-out duration-300"
                      x-transition:enter-start="opacity-0 scale-95 translate-y-4"
                      x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                     :class="{ 'animate-shake': shakeModal }"
+                     :class="{ 'animate-shake': shakeModal }" :style="previewWide && 'max-width: 78rem'"
                      @click.stop>
                     
                     {{-- Header --}}
@@ -114,6 +116,7 @@
 
                     <x-invoices.format-picker />
                     <x-invoices.statement-template-picker />
+                    <x-reports.print-options />
 
                     {{-- 内容区 --}}
                     <div :aria-busy="previewLoading" style="max-height: 65vh; overflow: auto; padding: 24px; background: #e5e7eb;">

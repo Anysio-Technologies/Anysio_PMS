@@ -1,4 +1,4 @@
-{{-- Choose the template of the statement shown in the document preview. Shows only for a statement. Behaviour: resources/js/invoice-statement.js. --}}
+{{-- Choose the template of the statement or report shown in the document preview. Shows only for those two. Behaviour: resources/js/invoice-statement.js. --}}
 <div x-data="statementTemplatePicker()" x-show="templates.length" x-cloak
     x-on:open-preview-modal.window="opening()"
     x-on:open-lease-preview-loading.window="opening($event.detail.requestId)"

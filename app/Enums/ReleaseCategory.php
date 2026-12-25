@@ -17,6 +17,7 @@ enum ReleaseCategory: string
     case REFUND = 'refund';
     case INVOICE = 'invoice';
     case PAYMENT = 'payment';
+    case REPORT = 'report';
     case UTILITIES = 'utilities';
     case MAINTENANCE = 'maintenance';
     case SERVICE_REQUEST = 'service_request';
@@ -43,6 +44,7 @@ enum ReleaseCategory: string
             self::REFUND => 'Refund',
             self::INVOICE => 'Invoice',
             self::PAYMENT => 'Payment & Wallet',
+            self::REPORT => 'Reports',
             self::UTILITIES => 'Water & Utilities',
             self::MAINTENANCE => 'Maintenance',
             self::SERVICE_REQUEST => 'Service Request',
