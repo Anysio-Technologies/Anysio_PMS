@@ -40,11 +40,26 @@ trait Auditable
             'event'          => $event,
             'auditable_type' => get_class($model),
             'auditable_id'   => $model->id,
-            'old_values'     => $old,
-            'new_values'     => $new,
+            'old_values'     => static::maskSecrets($model, $old),
+            'new_values'     => static::maskSecrets($model, $new),
             'ip_address'     => Request::ip(),
             'user_agent'     => Request::userAgent(),
         ]);
+    }
+
+    /**
+     * Never store secrets in the log: getOriginal() and getChanges() ignore $hidden and decrypt casts.
+     * The key stays, so the log still shows that, for example, a password was changed.
+     */
+    protected static function maskSecrets($model, ?array $values): ?array
+    {
+        if ($values === null) return null;
+
+        foreach (array_unique([...$model->getHidden(), 'password', 'remember_token']) as $key) {
+            if (isset($values[$key])) $values[$key] = AuditLog::MASK;
+        }
+
+        return $values;
     }
 
     public static function logError($model, $message, $context = [])

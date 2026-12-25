@@ -7,6 +7,7 @@ use App\Services\Hub\HubAccountSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /** Receives account, company and subscription changes from the Anysio hub. */
 class HubWebhookController extends Controller
@@ -19,19 +20,26 @@ class HubWebhookController extends Controller
 
         $event = $request->json()->all();
         $id = (string) ($event['id'] ?? '');
-        // Each event is applied once, even when the hub retries it.
+        // Each event is applied once, even when the hub sends it again.
         if ($id === '' || ! Cache::add('hub.webhook.'.$id, true, now()->addDay())) {
             return response()->json(['message' => 'Already processed.']);
         }
 
         $data = (array) ($event['data'] ?? []);
-        match ($event['event'] ?? null) {
-            'user.updated' => $sync->syncUser($data),
-            'subscription.updated' => $sync->syncSubscription($data),
-            'organisation.updated' => $sync->syncOrganisation($data),
-            'invoice.updated' => $sync->syncInvoice($data),
-            default => null,
-        };
+        try {
+            match ($event['event'] ?? null) {
+                'user.updated' => $sync->syncUser($data),
+                'subscription.updated' => $sync->syncSubscription($data),
+                'organisation.updated' => $sync->syncOrganisation($data),
+                'invoice.updated' => $sync->syncInvoice($data),
+                default => null,
+            };
+        } catch (Throwable $e) {
+            // Not applied: let the hub's next retry through instead of answering "Already processed".
+            Cache::forget('hub.webhook.'.$id);
+
+            throw $e;
+        }
 
         return response()->json(['message' => 'OK']);
     }

@@ -8,6 +8,8 @@
             pendingLogId: null, // 等待验证的 ID
             pendingBtn: null,   // 等待验证的按钮元素
             activeLogs: {},
+            details: {},        // 密码验证后才从服务器取回的详情
+            detailsUrl: @js(route('admin.audit.details', '__ID__')),
 
             toggleDetails(id) {
                 // 如果当前是关闭状态，则触发密码校验流程
@@ -16,8 +18,8 @@
                     this.openPassword = true;
                 } else {
                     // 如果已经是开启状态，则直接关闭（无需密码）
-                    localStorage.removeItem('audit_unlocked_' + id);
                     this.activeLogs[id] = false;
+                    delete this.details[id];
                 }
             },
 
@@ -27,28 +29,30 @@
                 this.passwordError = '';
                 
                 try {
-                    const response = await fetch('{{ route('user.verify-password') }}', {
+                    const id = this.pendingLogId;
+                    const response = await fetch(this.detailsUrl.replace('__ID__', id), {
                         method: 'POST',
                         headers: {
+                            'Accept': 'application/json',
                             'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
                         },
                         body: JSON.stringify({ password: pwd })
                     });
+                    const data = await response.json();
 
                     if (response.ok) {
+                        this.details[id] = data;
+                        this.activeLogs[id] = true;
                         this.openPassword = false;
-                        localStorage.setItem('audit_unlocked_' + this.pendingLogId, 'true');
-                        this.activeLogs[this.pendingLogId] = true;
                         this.passwordInput = '';
-                        this.loading = false;
                     } else {
                         // 密码错误处理
                         this.shakePassword = true;
-                        this.passwordError = 'Invalid password';
-                        this.loading = false;
+                        this.passwordError = data.message || 'Could not load the details. Please try again.';
                         setTimeout(() => this.shakePassword = false, 400);
                     }
+                    this.loading = false;
                 } catch (e) {
                     this.passwordError = 'System error, please try again.';
                     this.loading = false;
@@ -133,7 +137,7 @@
                                                 <p class="font-bold text-gray-500 mb-2 uppercase tracking-wide">Previous Data</p>
                                                 {{-- 外层 div 控制滚动，内层 pre 保持 JSON 结构 --}}
                                                 <div class="max-h-[300px] overflow-auto border border-gray-200 p-2 bg-gray-50 rounded">
-                                                    <pre class="font-mono text-gray-700 text-[11px]">{{ json_encode($log->old_values ?? [], JSON_PRETTY_PRINT) }}</pre>
+                                                    <pre class="font-mono text-gray-700 text-[11px]" x-text="JSON.stringify(details['{{ $log->id }}']?.old ?? [], null, 4)"></pre>
                                                 </div>
                                             </div>
 
@@ -141,7 +145,7 @@
                                             <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-100 shadow-sm">
                                                 <p class="font-bold text-indigo-500 mb-2 uppercase tracking-wide">New Changes</p>
                                                 <div class="max-h-[300px] overflow-auto border border-indigo-200 p-2 bg-white/50 rounded">
-                                                    <pre class="font-mono text-indigo-900 text-[11px]">{{ json_encode($log->new_values ?? [], JSON_PRETTY_PRINT) }}</pre>
+                                                    <pre class="font-mono text-indigo-900 text-[11px]" x-text="JSON.stringify(details['{{ $log->id }}']?.new ?? [], null, 4)"></pre>
                                                 </div>
                                             </div>
 
@@ -160,16 +164,4 @@
             </div>
         </div>
     </div>
-    <script>
-        function toggleDetails(logId, btnElement) {
-            const detailRow = document.getElementById('modal-' + logId);
-            const isHidden = detailRow.classList.contains('hidden');
-            
-            if (isHidden) {
-                detailRow.classList.remove('hidden');
-            } else {
-                detailRow.classList.add('hidden');
-            }
-        }
-    </script>
 </x-app-layout>
