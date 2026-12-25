@@ -395,6 +395,9 @@ class HubIntegrationTest extends TestCase
         $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin');
         UserManagement::create(['user_id' => $agent->id, 'role' => 'agentAdmin', 'subscription_status' => 'active', 'extra_lease' => 0]);
 
+        $this->actingAs($agent)->withViewErrors([])->view('components.modals.choose-plan', ['account' => $agent])
+            ->assertSee('Your demo has ended')->assertSee('Agent')->assertSee('RM 99.00 / month', false);
+
         $this->actingAs($agent)->from('/dashboard')->post(route('admin.boost.lease'), ['lease_count' => 1])
             ->assertRedirect('/dashboard')->assertSessionHas('error', 'This is now managed in your Anysio account.');
         $this->assertSame(0, UserManagement::where('user_id', $agent->id)->value('extra_lease'));
@@ -444,6 +447,59 @@ class HubIntegrationTest extends TestCase
         $this->actingAs($this->user('01TENANT', 'tenant@mail.test', 'tenant'))->post('/logout')
             ->assertRedirect('https://hub.test/sso/logout?'.http_build_query(['return_to' => route('home')]));
         $this->assertGuest();
+    }
+
+    public function test_an_ended_free_demo_asks_for_a_plan_and_a_paid_plan_bills_as_usual(): void
+    {
+        $this->createBillingTables();
+        $this->travelTo('2027-01-05');
+        $agent = $this->user('01AGENT', 'agent@mail.test', 'agentAdmin', hubId: 'HUB-AGENT');
+        $demo = ['plan' => ['id' => '01DEMO', 'ref_code' => 'DEMO', 'name' => 'Demo', 'price_mode' => 'monthly', 'price' => 0, 'commission_rate' => 0, 'limits' => ['demo' => 1], 'status' => 'active']];
+        app(HubAccountSync::class)->syncSubscription($demo + $this->subscription('HUB-AGENT'));
+        $management = UserManagement::where('user_id', '01AGENT')->sole();
+        $service = app(\App\Services\Hub\DemoPlanService::class);
+
+        $this->assertTrue($service->hasEnded($agent, $management, null));
+        $this->travelTo('2026-12-20');
+        $this->assertFalse($service->hasEnded($agent, $management->fresh(), null), 'still inside the demo month');
+        $this->travelTo('2027-01-05');
+
+        // A paid plan that ran out is the normal unpaid-invoice flow, never the plan chooser.
+        app(HubAccountSync::class)->syncSubscription($this->subscription('HUB-AGENT'));
+        $this->assertFalse($service->hasEnded($agent, $management->fresh(), null));
+        app(HubAccountSync::class)->syncSubscription($demo + $this->subscription('HUB-AGENT'));
+
+        $invoice = ['id' => '01HUBINV', 'product' => 'pms', 'subscription_id' => '01SUB', 'user_id' => 'HUB-AGENT', 'invoice_no' => 'SUB-0008',
+            'description' => 'Anysio PMS Agent subscription (monthly)', 'period' => '2027-01-01', 'due_date' => '2027-01-12', 'total_amount' => 9900,
+            'amount_paid' => 0, 'amount_balance' => 9900, 'status' => 'unpaid', 'paid_at' => null, 'created_at' => now()->toIso8601String(), 'payments' => []];
+        Http::fake([
+            'hub.test/oauth/token' => Http::response(['access_token' => 'client-token', 'expires_in' => 3600]),
+            'hub.test/api/v1/accounts/HUB-AGENT/plans' => Http::response(['can_choose' => true, 'plans' => [
+                ['id' => '01PLAN', 'ref_code' => 'AG1', 'name' => 'Agent', 'price_mode' => 'monthly', 'price' => 9900, 'commission_rate' => 0, 'limits' => []],
+            ]]),
+            'hub.test/api/v1/accounts/HUB-AGENT/subscription/plan' => Http::response([
+                'subscription' => ['status' => 'pending', 'end_date' => '2027-01-01'] + $this->subscription('HUB-AGENT'),
+                'invoice' => $invoice,
+            ]),
+        ]);
+        $this->mock(\App\Services\NotificationService::class)->shouldReceive('invoiceCreated')->once();
+
+        $this->actingAs($agent)->from('/dashboard')->post(route('subscription.plan.store'), ['plan_id' => '01PLAN'])
+            ->assertRedirect('/dashboard')->assertSessionHasNoErrors();
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/accounts/HUB-AGENT/subscription/plan') && $request['plan_id'] === '01PLAN');
+        $this->assertSame(['pending', 9900], [$management->fresh()->subscription_status, \App\Models\Invoice::findOrFail('01HUBINV')->amount_balance]);
+        $this->assertFalse($service->hasEnded($agent, $management->fresh(), \App\Models\Invoice::find('01HUBINV')), 'the unpaid invoice takes over');
+    }
+
+    public function test_only_the_account_holder_can_choose_the_plan(): void
+    {
+        Schema::create('staff', function (Blueprint $t) { $t->ulid('id')->primary(); $t->string('user_id'); $t->string('user_mgnt_id')->nullable(); $t->timestamps(); });
+        $staff = $this->user('01STAFF', 'staff@mail.test', 'staff', hubId: 'HUB-STAFF');
+        Http::fake();
+
+        $this->actingAs($staff)->postJson(route('subscription.plan.store'), ['plan_id' => '01PLAN'])->assertForbidden();
+        Http::assertNothingSent();
     }
 
     private function signIn(): \Illuminate\Testing\TestResponse

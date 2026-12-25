@@ -85,6 +85,28 @@ class HubClient
             ], fn ($value) => $value !== null)))->json('payment');
     }
 
+    /**
+     * The paid plans a demo customer can move to.
+     *
+     * @return array{can_choose: bool, plans: list<array>}
+     */
+    public function plans(string $hubUserId): array
+    {
+        return $this->send(fn () => $this->server()->get(config('hub.url').'/api/v1/accounts/'.$hubUserId.'/plans'))->json();
+    }
+
+    /**
+     * A demo customer chose a plan. A paid plan comes back with its first invoice.
+     *
+     * @return array{subscription: array, invoice: ?array}
+     */
+    public function choosePlan(string $hubUserId, string $planId): array
+    {
+        return $this->send(fn () => $this->server()->post(config('hub.url').'/api/v1/accounts/'.$hubUserId.'/subscription/plan', [
+            'plan_id' => $planId,
+        ]))->json();
+    }
+
     /** The subscription invoice and receipt templates, and who issues them (HubDocumentTemplates). */
     public function syncDocumentTemplates(array $payload): array
     {
